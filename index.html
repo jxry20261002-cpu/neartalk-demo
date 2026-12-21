@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#6757e8">
+<title>NearTalk - 附近聊</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fb;color:#202238;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
+header{background:linear-gradient(135deg,#6254e8,#8c69ed);color:white;padding:24px 18px 30px;border-radius:0 0 24px 24px}
+.top{display:flex;justify-content:space-between;align-items:center}.logo{font-size:23px;font-weight:800}.tag{font-size:12px;opacity:.85}
+main{max-width:620px;margin:auto;padding:16px}.tabs{display:flex;gap:8px;margin:0 0 16px}.tabs button,.filter button{border:0;border-radius:18px;padding:9px 14px;background:#fff;color:#514d70}.tabs button.active,.filter button.active{background:#6757e8;color:white}
+.panel{background:#fff;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 4px 18px #25234a0a}
+h2{font-size:18px;margin:0 0 12px}.muted{color:#85869a;font-size:13px}.filter{display:flex;gap:7px;overflow:auto;padding-bottom:8px}.filter button{white-space:nowrap}
+.person{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f0f0f5}.person:last-child{border:0}.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:#f0eaff}.info{flex:1}.name{font-weight:700}.distance{font-size:12px;color:#888;margin-top:4px}.online{width:8px;height:8px;background:#37c98b;border-radius:50%;display:inline-block;margin-right:5px}.msg{border:0;border-radius:18px;background:#eeeaff;color:#5c4bd6;padding:9px 14px;font-weight:600}
+nav{position:sticky;bottom:0;background:#fff;display:flex;justify-content:space-around;padding:12px;border-top:1px solid #eee;color:#777}nav button{border:0;background:none;color:inherit;font-size:13px}nav button.active{color:#6757e8;font-weight:700}
+input{width:100%;padding:12px;border:1px solid #e5e4ed;border-radius:12px;margin:6px 0 12px} .primary{background:#6757e8;color:#fff;border:0;border-radius:12px;padding:12px 16px;font-weight:700;width:100%}
+#chatbox{height:220px;overflow:auto;background:#fafaff;border-radius:12px;padding:10px;margin:10px 0}.bubble{padding:9px 12px;border-radius:14px;background:#eeeaff;margin:7px 0;max-width:82%;width:max-content}.mine{background:#6757e8;color:white;margin-left:auto}
+footer{text-align:center;color:#999;font-size:11px;padding:16px}
+</style></head>
+<body>
+<header><div class="top"><div><div class="logo">NearTalk 附近聊</div><div class="tag">发现附近的人，开启真实交流</div></div><div>📍 附近</div></div></header>
+<main>
+<div class="tabs"><button class="active" onclick="showTab('near',this)">附近的人</button><button onclick="showTab('messages',this)">消息</button><button onclick="showTab('me',this)">我的</button></div>
+<section id="near">
+<div class="panel"><h2>发现附近的人</h2><div class="muted">演示模式：以下为虚拟用户和模拟距离，不代表真实位置。</div></div>
+<div class="filter" id="filters"><button class="active" onclick="filterPeople(10,this)">全部</button><button onclick="filterPeople(.5,this)">500米</button><button onclick="filterPeople(1,this)">1公里</button><button onclick="filterPeople(3,this)">3公里</button><button onclick="filterPeople(5,this)">5公里</button><button onclick="filterPeople(10,this)">10公里</button></div>
+<div class="panel" id="people"></div>
+</section>
+<section id="messages" hidden><div class="panel"><h2>消息</h2><p class="muted">选择附近用户，发送一条演示消息。</p><div id="chatbox"><div class="bubble">你好，欢迎来到 NearTalk！</div></div><input id="message" placeholder="输入消息…"><button class="primary" onclick="sendMsg()">发送消息</button></div></section>
+<section id="me" hidden><div class="panel"><h2>个人中心</h2><p>👤 演示用户</p><p class="muted">账号：尚未注册（演示版）</p><label><input type="checkbox" style="width:auto"> 开启定位（演示开关，不会获取真实位置）</label><br><label><input type="checkbox" style="width:auto" checked> 显示在线状态</label><p class="muted">隐私提示：正式版只展示模糊距离，不公开精确坐标。</p></div></section>
+</main><nav><button class="active" onclick="showTab('near',null)">⌖ 附近</button><button onclick="showTab('messages',null)">✉ 消息</button><button onclick="showTab('me',null)">☺ 我的</button></nav>
+<footer>NearTalk 演示版本 · 虚拟数据 · 尚未连接真实服务器</footer>
+<script>
+const users=[["🌸","小雨","女",0.4],["🧢","阿杰","男",0.8],["🐱","Mia","女",1.6],["🎧","Leo","男",2.7],["🌻","安安","女",4.2],["🏀","Kevin","男",7.5]];
+function render(max=10){document.getElementById('people').innerHTML=users.filter(u=>u[3]<=max).map(u=>`<div class="person"><div class="avatar">${u[0]}</div><div class="info"><div class="name">${u[1]} <span class="muted">· ${u[2]}</span></div><div class="distance"><span class="online"></span>约 ${u[3]<1?Math.round(u[3]*1000)+' 米':u[3]+' 公里'}</div></div><button class="msg" onclick="openChat('${u[1]}')">打招呼</button></div>`).join('')||'<p class="muted">这个范围内暂时没有演示用户。</p>'}
+function filterPeople(n,b){document.querySelectorAll('#filters button').forEach(x=>x.classList.remove('active'));b.classList.add('active');render(n)}
+function showTab(id,b){['near','messages','me'].forEach(x=>document.getElementById(x).hidden=x!==id);document.querySelectorAll('.tabs button,nav button').forEach(x=>x.classList.remove('active'));if(b)b.classList.add('active');}
+function openChat(name){showTab('messages',null);document.getElementById('chatbox').innerHTML=`<div class="bubble">你正在和 ${name} 进行演示聊天。</div>`}
+function sendMsg(){let i=document.getElementById('message'),v=i.value.trim();if(!v)return;let d=document.createElement('div');d.className='bubble mine';d.textContent=v;document.getElementById('chatbox').appendChild(d);i.value='';}
+render();
+</script></body></html>
