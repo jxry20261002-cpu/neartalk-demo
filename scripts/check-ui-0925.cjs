@@ -56,6 +56,14 @@ async function run() {
       return route.abort()
     })
     await page.goto(origin + '/index.html')
+    assert(await page.getByLabel('用户名',{exact:true}).isVisible())
+    assert(await page.locator('#agree').isHidden())
+    await page.getByRole('button',{name:'首次使用 · 注册账号'}).click()
+    assert(await page.getByLabel('年龄（18+）').isVisible())
+    assert(await page.locator('#agree').isVisible())
+    assert.equal(await page.locator('#pass').getAttribute('autocomplete'),'new-password')
+    await page.getByRole('button',{name:'已有账号 · 登录'}).click()
+    assert(await page.locator('#extra').isHidden())
     await page.evaluate(() => {
       const ts = new Date(2026, 8, 24, 11, 48).getTime()
       const peers = [
@@ -69,20 +77,33 @@ async function run() {
       ]
       const state = {
         version: 12, radius: 20, me: { id: 1, name: '陈遥', face: '🌼', gender: '', bio: '喜欢散步和看展。', visible: true },
-        peers, cell: [39.9, 116.41], ownedBlocks: [], messages: [], latestIncoming: 0,
-        quota: { left: 2510, vip: false }, nicknameSupport: true,
+        peers, ownedBlocks: [], messages: [], latestIncoming: 0,
+        quota: { left: 2510, vip: false }, nicknameSupport: true, deleteSupport: true, recallSupport: true,
         reviewSupport: true, socialSupport: true, conversationMenuSupport: true, voiceSupport: true
       }
       const posts = [
         { id: 2, author: peers[0], ts, body: '周末去看了一个小展。出口处有一本留言簿，翻了很久才舍得走。', likes: 12, comments: 3 },
         { id: 1, author: peers[1], ts, body: '雨后散步，第一次发现楼下那条小路能一直走到河边。', likes: 8, comments: 1 }
       ]
-      rpc = async op => {
-        if (op === 'feed') return { feed: true, items: posts }
+      window.failFeed = true
+      window.locationRequests = 0
+      rpc = async (op, args) => {
+        if (op === 'feed') {
+          if (window.failFeed) throw 408
+          return { feed: true, items: posts }
+        }
+        if (op === 'loc') state.cell = [39.9, 116.41]
+        if (op === 'hide') delete state.cell
+        if (op === 'profileView') return {
+          profile: { ...peers.find(p => p.id === args.target), bio: '喜欢看展和散步', following: 1, followers: 2 }
+        }
         return state
       }
       window.NativeNotice = { displayed: () => true }
-      window.Geo = { allowed: () => false, cancel: () => {} }
+      window.Geo = { allowed: () => true, cancel: () => {}, once: () => {
+        window.locationRequests++
+        setTimeout(() => window.gotCell([3990, 11641]), 0)
+      } }
       render(state)
       const thread = chatState(2)
       thread.loaded = true
@@ -95,9 +116,20 @@ async function run() {
     const nearbyList = page.locator('#people')
     const map = page.locator('.mapwrap')
     const peopleBounds = await nearbyList.boundingBox()
-    assert(peopleBounds.y + peopleBounds.height <= (await map.boundingBox()).y)
-    assert.equal(await nearbyList.locator('.row').count(), 2)
+    const mapBounds = await map.boundingBox()
+    assert(mapBounds.y + mapBounds.height <= peopleBounds.y)
     await page.getByText('地图加载中…', { exact: true }).waitFor()
+    assert.match(await nearbyList.innerText(), /附近展示已关闭/)
+    assert.equal(await page.locator('.nearFace').count(), 0)
+    assert.equal(await page.evaluate(() => window.locationRequests), 0)
+    await page.locator('#locate').click()
+    await page.locator('#panel').getByRole('button', { name: '取消' }).click()
+    assert.equal(await page.evaluate(() => window.locationRequests), 0)
+    await page.locator('#locate').click()
+    await page.locator('#panel').getByRole('button', { name: '开启展示' }).click()
+    await nearbyList.locator('.row').first().waitFor()
+    assert.equal(await nearbyList.locator('.row').count(), 2)
+    assert.equal(await page.evaluate(() => window.locationRequests), 1)
     assert(await nearbyList.getByRole('button', { name: '聊天' }).first().isEnabled())
     await page.getByRole('combobox', { name: '筛选在线状态' }).selectOption('online')
     assert.equal(await nearbyList.locator('.row').count(), 1)
@@ -114,12 +146,31 @@ async function run() {
     await page.getByRole('button', { name: '重试地图' }).click()
     await page.locator('#mapStatus').waitFor({ state: 'hidden' })
     assert(tileRequests > initialRequests)
+    await page.getByRole('button', { name: /林晓.*查看资料/ }).click()
+    await page.locator('#profileSheet').getByText('喜欢看展和散步').waitFor()
+    assert(await page.locator('#profileSheet').getByRole('button', { name: '发消息' }).isVisible())
+    await page.locator('#profileSheet').getByRole('button', { name: '关闭' }).click()
     await page.getByRole('button', { name: '停止展示' }).click()
-    assert(await page.locator('#mapStatus').isHidden())
     assert.equal(await page.locator('.nearFace').count(), 0)
+    await page.locator('#geoState').getByText('附近展示已关闭').waitFor()
+    assert(await map.isVisible())
 
     await tab('发现').click()
+    await page.getByText('动态加载失败，请重试。').waitFor()
+    assert.equal(await page.getByText('暂无动态，分享你的第一条生活动态吧。').count(), 0)
+    await page.evaluate(() => { window.failFeed = false })
+    await page.locator('#feedStatus').getByRole('button', { name: '重试' }).click()
     await page.locator('#postFeed .social-post').first().waitFor()
+    await page.evaluate(() => { window.failFeed = true })
+    await page.getByRole('button', { name: '刷新' }).click()
+    await page.getByText('更新失败，已保留当前动态。').waitFor()
+    assert.equal(await page.locator('#postFeed .social-post').count(), 2)
+    await page.evaluate(() => { window.failFeed = false })
+    await page.getByRole('button', { name: '刷新' }).click()
+    await page.locator('#feedStatus').waitFor({state:'hidden'})
+    await page.locator('#postFeed summary').first().click()
+    assert(await page.locator('#postFeed details[open]').getByRole('button',{name:'举报'}).isVisible())
+    await page.locator('#postFeed summary').first().click()
     await screenshot('discover')
     await tab('消息').click()
     await screenshot('messages')
@@ -132,11 +183,14 @@ async function run() {
     await search.clear()
     await page.getByRole('button', { name: '会话', exact: true }).click()
     assert.match(await page.locator('.conversation-row').first().innerText(), /置顶/)
+    await page.getByRole('button', { name: '林晓 的会话操作' }).click()
+    assert(await page.getByRole('button', { name: '取消置顶' }).isVisible())
+    await page.locator('#conversationCancel').click()
 
     await page.getByRole('button', { name: '后台提醒' }).click()
     assert(await page.locator('#notificationCard').evaluate(el => el.open))
     await page.locator('#notificationCard summary').click()
-    await page.getByText('个人资料', { exact: true }).click()
+    await page.getByRole('button', { name: '编辑资料' }).click()
     await page.locator('#editNickname').click()
     await page.locator('#nicknameInput').waitFor()
     await page.locator('#nicknameCancel').click()
@@ -148,6 +202,10 @@ async function run() {
     await page.locator('#thread .bubble').first().waitFor()
     await screenshot('chat')
     assert(await page.locator('.nav').isHidden())
+    await page.getByRole('button',{name:'这条消息的操作'}).first().click()
+    assert(await page.getByRole('button',{name:'仅为我删除'}).isVisible())
+    assert(await page.locator('#menuRecall').isHidden())
+    await page.locator('#messageMenu').getByRole('button',{name:'取消'}).click()
 
     for (const [width, height] of [[320, 570], [360, 650], [393, 400], [430, 790]]) {
       await page.setViewportSize({ width, height })
@@ -164,7 +222,7 @@ async function run() {
       await tab('消息').click()
       await page.locator('.conversation-row .info').first().click()
     }
-    console.log('PASS: usable nearby list during slow tiles, map retry and presence, feed, local search, pinned conversation, settings, tabs and chat at four viewports')
+    console.log('PASS: map-first layout, nearby consent, profiles, retry, feed states, menus, settings and chat at four viewports')
   } finally {
     await browser?.close()
     await new Promise(resolve => server.close(resolve))

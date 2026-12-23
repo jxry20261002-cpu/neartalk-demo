@@ -2,13 +2,14 @@
 'use strict'
 const get=id=>document.getElementById(id),body=get('postText'),submit=get('postSubmit'),feed=get('postFeed')
 let currentProfile=null,currentComments=null;let filter='all',feedRows=[],feedMore=false,feedLoaded=false,profileId=0,profileRows=[],profileMore=false,commentPost=0,reportItem=null,media=null,compressing=false,postNonce='',postKey='',commentNonce='',commentKey=''
+let feedLoading=false,feedError='',feedRetryMore=false,reloadFeed=false,profileRequest=0,profileState='idle'
 const cache=new Map(),failed=new Set(),pendingImages=new Set()
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 const btn=(text,callback,cls='btn')=>{const e=make('button',cls,text);e.type='button';e.onclick=callback;return e}
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
 const permitted=id=>!!data&&(Number(id)===data.me.id||data.peers.some(p=>p.id===Number(id)))
 const findPeer=id=>data?.me.id===id?data.me:data?.peers.find(p=>p.id===id)
-const avatar=(id,face)=>{const e=make('div','avatar');paintFace(e,findPeer(id)||{face});return e}
+const avatar=(id,face,action)=>{const e=action?btn('',action,'avatar person-profile'):make('div','avatar');paintFace(e,findPeer(id)||{face});return e}
 async function api(op,args={},quiet=false){
  if(!data?.socialSupport){if(!quiet)toast('请先升级 0.9.15 服务端');return null}
  if(requesting){if(!quiet)toast('正在同步，请稍等');return null}
@@ -55,12 +56,18 @@ function updatePost(p){
 }
 function card(p){
  const box=make('article','card social-post')
- const row=make('div','row'),face=avatar(p.author.id,p.author.face),info=make('div','info')
- face.onclick=()=>openSocialProfile(p.author.id)
- const n=make('b','',(findPeer(p.author.id)?.name||p.author.name));n.onclick=()=>openSocialProfile(p.author.id)
- info.append(n,make('div','meta',shortTime(p.ts)));row.append(face,info)
- if(p.mine)row.append(btn('删除',()=>removePost(p)))
- else row.append(btn('举报',()=>chooseReport('post',p.id)))
+ const author=findPeer(p.author.id)?.name||p.author.name
+ const openAuthor=()=>openSocialProfile(p.author.id)
+ const row=make('div','row'),face=avatar(p.author.id,p.author.face,openAuthor),info=make('div','info')
+ face.setAttribute('aria-label','查看 '+author+' 的资料')
+ const name=btn(author,openAuthor,'post-author')
+ info.append(name,make('div','meta',shortTime(p.ts)));row.append(face,info)
+ const menu=make('details','post-menu'),toggle=make('summary','','⋯')
+ toggle.setAttribute('aria-label','动态操作')
+ const action=p.mine?btn('删除',()=>removePost(p)):btn('举报',()=>chooseReport('post',p.id))
+ const perform=action.onclick
+ action.onclick=()=>{menu.open=false;perform()}
+ menu.append(toggle,action);row.append(menu)
  box.append(row,make('p','post-text',p.body))
  if(p.image){
   if(cache.has(p.id)){
@@ -74,26 +81,53 @@ function card(p){
  actions.append(btn((p.liked?'♥':'♡')+' '+p.likes,async()=>{const r=await api('like',{postId:p.id,on:!p.liked});if(r?.post)updatePost(r.post)},'btn'+(p.liked?' selected':'')),btn('评论 '+p.comments,()=>openComments(p.id)))
  box.append(actions);return box
 }
+function drawFeedStatus(){
+ const status=get('feedStatus')
+ status.replaceChildren()
+ status.hidden=!feedError&&!feedLoading
+ if(feedError)status.append(make('span','',feedError),btn('重试',()=>loadFeed(feedRetryMore)))
+ else if(feedLoading)status.textContent=feedRows.length?'正在更新动态…':'动态加载中…'
+ get('refreshFeed').disabled=feedLoading
+ get('moreFeed').disabled=feedLoading
+}
 function drawFeed(){
  feed.replaceChildren();get('moreFeed').hidden=!feedMore
- if(!data?.socialSupport){feed.append(make('div','feed-empty','服务端升级后即可查看真实动态'));return}
- if(!feedRows.length){feed.append(make('div','feed-empty',filter==='following'?'关注感兴趣的人，查看 TA 的动态。':'暂无动态，分享你的第一条生活动态吧。'));return}
+ drawFeedStatus()
+ if(!data?.socialSupport){feed.append(make('div','feed-empty','服务端暂不支持动态'));return}
+ if(!feedRows.length){
+  if(feedLoaded&&!feedError)feed.append(make('div','feed-empty',filter==='following'?'还没有关注动态。':'暂无动态，分享你的第一条生活动态吧。'))
+  return
+ }
  for(const p of feedRows)if(permitted(p.author.id))feed.append(card(p))
 }
 function mergeRows(rows,items){const m=new Map(rows.map(p=>[p.id,p]));for(const p of items)m.set(p.id,p);return [...m.values()].sort((a,b)=>b.id-a.id)}
 async function loadFeed(more=false){
  if(!data?.socialSupport){drawFeed();return}
+ if(feedLoading){reloadFeed=true;return}
  const current=filter,before=more?feedRows.at(-1)?.id:undefined
- const r=await api('feed',{filter:current,target:0,before})
- if(r?.feed&&current===filter){feedRows=mergeRows(more?feedRows:[],r.items);feedMore=r.hasMore;feedLoaded=true;drawFeed()}
+ feedLoading=true;feedError='';drawFeedStatus()
+ try{
+  const result=await api('feed',{filter:current,target:0,before},true)
+  if(current!==filter||reloadFeed)return
+  if(!result?.feed){feedRetryMore=more;feedError=feedRows.length?'更新失败，已保留当前动态。':'动态加载失败，请重试。';return}
+  feedRows=mergeRows(more?feedRows:[],result.items)
+  feedMore=result.hasMore;feedLoaded=true
+ }finally{
+  feedLoading=false
+  if(reloadFeed){reloadFeed=false;void loadFeed()}
+  else if(filter===current)drawFeed()
+ }
 }
-window.enterFeed=()=>{drawFeed();loadFeed()}
+window.enterFeed=()=>{if(!feedLoaded&&!feedLoading&&!feedError)loadFeed()}
 get('refreshFeed').onclick=()=>loadFeed()
 get('moreFeed').onclick=()=>loadFeed(true)
 function setFilter(value){
  if(value===filter)return
- filter=value;feedRows=[];feedMore=false;feedLoaded=false
- get('feedAll').classList.toggle('selected',filter==='all');get('feedFollowing').classList.toggle('selected',filter==='following')
+ filter=value;feedRows=[];feedMore=false;feedLoaded=false;feedError=''
+ get('feedAll').classList.toggle('selected',filter==='all')
+ get('feedFollowing').classList.toggle('selected',filter==='following')
+ get('feedAll').setAttribute('aria-pressed',String(filter==='all'))
+ get('feedFollowing').setAttribute('aria-pressed',String(filter==='following'))
  drawFeed();loadFeed()
 }
 get('feedAll').onclick=()=>setFilter('all');get('feedFollowing').onclick=()=>setFilter('following')
@@ -170,21 +204,42 @@ function drawProfile(p){
 }
 function drawProfilePosts(){
  const el=get('profilePosts');el.replaceChildren();get('profileMore').hidden=!profileMore
+ if(profileState==='loading'){el.append(make('p','meta','动态加载中…'));return}
+ if(profileState==='error'){
+  el.append(make('p','meta','动态加载失败。'),btn('重试',()=>loadProfile()))
+  return
+ }
  if(!profileRows.length){el.append(make('div','feed-empty','暂无动态'));return}
  for(const p of profileRows)if(permitted(p.author.id))el.append(card(p))
 }
 async function loadProfile(more=false){
  const id=profileId;if(!id)return
- const r=await api('feed',{target:id,filter:'all',before:more?profileRows.at(-1)?.id:undefined})
- if(r?.feed&&id===profileId){profileRows=mergeRows(more?profileRows:[],r.items);profileMore=r.hasMore;drawProfilePosts()}
+ const request=profileRequest
+ if(!more){profileState='loading';drawProfilePosts()}
+ const r=await api('feed',{target:id,filter:'all',before:more?profileRows.at(-1)?.id:undefined},true)
+ if(request!==profileRequest||!get('profileSheet').classList.contains('show'))return
+ if(r?.feed){profileRows=mergeRows(more?profileRows:[],r.items);profileMore=r.hasMore;profileState='ready'}
+ else profileState=more?'ready':'error'
+ drawProfilePosts()
 }
 get('profileMore').onclick=()=>loadProfile(true)
 window.openSocialProfile=async id=>{
  if(!permitted(id))return toast('该用户暂不可见')
- const r=await api('profileView',{target:id})
- if(!r?.profile)return
- profileId=id;profileRows=[];profileMore=false;drawProfile(r.profile);drawProfilePosts()
- get('profileSheet').classList.add('show');await loadProfile()
+ const request=++profileRequest
+ const sheet=get('profileSheet'),person=findPeer(id)
+ profileId=id;currentProfile=null;profileRows=[];profileMore=false
+ get('profileBody').replaceChildren(make('h2','',person.name),make('p','meta',person.bio||'正在加载资料…'))
+ get('profileActions').replaceChildren();get('profilePosts').replaceChildren();get('profileMore').hidden=true
+ sheet.classList.add('show');sheet.scrollTop=0
+ const r=await api('profileView',{target:id},true)
+ if(request!==profileRequest||!sheet.classList.contains('show')||!permitted(id))return
+ if(!r?.profile){
+  get('profileBody').append(make('p','meta','详细资料暂未加载。'))
+  get('profileActions').append(btn('重试资料',()=>openSocialProfile(id)))
+  return
+ }
+ drawProfile(r.profile)
+ await loadProfile()
 }
 get('myProfile').onclick=()=>data&&openSocialProfile(data.me.id)
 function renderComments(r){
