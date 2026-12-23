@@ -900,7 +900,7 @@ window.nearResume=()=>{nextFix=0;setTimeout(geoTick,500)}
 function toggleGeo(){
  if(geoSharing())return stopGeo()
  if(data.radius!==20)return toast('服务端暂不支持附近展示')
- ask('开启附近展示？','附近成员可看到你的头像和约 1 公里网格的大致片区。可在「附近」或「我的」随时关闭。',()=>{
+ ask('开启附近展示？','20 公里内同样开启展示、且与你没有拉黑关系的内测成员，可以看到你的头像和约 1 公里网格的大致片区。可在「附近」或「我的」随时关闭。',()=>{
   localStorage.setItem(pref(),'on');nextFix=0;locateForSharing();renderNearby(data)
  },'开启展示')
 }

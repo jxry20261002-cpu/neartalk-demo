@@ -123,6 +123,7 @@ async function run() {
     assert.equal(await page.locator('.nearFace').count(), 0)
     assert.equal(await page.evaluate(() => window.locationRequests), 0)
     await page.locator('#locate').click()
+    assert.match(await page.locator('#panelText').innerText(), /20 公里内同样开启展示.*约 1 公里网格/)
     await page.locator('#panel').getByRole('button', { name: '取消' }).click()
     assert.equal(await page.evaluate(() => window.locationRequests), 0)
     await page.locator('#locate').click()
