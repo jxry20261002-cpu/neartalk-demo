@@ -1,0 +1,22 @@
+[Unit]
+Description=NearTalk private administration 0.9.19
+After=nt09.service
+[Service]
+User=neartalk
+Group=neartalk
+Environment=NT_CFG=/opt/neartalk09/
+WorkingDirectory=/var/lib/neartalk09
+ExecStart=/opt/node24/bin/node /opt/neartalk09/dashboard.cjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/neartalk09
+UMask=0077
+MemoryMax=384M
+TasksMax=64
+LimitNOFILE=256
+[Install]
+WantedBy=multi-user.target

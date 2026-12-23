@@ -1,0 +1,8 @@
+[Unit]
+Description=NearTalk daily backup
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=300
+[Install]
+WantedBy=timers.target

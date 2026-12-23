@@ -1,0 +1,5 @@
+package app.neartalk.preview;
+final class GateConfig {
+ static final String BASE="NT9:127.0.0.1:REPLACE_WITH_64_HEX_CERT_FINGERPRINT:";
+ static final String KEY="REPLACE_WITH_PRIVATE_GATE_KEY";
+}

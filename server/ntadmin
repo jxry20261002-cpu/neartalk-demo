@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+test "$(id -u)" = 0 || { echo '请从管理员 SSH 执行'; exit 1; }
+cd /var/lib/neartalk09
+exec runuser -u neartalk -- /opt/node24/bin/node /opt/neartalk09/admin.cjs "$@"

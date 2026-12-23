@@ -1,0 +1,29 @@
+# Deployment and signing secrets
+app/GateConfig.java
+*.jks
+*.keystore
+.pass
+.env
+.env.*
+!*.example
+*.pem
+*.key
+cert
+key
+gate.sha256
+release-permit.json
+admin-credentials.json
+# Runtime data and builds
+*.db
+*.db-wal
+*.db-shm
+*.apk
+*.idsig
+*.aab
+*.gz
+classes/
+dex/
+build/
+node_modules/
+auto-backups/
+.android/

@@ -1,0 +1,22 @@
+[Unit]
+Description=NearTalk private invited test 0.9.15
+After=network.target
+[Service]
+User=neartalk
+Group=neartalk
+Environment=NT_CFG=/opt/neartalk09/
+WorkingDirectory=/var/lib/neartalk09
+ExecStart=/opt/node24/bin/node /opt/neartalk09/api.cjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+ProtectHome=true
+ReadWritePaths=/var/lib/neartalk09
+UMask=0077
+MemoryMax=384M
+TasksMax=64
+LimitNOFILE=1024
+[Install]
+WantedBy=multi-user.target
