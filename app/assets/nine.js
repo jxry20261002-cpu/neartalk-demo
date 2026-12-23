@@ -21,7 +21,12 @@ function go(id){
  if(id!=='discover')window.pausePosts?.()
  if(id!=='messages'){cancelHold();stopVoicePlayback()}
  document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id))
- document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.id===id))
+ for(const button of document.querySelectorAll('.nav button')){
+  const current=button.dataset.id===id
+  button.classList.toggle('active',current)
+  if(current)button.setAttribute('aria-current','page')
+  else button.removeAttribute('aria-current')
+ }
  $('shell').classList.toggle('chat-screen',id==='messages'&&!!activePeer())
  window.scrollTo(0,0)
  if(id==='messages'){renderChat();markRead()}
@@ -70,7 +75,11 @@ $('access').onsubmit=async e=>{
  }catch(e){show('error',hints[e]||'连接失败')}finally{$('submit').disabled=false}
 }
 let tiles=null,ownCircle=null,mapTimer=0,mapGeneration=0
-function mapStatus(message,retry=false){show('tileState',message);$('tileRetry').hidden=!retry}
+function mapStatus(message,retry=false){
+ show('tileState',message)
+ $('mapStatus').hidden=!message
+ $('tileRetry').hidden=!retry
+}
 function startTiles(){
  if(!view)return
  clearTimeout(mapTimer);const g=++mapGeneration
@@ -81,14 +90,14 @@ function startTiles(){
  tiles.on('loading',()=>{if(g!==mapGeneration)return;loaded=0;failed=0;clearTimeout(mapTimer);mapStatus('地图加载中…');mapTimer=setTimeout(()=>{if(g===mapGeneration)mapStatus('地图网络较慢，附近列表仍可用',true)},8000)})
  tiles.on('tileload',()=>{if(g===mapGeneration)loaded++})
  tiles.on('tileerror',()=>{if(g===mapGeneration)failed++})
- tiles.on('load',()=>{if(g!==mapGeneration)return;clearTimeout(mapTimer);mapStatus(!loaded&&failed?'地图加载失败，附近列表仍可用':failed?'部分地图加载失败':'地图已加载',failed>0)})
+ tiles.on('load',()=>{if(g!==mapGeneration)return;clearTimeout(mapTimer);mapStatus(!loaded&&failed?'地图加载失败，附近列表仍可用':failed?'部分地图加载失败':'',failed>0)})
  mapTimer=setTimeout(()=>{if(g===mapGeneration)mapStatus('地图网络较慢，附近列表仍可用',true)},8000)
  tiles.addTo(view)
 }
 $('tileRetry').onclick=()=>{if(view){view.invalidateSize();startTiles()}else if(data?.cell)renderMap(data.cell)}
 function renderMap(cell){
- $('roads').hidden=!cell;$('mapKey').hidden=!cell;$('mapStatus').hidden=!cell
- if(!cell){clearTimeout(mapTimer);mapGeneration++;removePin();view?.remove();view=null;tiles=null;ownCircle=null;$('empty').hidden=false;return}
+ $('roads').hidden=!cell;$('mapKey').hidden=!cell
+ if(!cell){mapStatus('');clearTimeout(mapTimer);mapGeneration++;removePin();view?.remove();view=null;tiles=null;ownCircle=null;$('empty').hidden=false;return}
  if(view){if(mapCenter!==cell.join(',')){mapCenter=cell.join(',');ownCircle?.setLatLng(cell)}return}
  mapCenter=cell.join(',');$('empty').hidden=true
  try{
@@ -96,7 +105,15 @@ function renderMap(cell){
   ownCircle=L.circle(cell,{radius:690,color:'#7251d5',fillOpacity:.13}).addTo(view).bindTooltip('我的大致区域',{permanent:true,direction:'bottom',offset:[0,16]})
   startTiles()
   setTimeout(()=>view?.invalidateSize(),100)
- }catch{mapStatus('地图暂不可用，仍可使用附近列表',true)}
+ }catch{
+  clearTimeout(mapTimer)
+  mapGeneration++
+  view?.remove()
+  view=null
+  tiles=null
+  ownCircle=null
+  mapStatus('地图暂不可用，仍可使用附近列表',true)
+ }
 }
 function nearbyPeople(d){if(localStorage.getItem(pref())==='off')return [];return d.peers.filter(p=>p.range&&($('nearOnline').value!=='online'||p.online)&&($('nearGender').value==='all'||!$('nearGender').value||p.gender===$('nearGender').value)).sort((a,b)=>a.range-b.range||Number(b.online)-Number(a.online)||a.id-b.id)}
 function renderNearby(d){
@@ -113,7 +130,7 @@ function personRow(p,near=false){
  const info=document.createElement('div');info.className='info';const name=document.createElement('b');name.textContent=entry(p)
  const meta=document.createElement('div');meta.className='meta';meta.textContent=(near?'约 '+p.range+' 公里内 · ':'')+(p.online?'在线':'暂未在线')
  if(!near&&p.recent){
-  const preview=document.createElement('div');preview.className='preview';preview.textContent=p.recent.kind==='image'?'[图片]':p.recent.body
+  const preview=document.createElement('div');preview.className='preview';preview.textContent=p.recent.kind==='image'?'[图片]':p.recent.kind==='voice'?'[语音]':p.recent.body
   info.append(name,preview,meta)
  }else info.append(name,meta)
  info.onclick=()=>openChat(p.id)
@@ -265,7 +282,7 @@ function renderChat(preserve=false){
  const p=activePeer()
  $('inbox').hidden=!!p;$('conversation').hidden=!p;$('shell').classList.toggle('chat-screen',!!p&&$('messages').classList.contains('active'))
  if(!p)return
- show('peerName',entry(p));show('peerState',p.online?'在线':'暂未在线');paintFace($('peerFace'),p)
+ show('peerName',entry(p));show('peerState',p.online?'在线':'暂未在线');$('peerState').classList.toggle('online',!!p.online);paintFace($('peerFace'),p)
  $('peerFace').style.border='3px solid '+(p.online?'#7657dc':'#c5c2cb')
  const st=chatState(p.id),list=[...st.items.values()].sort((a,b)=>a.id-b.id),out=[...st.outbox.values()]
  const key=JSON.stringify([p.id,st.loaded,st.peerRead,list.map(m=>[m.id,m.recalled,m.body,chatImages.has(m.id),st.failedMedia.has(m.id)]),out.map(m=>[m.clientId,m.state])])
@@ -392,7 +409,7 @@ $('noticeToggle').onclick=()=>{
  try{NativeNotice.change(!(NativeNotice.enabled()&&NativeNotice.running()))}catch{toast('通知设置不可用')}
 }
 $('noticeSettings').onclick=()=>{try{NativeNotice.settings()}catch{}}
-$('noticeShortcut').onclick=()=>{go('me');$('notificationCard').scrollIntoView?.({block:'center',behavior:'smooth'});ntNotifyStatus()}
+$('noticeShortcut').onclick=()=>{go('me');$('notificationCard').open=true;$('notificationCard').scrollIntoView?.({block:'center',behavior:'smooth'});ntNotifyStatus()}
 window.ntOpenNotification=()=>{
  if(!data||!foreground||document.hidden)return
  let peer=0
@@ -437,15 +454,17 @@ $('pinConversation').onclick=async()=>{
 function renderConversations(){
  if(!data||listPress)return
  const list=$('conversations');list.replaceChildren();show('inboxHint',contactsMode?'选择联系人开始聊天':data.conversationMenuSupport?'长按会话可置顶或删除':'内测成员与会话');$('manageChats').hidden=!data.deleteSupport||contactsMode||!!data.conversationMenuSupport;show('manageChats',manageChats?'完成':'管理')
- const peers=contactsMode?data.peers:data.peers.filter(p=>p.recent)
+ const query=$('chatSearch').value.trim().toLocaleLowerCase()
+ const peers=data.peers.filter(p=>(contactsMode||p.recent)&&p.name.toLocaleLowerCase().includes(query))
  for(const p of [...peers].sort((a,b)=>(!contactsMode?(b.pinnedAt||0)-(a.pinnedAt||0):0)||(b.recent?.id||0)-(a.recent?.id||0)))list.append(personRow(p))
  if(!peers.length){
-  const note=document.createElement('div');note.className='empty-chat';note.textContent=contactsMode?'暂无其他测试成员':'暂无会话'
+  const note=document.createElement('div');note.className='empty-chat';note.textContent=query?'没有匹配的结果':contactsMode?'暂无其他测试成员':'暂无会话'
   list.append(note)
-  if(!contactsMode){const start=document.createElement('button');start.className='btn';start.textContent='查看联系人';start.onclick=()=>{contactsMode=true;renderConversations()};list.append(start)}
+  if(!contactsMode&&!query){const start=document.createElement('button');start.className='btn';start.textContent='查看联系人';start.onclick=()=>{contactsMode=true;renderConversations()};list.append(start)}
  }
  $('chatAll').classList.toggle('selected',!contactsMode);$('chatContacts').classList.toggle('selected',contactsMode)
 }
+$('chatSearch').oninput=renderConversations
 $('chatAll').onclick=()=>{contactsMode=false;manageChats=false;renderConversations()}
 $('manageChats').onclick=()=>{manageChats=!manageChats;renderConversations()}
 $('chatContacts').onclick=()=>{contactsMode=true;manageChats=false;renderConversations()}
@@ -474,7 +493,7 @@ function render(d){
  show('reviewMode',d.reviewSupport?(d.imageReview==='manual'?'文字规则检测已开启 · 图片须人工审核':'文字规则检测已开启 · 图片审核暂未启用'):'请先升级文字审核服务端');
  show('avatarReviewNote',d.imageReview==='manual'?'头像上传后进入人工审核，通过后才展示。':'保存后头像将上传并展示给受邀测试者。')
  show('postReviewNote',d.imageReview==='manual'?'文字必填，可选一张图片。含图动态需先经过人工审核。':'文字必填，可选一张图片（自动压缩）。请勿分享敏感信息。')
- show('myName',me.name+' '+me.gender);$('editNickname').hidden=!d.nicknameSupport;show('currentNickname',me.name);paintFace($('myFace'),me,photoEdit)
+ show('myName',me.name+' '+me.gender);show('profileBio',me.bio||'');$('profileBio').hidden=!me.bio;$('editNickname').hidden=!d.nicknameSupport;show('currentNickname',me.name);paintFace($('myFace'),me,photoEdit)
  renderConversations()
  renderNearby(d)
  let nativeAnnounced=false
