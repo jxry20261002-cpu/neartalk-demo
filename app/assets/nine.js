@@ -17,21 +17,33 @@ window.ntReply=(id,v)=>{
  try{const r=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(v),a=>a.charCodeAt(0))));typeof r==='number'?no(r):ok(r)}catch{no(503)}
 }
 function show(id,v){$(id).textContent=v}
+let activeTab='near',feedScroll=0
 function go(id){
+ if(activeTab==='discover'&&id!=='discover')feedScroll=window.scrollY||0
+ const sameTab=activeTab===id
+ activeTab=id
  if(id!=='discover')window.pausePosts?.()
  if(id!=='messages'){cancelHold();stopVoicePlayback()}
  document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id))
- document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.id===id))
+ for(const button of document.querySelectorAll('.nav button')){
+  const current=button.dataset.id===id
+  button.classList.toggle('active',current)
+  if(current)button.setAttribute('aria-current','page')
+  else button.removeAttribute('aria-current')
+ }
  $('shell').classList.toggle('chat-screen',id==='messages'&&!!activePeer())
- window.scrollTo(0,0)
+ if(id!=='discover'||!sameTab)window.scrollTo(0,id==='discover'?feedScroll:0)
  if(id==='messages'){renderChat();markRead()}
- if(id==='near'&&view)setTimeout(()=>view?.invalidateSize(),50)
+ if(id==='near'){
+  if(view)setTimeout(()=>view?.invalidateSize(),50)
+  else if(data)renderMap()
+ }
  if(id==='messages'&&!pending&&!requesting&&data)sync()
  if(id==='discover')window.enterFeed?.()
  if(id==='me')refreshReview()
 }
 function demoBack(){
- const layer=['nicknameSheet','conversationMenu','panel','chatImageSheet','reportSheet','contentReport','commentSheet','profileSheet','composer'].map(id=>$(id)).find(e=>e?.classList.contains('show'))||document.querySelector('.overlay.show')
+ const layer=['nicknameSheet','messageMenu','conversationMenu','panel','chatImageSheet','reportSheet','contentReport','commentSheet','profileSheet','composer'].map(id=>$(id)).find(e=>e?.classList.contains('show'))||document.querySelector('.overlay.show')
  if(layer){if(layer.id==='nicknameSheet'&&nicknameSaving)return true;hide(layer.id);if(layer.id==='chatImageSheet')$('largeChatImage').removeAttribute('src');return true}
  if($('messages').classList.contains('active')&&selected){closeChat();return true}
  if(!$('near').classList.contains('active')){go('near');return true}
@@ -42,7 +54,7 @@ function ask(title,text,action,label){
  $('yes').onclick=()=>{hide('panel');action()};$('panel').classList.add('show')
 }
 function mode(){
- signing=!signing;$('extra').hidden=!signing;$('pass').placeholder=signing?'新密码 · 至少 10 位，含字母和数字':'输入账号密码'
+ signing=!signing;$('extra').hidden=!signing;$('pass').autocomplete=signing?'new-password':'current-password';$('pass').placeholder=signing?'新密码 · 至少 10 位，含字母和数字':'输入账号密码'
  show('mode',signing?'已有账号 · 登录':'首次使用 · 注册账号')
  show('title',signing?'创建你的账号':'欢迎回来');show('submit',signing?'注册并登录':'登录');show('error','')
 }
@@ -56,7 +68,7 @@ function invite(){
 $('invite').oninput=()=>show('hint',invite()?'邀请码格式正确':'请输入完整的 10 位数字')
 $('access').onsubmit=async e=>{
  e.preventDefault()
- if(!$('agree').checked)return show('error','请确认已成年并阅读内测说明')
+ if(signing&&!$('agree').checked)return show('error','请确认已成年并阅读内测说明')
  const code=signing?invite():null,name=$('account').value.trim(),pass=$('pass').value,age=Number($('age').value)
  if(signing&&!code)return show('error','请输入 10 位一次性邀请码')
  if(name.length<2||pass.length<8)return show('error','请检查用户名及密码')
@@ -69,8 +81,14 @@ $('access').onsubmit=async e=>{
  await sync()
  }catch(e){show('error',hints[e]||'连接失败')}finally{$('submit').disabled=false}
 }
-let tiles=null,ownCircle=null,mapTimer=0,mapGeneration=0
-function mapStatus(message,retry=false){show('tileState',message);$('tileRetry').hidden=!retry}
+const mapOverview=[22,110]
+let tiles=null,ownCircle=null,mapTimer=0,mapGeneration=0,mapFrame=null,mapInitFailed=false
+function mapStatus(message,retry=false){
+ show('tileState',message)
+ $('mapStatus').hidden=!message
+ $('tileRetry').hidden=!retry
+ $('jumpToNearby').hidden=!retry
+}
 function startTiles(){
  if(!view)return
  clearTimeout(mapTimer);const g=++mapGeneration
@@ -81,39 +99,99 @@ function startTiles(){
  tiles.on('loading',()=>{if(g!==mapGeneration)return;loaded=0;failed=0;clearTimeout(mapTimer);mapStatus('地图加载中…');mapTimer=setTimeout(()=>{if(g===mapGeneration)mapStatus('地图网络较慢，附近列表仍可用',true)},8000)})
  tiles.on('tileload',()=>{if(g===mapGeneration)loaded++})
  tiles.on('tileerror',()=>{if(g===mapGeneration)failed++})
- tiles.on('load',()=>{if(g!==mapGeneration)return;clearTimeout(mapTimer);mapStatus(!loaded&&failed?'地图加载失败，附近列表仍可用':failed?'部分地图加载失败':'地图已加载',failed>0)})
+ tiles.on('load',()=>{if(g!==mapGeneration)return;clearTimeout(mapTimer);mapStatus(!loaded&&failed?'地图加载失败，附近列表仍可用':failed?'部分地图加载失败':'',failed>0)})
  mapTimer=setTimeout(()=>{if(g===mapGeneration)mapStatus('地图网络较慢，附近列表仍可用',true)},8000)
  tiles.addTo(view)
 }
-$('tileRetry').onclick=()=>{if(view){view.invalidateSize();startTiles()}else if(data?.cell)renderMap(data.cell)}
-function renderMap(cell){
- $('roads').hidden=!cell;$('mapKey').hidden=!cell;$('mapStatus').hidden=!cell
- if(!cell){clearTimeout(mapTimer);mapGeneration++;removePin();view?.remove();view=null;tiles=null;ownCircle=null;$('empty').hidden=false;return}
- if(view){if(mapCenter!==cell.join(',')){mapCenter=cell.join(',');ownCircle?.setLatLng(cell)}return}
- mapCenter=cell.join(',');$('empty').hidden=true
- try{
-  view=L.map('map',{maxZoom:17}).setView(cell,14)
-  ownCircle=L.circle(cell,{radius:690,color:'#7251d5',fillOpacity:.13}).addTo(view).bindTooltip('我的大致区域',{permanent:true,direction:'bottom',offset:[0,16]})
-  startTiles()
-  setTimeout(()=>view?.invalidateSize(),100)
- }catch{mapStatus('地图暂不可用，仍可使用附近列表',true)}
+$('tileRetry').onclick=()=>{
+ if(view){view.invalidateSize();startTiles()}
+ else{mapInitFailed=false;renderMap()}
 }
-function nearbyPeople(d){if(localStorage.getItem(pref())==='off')return [];return d.peers.filter(p=>p.range&&($('nearOnline').value!=='online'||p.online)&&($('nearGender').value==='all'||!$('nearGender').value||p.gender===$('nearGender').value)).sort((a,b)=>a.range-b.range||Number(b.online)-Number(a.online)||a.id-b.id)}
+$('jumpToNearby').onclick=()=>{
+ const heading=$('nearbyList')
+ heading.scrollIntoView({block:'start'})
+ heading.focus({preventScroll:true})
+}
+function renderMap(){
+ const cell=geoSharing()?data.cell:null
+ $('roads').hidden=!cell;$('mapKey').hidden=!cell
+ if(view){
+  updateMapRegion(cell)
+  return
+ }
+ if(mapFrame!==null||mapInitFailed||!$('near').classList.contains('active'))return
+ mapStatus('正在准备地图…')
+ // Let the page paint before Leaflet performs its initial layout.
+ mapFrame=requestAnimationFrame(()=>{
+  mapFrame=requestAnimationFrame(()=>{
+   mapFrame=null
+   if(data&&$('near').classList.contains('active'))initializeMap(geoSharing()?data.cell:null)
+  })
+ })
+}
+function updateMapRegion(cell){
+ const center=cell?.join(',')||''
+ if(center===mapCenter)return
+ mapCenter=center
+ if(!cell){
+  removePin()
+  ownCircle?.remove();ownCircle=null
+  view.setView(mapOverview,3,{animate:false})
+  return
+ }
+ if(ownCircle){ownCircle.setLatLng(cell);return}
+ view.setView(cell,14,{animate:false})
+ ownCircle=L.circle(cell,{radius:690,color:'#7251d5',fillOpacity:.13}).addTo(view)
+   .bindTooltip('我的大致区域',{permanent:true,direction:'bottom',offset:[0,16]})
+}
+function initializeMap(cell){
+ try{
+  view=L.map('map',{maxZoom:17}).setView(cell||mapOverview,cell?14:3)
+  mapCenter=''
+  updateMapRegion(cell)
+  $('empty').hidden=true
+  mapPerson(data)
+  startTiles()
+ }catch{
+  clearTimeout(mapTimer)
+  mapGeneration++
+  removePin()
+  view?.remove()
+  view=null
+  tiles=null
+  ownCircle=null
+  mapInitFailed=true
+  $('empty').hidden=true
+  mapStatus('地图暂不可用，仍可使用附近列表',true)
+ }
+}
+function nearbyPeople(d){
+ if(!geoSharing())return []
+ return d.peers.filter(p=>p.range&&($('nearOnline').value!=='online'||p.online)&&
+   ($('nearGender').value==='all'||!$('nearGender').value||p.gender===$('nearGender').value))
+   .sort((a,b)=>a.range-b.range||Number(b.online)-Number(a.online)||a.id-b.id)
+}
 function renderNearby(d){
- const people=$('people');people.replaceChildren()
+ const people=$('people')
+ const sharing=geoSharing()
+ $('nearFilters').hidden=!sharing||!d.cell
+ people.replaceChildren()
+ if(!sharing){people.textContent='附近展示已关闭。开启后可查看附近成员。';return}
+ if(!d.cell){people.textContent='正在等待大致位置，可继续使用消息和发现。';return}
  for(const p of nearbyPeople(d))people.append(personRow(p,true))
- if(!people.childElementCount)people.textContent=d.cell?'暂无符合筛选条件的附近用户':'授权定位后将自动显示 20 公里内的人。'
+ if(!people.childElementCount)people.textContent=d.peers.some(p=>p.range)
+   ?'没有符合筛选条件的成员，可调整筛选。':'附近暂时没有展示中的成员。'
 }
 for(const id of ['nearOnline','nearGender'])$(id).onchange=()=>{if(data){renderNearby(data);mapPerson(data)}}
 function entry(p){return p.name+' '+p.gender+(p.age?' · '+p.age+'岁':'')}
 function personRow(p,near=false){
  const row=document.createElement('div');row.className=near?'row':'row conversation-row'
- const face=document.createElement('div');face.className='avatar';paintFace(face,p);face.style.border='3px solid '+(p.online?'#7657dc':'#c5c2cb')
+ const face=document.createElement('button');face.type='button';face.className='avatar person-profile';face.setAttribute('aria-label','查看 '+p.name+' 的资料');paintFace(face,p);face.style.border='3px solid '+(p.online?'#7657dc':'#c5c2cb')
  face.onclick=()=>showPeer(p.id)
- const info=document.createElement('div');info.className='info';const name=document.createElement('b');name.textContent=entry(p)
+ const info=document.createElement('button');info.type='button';info.className='info chat-entry';info.setAttribute('aria-label','与 '+p.name+' 聊天');const name=document.createElement('b');name.textContent=entry(p)
  const meta=document.createElement('div');meta.className='meta';meta.textContent=(near?'约 '+p.range+' 公里内 · ':'')+(p.online?'在线':'暂未在线')
  if(!near&&p.recent){
-  const preview=document.createElement('div');preview.className='preview';preview.textContent=p.recent.kind==='image'?'[图片]':p.recent.body
+  const preview=document.createElement('div');preview.className='preview';preview.textContent=p.recent.kind==='image'?'[图片]':p.recent.kind==='voice'?'[语音]':p.recent.body
   info.append(name,preview,meta)
  }else info.append(name,meta)
  info.onclick=()=>openChat(p.id)
@@ -122,9 +200,14 @@ function personRow(p,near=false){
  if(p.recent){const t=document.createElement('small');t.textContent=shortTime(p.recent.ts);right.append(t)}
  if(p.unread){const badge=document.createElement('span');badge.className='unread-count';badge.textContent=p.unread>99?'99+':p.unread;right.append(badge)}
  else if(!p.recent){const b=document.createElement('button');b.className='btn';b.textContent='聊天';right.append(b)}
- right.onclick=()=>openChat(p.id);row.append(face,info,right)
+ if(!p.recent&&!p.unread)right.onclick=()=>openChat(p.id);row.append(face,info,right)
  if(data?.conversationMenuSupport&&p.recent&&!contactsMode){
   row.classList.toggle('pinned-row',!!p.pinnedAt);if(p.pinnedAt){const mark=document.createElement('small');mark.className='pin-label';mark.textContent='置顶';right.append(mark)}
+  const more=document.createElement('button')
+  more.type='button';more.className='btn conversation-more';more.textContent='⋯'
+  more.setAttribute('aria-label',p.name+' 的会话操作')
+  more.onclick=()=>openConversationMenu(p.id)
+  row.append(more)
   bindConversationMenu(row,p.id)
  }
  if(data?.deleteSupport&&p.recent&&!contactsMode&&manageChats&&!data.conversationMenuSupport){const b=document.createElement('button');b.type='button';b.className='delete-conversation';b.textContent='删除';b.onclick=()=>confirmClear(p.id,true);row.append(b)}
@@ -209,7 +292,23 @@ function playVoice(key,src){
  updateVoiceButtons()
  try{Promise.resolve(a.play()).catch(()=>{if(voiceAudio===a){stopVoicePlayback();toast('语音播放失败，请重试')}})}catch{stopVoicePlayback();toast('语音播放失败')}
 }
-function messageNode(m,st,peer){
+function canRecallMessage(m){
+ return data?.recallSupport&&m.mine&&!m.recalled&&Date.now()-m.ts<=120000
+}
+function openMessageMenu(peer,m){
+ if(selected!==peer||!chatState(peer).items.has(m.id))return
+ const recall=$('menuRecall'),remove=$('menuDeleteMessage')
+ recall.hidden=!canRecallMessage(m);remove.hidden=!data?.deleteSupport
+ if(recall.hidden&&remove.hidden)return
+ recall.onclick=()=>{
+  hide('messageMenu')
+  if(!canRecallMessage(m))return toast('已超过可撤回时间')
+  ask('撤回消息','对方可能已经看过这条消息，确定撤回？',()=>sync('recall',{target:peer,messageId:m.id}),'撤回')
+ }
+ remove.onclick=()=>{hide('messageMenu');confirmDelete(peer,m.id)}
+ $('messageMenu').classList.add('show')
+}
+function messageNode(m,st,peer,showTime=true){
  const line=document.createElement('div');line.className='chat-message'+(m.mine||m.state?' outgoing':' incoming')
  const bubble=document.createElement('div');bubble.className='bubble'+(m.mine||m.state?' mine':'')+(m.kind==='image'?' image-bubble':m.kind==='voice'?' voice-bubble':'')
  if(m.kind==='voice'){
@@ -232,7 +331,7 @@ function messageNode(m,st,peer){
  }else bubble.textContent=m.text??m.body??''
  line.append(bubble)
  const meta=document.createElement('div');meta.className='message-meta'
- const time=document.createElement('span');time.textContent=shortTime(m.ts);meta.append(time)
+ if(showTime){const time=document.createElement('span');time.textContent=shortTime(m.ts);meta.append(time)}
  if(m.state){
   const status=document.createElement('span');status.textContent=m.state==='queued'?'等待发送…':m.state==='sending'?'发送中…':'发送失败';meta.append(status)
   if(m.state==='failed'){
@@ -243,19 +342,21 @@ function messageNode(m,st,peer){
   }
  }else if(m.mine){
   const status=document.createElement('span');status.textContent=m.id<=st.peerRead?'已读':'已发送';status.className=m.id<=st.peerRead?'read-status':'';meta.append(status)
-  if(data?.recallSupport&&!m.recalled&&Date.now()-m.ts<=120000){
-   const undo=document.createElement('button');undo.type='button';undo.textContent='撤回';undo.onclick=()=>ask('撤回消息','对方可能已经看过这条消息，确定撤回？',()=>sync('recall',{target:peer,messageId:m.id}),'撤回');meta.append(undo)
-  }
  }
- if(!m.state&&data?.deleteSupport){
-  const del=document.createElement('button');del.type='button';del.className='delete-message';del.textContent='删除';del.setAttribute('aria-label','删除这条消息');del.onclick=()=>confirmDelete(peer,m.id);meta.append(del)
+ if(!m.state&&(data?.deleteSupport||canRecallMessage(m))){
+  const more=document.createElement('button')
+  more.type='button';more.className='message-more';more.textContent='⋯'
+  more.setAttribute('aria-label','这条消息的操作')
+  more.onclick=()=>openMessageMenu(peer,m)
+  const content=document.createElement('div');content.className='message-content'
+  content.append(bubble,more);line.replaceChildren(content)
   // Long press on the message, not the metadata; cancel when the finger moves to scroll.
   let timer=null,x=0,y=0,pointer=null,suppressUntil=0
   const stop=()=>{if(timer!==null)clearTimeout(timer);timer=null;pointer=null}
-  bubble.onpointerdown=e=>{if(e.button>0)return;stop();pointer=e.pointerId;x=e.clientX;y=e.clientY;timer=setTimeout(()=>{timer=null;suppressUntil=Date.now()+1000;confirmDelete(peer,m.id)},550)}
+  bubble.onpointerdown=e=>{if(e.button>0)return;stop();pointer=e.pointerId;x=e.clientX;y=e.clientY;timer=setTimeout(()=>{timer=null;suppressUntil=Date.now()+1000;openMessageMenu(peer,m)},550)}
   bubble.onpointermove=e=>{if(e.pointerId===pointer&&(Math.abs(e.clientX-x)>12||Math.abs(e.clientY-y)>12))stop()}
   bubble.onpointerup=stop;bubble.onpointercancel=stop;bubble.onpointerleave=stop
-  bubble.oncontextmenu=e=>{e.preventDefault();stop();if(Date.now()>suppressUntil){suppressUntil=Date.now()+1000;confirmDelete(peer,m.id)}}
+  bubble.oncontextmenu=e=>{e.preventDefault();stop();if(Date.now()>suppressUntil){suppressUntil=Date.now()+1000;openMessageMenu(peer,m)}}
   bubble.addEventListener?.('click',e=>{if(Date.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation()}},true)
  }
  line.append(meta);return line
@@ -265,7 +366,7 @@ function renderChat(preserve=false){
  const p=activePeer()
  $('inbox').hidden=!!p;$('conversation').hidden=!p;$('shell').classList.toggle('chat-screen',!!p&&$('messages').classList.contains('active'))
  if(!p)return
- show('peerName',entry(p));show('peerState',p.online?'在线':'暂未在线');paintFace($('peerFace'),p)
+ show('peerName',entry(p));show('peerState',p.online?'在线':'暂未在线');$('peerState').classList.toggle('online',!!p.online);paintFace($('peerFace'),p)
  $('peerFace').style.border='3px solid '+(p.online?'#7657dc':'#c5c2cb')
  const st=chatState(p.id),list=[...st.items.values()].sort((a,b)=>a.id-b.id),out=[...st.outbox.values()]
  const key=JSON.stringify([p.id,st.loaded,st.peerRead,list.map(m=>[m.id,m.recalled,m.body,chatImages.has(m.id),st.failedMedia.has(m.id)]),out.map(m=>[m.clientId,m.state])])
@@ -274,7 +375,11 @@ function renderChat(preserve=false){
   const box=$('thread'),oldTop=box.scrollTop,oldHeight=box.scrollHeight,wasBottom=atBottom()
   box.replaceChildren();voiceButtons.clear()
   if(!list.length&&!out.length){const empty=document.createElement('div');empty.className='empty-chat';empty.textContent=st.loaded?'发出第一声问候吧':'同步消息中…';box.append(empty)}
-  for(const m of list)box.append(messageNode(m,st,p.id))
+  let previous
+  for(const m of list){
+   box.append(messageNode(m,st,p.id,!previous||m.mine!==previous.mine||m.ts-previous.ts>=120000))
+   previous=m
+  }
   for(const m of out)box.append(messageNode(m,st,p.id))
   if(preserve)box.scrollTop=Math.max(0,oldTop+box.scrollHeight-oldHeight)
   else if(forceBottom||wasBottom)box.scrollTop=box.scrollHeight
@@ -285,6 +390,7 @@ function renderChat(preserve=false){
 }
 $('thread').onscroll=markRead
 function paintComposer(){
+ $('voiceModeHint').hidden=!voiceMode||!!hold
  const canSend=!voiceMode&&(!!imageDraft||!!$('msg').value.trim())
  $('msg').hidden=voiceMode||!!imageDraft;$('holdVoice').hidden=!voiceMode;$('send-chat').hidden=!canSend
  $('attachImage').hidden=canSend
@@ -392,13 +498,13 @@ $('noticeToggle').onclick=()=>{
  try{NativeNotice.change(!(NativeNotice.enabled()&&NativeNotice.running()))}catch{toast('通知设置不可用')}
 }
 $('noticeSettings').onclick=()=>{try{NativeNotice.settings()}catch{}}
-$('noticeShortcut').onclick=()=>{go('me');$('notificationCard').scrollIntoView?.({block:'center',behavior:'smooth'});ntNotifyStatus()}
+$('noticeShortcut').onclick=()=>{go('me');$('notificationCard').open=true;$('notificationCard').scrollIntoView?.({block:'center',behavior:'smooth'});ntNotifyStatus()}
 window.ntOpenNotification=()=>{
  if(!data||!foreground||document.hidden)return
  let peer=0
  try{peer=NativeNotice.takePeer()}catch{}
  if(!Number.isSafeInteger(peer)||peer<=0)return
- for(const id of ['nicknameSheet','conversationMenu','profileSheet','commentSheet','contentReport','composer','panel','reportSheet','chatImageSheet'])hide(id)
+ for(const id of ['nicknameSheet','messageMenu','conversationMenu','profileSheet','commentSheet','contentReport','composer','panel','reportSheet','chatImageSheet'])hide(id)
  if(data.peers.some(p=>p.id===peer))openChat(peer)
  else{closeChat();go('messages')}
 }
@@ -419,7 +525,7 @@ function bindConversationMenu(row,peer){
  let timer=null,x=0,y=0,pointer=null,suppressUntil=0
  const stop=()=>{if(timer!==null)clearTimeout(timer);timer=null;if(listPress===row)listPress=null;pointer=null}
  const open=()=>{stop();suppressUntil=Date.now()+1200;openConversationMenu(peer)}
- row.onpointerdown=e=>{if(e.button>0||e.isPrimary===false)return;stop();x=e.clientX;y=e.clientY;pointer=e.pointerId;listPress=row;timer=setTimeout(open,520)}
+ row.onpointerdown=e=>{if(e.button>0||e.isPrimary===false||e.target?.closest?.('.conversation-more'))return;stop();x=e.clientX;y=e.clientY;pointer=e.pointerId;listPress=row;timer=setTimeout(open,520)}
  row.onpointermove=e=>{if(pointer===e.pointerId&&(Math.abs(e.clientX-x)>12||Math.abs(e.clientY-y)>12))stop()}
  row.onpointerup=stop;row.onpointercancel=stop;row.onpointerleave=stop
  row.oncontextmenu=e=>{e.preventDefault();if(Date.now()>suppressUntil)open()}
@@ -437,15 +543,17 @@ $('pinConversation').onclick=async()=>{
 function renderConversations(){
  if(!data||listPress)return
  const list=$('conversations');list.replaceChildren();show('inboxHint',contactsMode?'选择联系人开始聊天':data.conversationMenuSupport?'长按会话可置顶或删除':'内测成员与会话');$('manageChats').hidden=!data.deleteSupport||contactsMode||!!data.conversationMenuSupport;show('manageChats',manageChats?'完成':'管理')
- const peers=contactsMode?data.peers:data.peers.filter(p=>p.recent)
+ const query=$('chatSearch').value.trim().toLocaleLowerCase()
+ const peers=data.peers.filter(p=>(contactsMode||p.recent)&&p.name.toLocaleLowerCase().includes(query))
  for(const p of [...peers].sort((a,b)=>(!contactsMode?(b.pinnedAt||0)-(a.pinnedAt||0):0)||(b.recent?.id||0)-(a.recent?.id||0)))list.append(personRow(p))
  if(!peers.length){
-  const note=document.createElement('div');note.className='empty-chat';note.textContent=contactsMode?'暂无其他测试成员':'暂无会话'
+  const note=document.createElement('div');note.className='empty-chat';note.textContent=query?'没有匹配的结果':contactsMode?'暂无其他测试成员':'暂无会话'
   list.append(note)
-  if(!contactsMode){const start=document.createElement('button');start.className='btn';start.textContent='查看联系人';start.onclick=()=>{contactsMode=true;renderConversations()};list.append(start)}
+  if(!contactsMode&&!query){const start=document.createElement('button');start.className='btn';start.textContent='查看联系人';start.onclick=()=>{contactsMode=true;renderConversations()};list.append(start)}
  }
  $('chatAll').classList.toggle('selected',!contactsMode);$('chatContacts').classList.toggle('selected',contactsMode)
 }
+$('chatSearch').oninput=renderConversations
 $('chatAll').onclick=()=>{contactsMode=false;manageChats=false;renderConversations()}
 $('manageChats').onclick=()=>{manageChats=!manageChats;renderConversations()}
 $('chatContacts').onclick=()=>{contactsMode=true;manageChats=false;renderConversations()}
@@ -474,7 +582,7 @@ function render(d){
  show('reviewMode',d.reviewSupport?(d.imageReview==='manual'?'文字规则检测已开启 · 图片须人工审核':'文字规则检测已开启 · 图片审核暂未启用'):'请先升级文字审核服务端');
  show('avatarReviewNote',d.imageReview==='manual'?'头像上传后进入人工审核，通过后才展示。':'保存后头像将上传并展示给受邀测试者。')
  show('postReviewNote',d.imageReview==='manual'?'文字必填，可选一张图片。含图动态需先经过人工审核。':'文字必填，可选一张图片（自动压缩）。请勿分享敏感信息。')
- show('myName',me.name+' '+me.gender);$('editNickname').hidden=!d.nicknameSupport;show('currentNickname',me.name);paintFace($('myFace'),me,photoEdit)
+ show('myName',me.name+' '+me.gender);show('profileBio',me.bio||'');$('profileBio').hidden=!me.bio;$('editNickname').hidden=!d.nicknameSupport;show('currentNickname',me.name);paintFace($('myFace'),me,photoEdit)
  renderConversations()
  renderNearby(d)
  let nativeAnnounced=false
@@ -483,7 +591,7 @@ function render(d){
   if((lastIncoming!==null&&d.latestIncoming>lastIncoming)||(first&&unread>0)){toast(first?'有 '+unread+' 条未读消息':'收到新消息');if(!nativeAnnounced)playMessageSound()}
  }
  lastIncoming=Math.max(lastIncoming||0,d.latestIncoming)
- renderChat();renderBlocks();updateQuotaUI();geoLabel();renderMap(localStorage.getItem(pref())==='off'?null:d.cell);mapPerson(d);ntNotifyStatus();ntOpenNotification();window.socialVisibilityChanged?.()
+ renderChat();renderBlocks();updateQuotaUI();geoLabel();renderMap();mapPerson(d);ntNotifyStatus();ntOpenNotification();window.socialVisibilityChanged?.()
 }
 async function sync(op='sync',args={}){
  try{const d=await rpc(op,args);render(d);return true}
@@ -691,6 +799,12 @@ $('nicknameForm').onsubmit=async e=>{
  finally{requesting=false;nicknameSaving=false;$('nicknameInput').disabled=false;$('nicknameCancel').disabled=false;$('nicknameClear').disabled=false;refreshNicknameInput()}
 }
 let avatarReviewKey='',avatarReviewNonce=''
+$('editMyProfile').onclick=()=>{
+ const settings=$('profileSettings')
+ settings.open=true
+ settings.scrollIntoView?.({block:'start'})
+ $('bio').focus()
+}
 $('save').onclick=async()=>{
  if(requesting)return toast('正在同步，请稍后重试')
  const photo=photoEdit?.split(',').pop()
@@ -740,54 +854,62 @@ $('submitReport').onclick=async()=>{
  try{if(await sync('report',{target:reportTarget,reason:$('reason').value,note:$('reportNote').value.trim()})){hide('reportSheet');toast('举报已提交')}}finally{$('submitReport').disabled=false}
 }
 $('block').onclick=()=>{const p=activePeer();if(p)ask('拉黑 '+p.name,'拉黑后双方无法聊天或查看彼此的资料。',()=>sync('block',{target:p.id}),'确定')}
-$('exit').onclick=async()=>{
+$('exit').onclick=()=>ask('退出登录？','退出后会停止本次会话及附近展示。',async()=>{
  if(pending)return toast('同步中，请稍后再试')
  try{await rpc('logout')}finally{location.reload()}
-}
+},'退出登录')
 window.ntForeground=on=>{if(!data)return;if(!on){cancelHold();stopVoicePlayback();if(!window.NativeNotice){pauseQueued=true;flushPause()}updateQuotaUI()}else{pauseQueued=false;updateQuotaUI();if(!pending&&!requesting)sync();try{NativeUpdate.check(false)}catch{}}}
 window.ntVisibility=()=>window.ntForeground(foreground&&!document.hidden)
 async function flushPause(){if(!pauseQueued||pending||!data)return;pauseQueued=false;try{await rpc('pause')}catch{}updateQuotaUI()}
-let mapCenter='',nextFix=0,deadline=0,queued=null,revoking=false,retryHide=0
-const pref=()=> 'nt9geo.'+data.me.id+'.'+(data.me.account||data.me.name)
+let mapCenter='',nextFix=0,deadline=0,queued=null,retryHide=0
+const pref=()=> 'nt9geo-consent.'+data.me.id+'.'+(data.me.account||data.me.name)
+const geoSharing=()=>!!data&&localStorage.getItem(pref())==='on'
 function geoLabel(){
- const enabled=localStorage.getItem(pref())!=='off'
- show('geoState',data.radius!==20?'请更新 0.9.15 服务端':revoking?'正在停止展示…':locating?'正在定位…':data.cell?'20 公里内 · 展示中':enabled?'等待定位':'已关闭附近展示')
- show('locate',locating||data.cell?'停止展示':'⌖ 开启定位')
+ const enabled=geoSharing()
+ show('geoState',data.radius!==20?'服务端暂不支持附近展示':!enabled?(data.cell?'正在停止展示…':'附近展示已关闭')
+  :locating?'正在定位…':data.cell?'大致区域 · 展示中':'等待大致位置')
+ show('locate',enabled?'停止展示':'开启附近展示')
  show('privacy',enabled?'关闭展示':'开启展示')
+ $('locate').setAttribute('aria-pressed',String(enabled))
+ $('privacy').setAttribute('aria-pressed',String(enabled))
 }
 function stopGeo(){
- localStorage.setItem(pref(),'off');locating=false;queued=null;Geo.cancel()
- revoking=true;retryHide=0;renderMap(null);renderNearby(data);geoLabel();geoTick()
+ localStorage.removeItem(pref());locating=false;queued=null;Geo.cancel()
+ retryHide=0;renderMap();renderNearby(data);geoLabel();geoTick()
+}
+function locateForSharing(){
+ locating=true;deadline=Date.now()+30000;geoLabel();Geo.once()
 }
 function geoTick(){
  if(!data||document.hidden||!foreground||pending||requesting||data.radius!==20)return
- const now=Date.now(),state=localStorage.getItem(pref()),allowed=Geo.allowed()
+ const now=Date.now()
+ if(!geoSharing()){
+  if(data.cell&&now>=retryHide){retryHide=now+5000;void sync('hide')}
+  return
+ }
  if(locating&&now>deadline){locating=false;nextFix=now+30000;geoLabel()}
- if(!allowed&&state==='on'&&!locating){stopGeo();return}
- if(state==='off'){
-  if(!data.cell){revoking=false;geoLabel();return}
-  if(now>=retryHide){revoking=true;retryHide=now+5000;sync('hide').then(ok=>{if(ok){revoking=false;geoLabel()}})}
+ if(!Geo.allowed()&&!locating){stopGeo();return}
+ if(queued){
+  const cell=queued;queued=null
+  sync('loc',{cell,shareArea:true}).then(ok=>{if(!ok)nextFix=Date.now()+10000})
   return
  }
- if(queued&&allowed){
-  const cell=queued;queued=null;sync('loc',{cell,shareArea:true}).then(ok=>{if(!ok)nextFix=Date.now()+10000})
-  return
- }
- if(!locating&&now>=nextFix){
-  if(!allowed&&state==='asked')return
-  localStorage.setItem(pref(),allowed?'on':'asked')
-  locating=true;deadline=now+30000;geoLabel();Geo.once()
- }
+ if(!locating&&now>=nextFix)locateForSharing()
 }
 window.nearResume=()=>{nextFix=0;setTimeout(geoTick,500)}
-function enableGeo(){localStorage.removeItem(pref());revoking=false;nextFix=0;geoTick()}
-$('privacy').onclick=()=>localStorage.getItem(pref())==='off'?enableGeo():stopGeo()
-$('locate').onclick=()=>locating||data.cell?stopGeo():enableGeo()
+function toggleGeo(){
+ if(geoSharing())return stopGeo()
+ if(data.radius!==20)return toast('服务端暂不支持附近展示')
+ ask('开启附近展示？','20 公里内同样开启展示、且与你没有拉黑关系的内测成员，可以看到你的头像和约 1 公里网格的大致片区。可在「附近」或「我的」随时关闭。',()=>{
+  localStorage.setItem(pref(),'on');nextFix=0;locateForSharing();renderNearby(data)
+ },'开启展示')
+}
+$('privacy').onclick=toggleGeo
+$('locate').onclick=toggleGeo
 window.gotCell=cell=>{
- if(!locating||!data)return
+ if(!locating||!geoSharing())return
  locating=false
  if(!Geo.allowed()){stopGeo();toast('未授予定位权限，聊天仍可使用');return}
- localStorage.setItem(pref(),'on')
  nextFix=Date.now()+(cell?180000:60000)
  if(!cell){geoLabel();toast('定位暂不可用，请检查系统定位设置');return}
  queued=cell;geoTick()
@@ -815,7 +937,7 @@ function removePin(){
  pins.clear();$('aroundPeer').hidden=true;show('street','');geoEpoch++
 }
 function mapPerson(d){
- if(!view||!d.cell){removePin();return}
+ if(!view||!d.cell||!geoSharing()){removePin();return}
  const people=nearbyPeople(d).filter(p=>p.area)
  const ids=new Set(people.map(p=>p.id))
  for(const [id,v] of pins)if(!ids.has(id)){v.marker.remove();pins.delete(id)}
@@ -838,10 +960,10 @@ function mapPerson(d){
  }
  if(!ids.has(mapFocus))mapFocus=people[0]?.id||null
  $('aroundPeer').hidden=!people.length
- if(first&&people.length){view.fitBounds([d.cell,...people.map(p=>p.area)],{padding:[55,55],maxZoom:15});show('street','点击头像查看资料，选择片区查看参考道路')}
+ if(first&&people.length){view.fitBounds([d.cell,...people.map(p=>p.area)],{padding:[55,55],maxZoom:15,animate:false});show('street','点击头像查看资料，选择片区查看参考道路')}
  clearTimeout(hideTimer);hideTimer=setTimeout(()=>removePin(),15000)
 }
-$('aroundMe').onclick=()=>{if(view&&data.cell)view.setView(data.cell,15)}
+$('aroundMe').onclick=()=>{if(view&&data.cell&&geoSharing())view.setView(data.cell,15)}
 $('aroundPeer').onclick=()=>{
  const p=data?.peers.find(p=>p.id===mapFocus)
  if(!view||!p?.area||!pins.has(p.id))return
