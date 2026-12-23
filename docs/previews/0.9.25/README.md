@@ -1,6 +1,6 @@
 # NearTalk 0.9.25 预览与验收记录
 
-截图使用 393 × 790 的 Chromium 移动视口，账号、会话、动态和定位均为测试脚本提供的模拟数据。附近页演示地图瓦片请求失败时的重试入口、片区头像和在线状态。
+截图使用 393 × 790 的 Chromium 移动视口，账号、会话、动态和定位均为测试脚本提供的模拟数据。附近页先显示筛选和成员，地图在下一帧之后初始化。截图演示地图瓦片请求失败时的重试入口、片区头像和在线状态。
 
 | 页面 | 预览 |
 | --- | --- |
@@ -19,7 +19,7 @@
 | `node server/matcher-test.cjs` | 通过，覆盖审核规则与 5 万条规则数据 |
 | `node server/dashboard-test.cjs` | 通过，覆盖本地管理员操作及权限 |
 | `node layout-test.cjs`、`node nickname-test.cjs` | 通过，在云端以回环 HTTP 运行原有断言，适配 Chromium 的本地文件访问策略 |
-| `node scripts/check-ui-0925.cjs` | 通过，覆盖地图失败重试、停止定位展示、搜索、置顶、昵称与通知入口，检查 320、360、393 和 430 宽度及 393 × 400 短视口 |
+| `node scripts/check-ui-0925.cjs` | 通过，覆盖瓦片未返回时的附近列表与筛选、地图失败后重试成功、停止定位展示、搜索、置顶、昵称与通知入口，检查 320、360、393 和 430 宽度及 393 × 400 短视口 |
 | Android API 35 构建 | Java 编译、DEX、资源打包和 APK 对齐通过；包名 `app.neartalk.preview`，versionName 0.9.25，versionCode 37 |
 
 安装 Playwright 后，可用 `node scripts/check-ui-0925.cjs /tmp/neartalk-previews` 重新生成截图。默认使用 `/usr/bin/chromium`，可用 `NEARTALK_CHROMIUM` 指定 Chromium 路径。云端工作区可将 `NODE_PATH` 设为 `/workspace/.neartalk-tools/browser/node_modules`，并使用 `/workspace/.neartalk-tools/check-browser.sh` 运行既有浏览器用例。

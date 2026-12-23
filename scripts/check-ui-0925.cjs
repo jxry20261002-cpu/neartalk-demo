@@ -39,10 +39,20 @@ async function run() {
       await page.screenshot({ path: path.join(screenshots, name + '.png') })
     }
     let tileRequests = 0
-    await page.route('**/*', route => {
+    let tilesSucceed = false
+    let releaseTiles
+    const slowTiles = new Promise(resolve => { releaseTiles = resolve })
+    await page.route('**/*', async route => {
       const url = new URL(route.request().url())
       if (url.origin === origin) return route.continue()
-      if (url.hostname === 'tile.openstreetmap.org') tileRequests++
+      if (url.hostname === 'tile.openstreetmap.org') {
+        tileRequests++
+        await slowTiles
+        if (tilesSucceed) return route.fulfill({
+          path: path.resolve(__dirname, '../server/fixture.jpg'),
+          contentType: 'image/jpeg'
+        })
+      }
       return route.abort()
     })
     await page.goto(origin + '/index.html')
@@ -82,13 +92,27 @@ async function run() {
       thread.items.set(3, { id: 3, mine: false, kind: 'text', body: '那就周末见！', ts: ts + 120000 })
     })
     const tab = name => page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name })
+    const nearbyList = page.locator('#people')
+    const map = page.locator('.mapwrap')
+    const peopleBounds = await nearbyList.boundingBox()
+    assert(peopleBounds.y + peopleBounds.height <= (await map.boundingBox()).y)
+    assert.equal(await nearbyList.locator('.row').count(), 2)
+    await page.getByText('地图加载中…', { exact: true }).waitFor()
+    assert(await nearbyList.getByRole('button', { name: '聊天' }).first().isEnabled())
+    await page.getByRole('combobox', { name: '筛选在线状态' }).selectOption('online')
+    assert.equal(await nearbyList.locator('.row').count(), 1)
+    await page.getByRole('combobox', { name: '筛选在线状态' }).selectOption('all')
+    assert.equal(await nearbyList.locator('.row').count(), 2)
+    assert(await page.getByRole('button', { name: '重试地图' }).isHidden())
+    releaseTiles()
     await page.getByRole('button', { name: '重试地图' }).waitFor()
     assert.equal(await page.locator('.nearFace').count(), 2)
     assert.equal(await page.locator('.nearFace .pin.off').count(), 1)
     const initialRequests = tileRequests
     await screenshot('nearby')
+    tilesSucceed = true
     await page.getByRole('button', { name: '重试地图' }).click()
-    await page.waitForFunction(() => !document.getElementById('tileRetry').hidden)
+    await page.locator('#mapStatus').waitFor({ state: 'hidden' })
     assert(tileRequests > initialRequests)
     await page.getByRole('button', { name: '停止展示' }).click()
     assert(await page.locator('#mapStatus').isHidden())
@@ -140,7 +164,7 @@ async function run() {
       await tab('消息').click()
       await page.locator('.conversation-row .info').first().click()
     }
-    console.log('PASS: map retry and presence, feed, local search, pinned conversation, settings, tabs and chat at four viewports')
+    console.log('PASS: usable nearby list during slow tiles, map retry and presence, feed, local search, pinned conversation, settings, tabs and chat at four viewports')
   } finally {
     await browser?.close()
     await new Promise(resolve => server.close(resolve))

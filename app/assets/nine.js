@@ -30,7 +30,10 @@ function go(id){
  $('shell').classList.toggle('chat-screen',id==='messages'&&!!activePeer())
  window.scrollTo(0,0)
  if(id==='messages'){renderChat();markRead()}
- if(id==='near'&&view)setTimeout(()=>view?.invalidateSize(),50)
+ if(id==='near'){
+  if(view)setTimeout(()=>view?.invalidateSize(),50)
+  else if(data&&localStorage.getItem(pref())!=='off')renderMap(data.cell)
+ }
  if(id==='messages'&&!pending&&!requesting&&data)sync()
  if(id==='discover')window.enterFeed?.()
  if(id==='me')refreshReview()
@@ -74,7 +77,7 @@ $('access').onsubmit=async e=>{
  await sync()
  }catch(e){show('error',hints[e]||'连接失败')}finally{$('submit').disabled=false}
 }
-let tiles=null,ownCircle=null,mapTimer=0,mapGeneration=0
+let tiles=null,ownCircle=null,mapTimer=0,mapGeneration=0,mapFrame=null,mapInitFailed=false
 function mapStatus(message,retry=false){
  show('tileState',message)
  $('mapStatus').hidden=!message
@@ -94,24 +97,50 @@ function startTiles(){
  mapTimer=setTimeout(()=>{if(g===mapGeneration)mapStatus('地图网络较慢，附近列表仍可用',true)},8000)
  tiles.addTo(view)
 }
-$('tileRetry').onclick=()=>{if(view){view.invalidateSize();startTiles()}else if(data?.cell)renderMap(data.cell)}
+$('tileRetry').onclick=()=>{
+ if(!data?.cell||localStorage.getItem(pref())==='off')return
+ if(view){view.invalidateSize();startTiles()}
+ else{mapInitFailed=false;renderMap(data.cell)}
+}
 function renderMap(cell){
  $('roads').hidden=!cell;$('mapKey').hidden=!cell
- if(!cell){mapStatus('');clearTimeout(mapTimer);mapGeneration++;removePin();view?.remove();view=null;tiles=null;ownCircle=null;$('empty').hidden=false;return}
+ if(!cell){
+  if(mapFrame!==null)cancelAnimationFrame(mapFrame)
+  mapFrame=null;mapInitFailed=false
+  mapStatus('');clearTimeout(mapTimer);mapGeneration++
+  removePin();view?.remove();view=null;tiles=null;ownCircle=null;$('empty').hidden=false
+  return
+ }
  if(view){if(mapCenter!==cell.join(',')){mapCenter=cell.join(',');ownCircle?.setLatLng(cell)}return}
- mapCenter=cell.join(',');$('empty').hidden=true
+ if(mapFrame!==null||mapInitFailed||!$('near').classList.contains('active'))return
+ $('empty').hidden=true
+ mapStatus('正在准备地图…')
+ // Give the nearby list a paint before Leaflet starts work on the main thread.
+ mapFrame=requestAnimationFrame(()=>{
+  mapFrame=requestAnimationFrame(()=>{
+   mapFrame=null
+   if(!data?.cell||localStorage.getItem(pref())==='off'||!$('near').classList.contains('active'))return
+   initializeMap(data.cell)
+  })
+ })
+}
+function initializeMap(cell){
+ mapCenter=cell.join(',')
  try{
   view=L.map('map',{maxZoom:17}).setView(cell,14)
   ownCircle=L.circle(cell,{radius:690,color:'#7251d5',fillOpacity:.13}).addTo(view).bindTooltip('我的大致区域',{permanent:true,direction:'bottom',offset:[0,16]})
+  mapPerson(data)
   startTiles()
   setTimeout(()=>view?.invalidateSize(),100)
  }catch{
   clearTimeout(mapTimer)
   mapGeneration++
+  removePin()
   view?.remove()
   view=null
   tiles=null
   ownCircle=null
+  mapInitFailed=true
   mapStatus('地图暂不可用，仍可使用附近列表',true)
  }
 }
@@ -857,7 +886,7 @@ function mapPerson(d){
  }
  if(!ids.has(mapFocus))mapFocus=people[0]?.id||null
  $('aroundPeer').hidden=!people.length
- if(first&&people.length){view.fitBounds([d.cell,...people.map(p=>p.area)],{padding:[55,55],maxZoom:15});show('street','点击头像查看资料，选择片区查看参考道路')}
+ if(first&&people.length){view.fitBounds([d.cell,...people.map(p=>p.area)],{padding:[55,55],maxZoom:15,animate:false});show('street','点击头像查看资料，选择片区查看参考道路')}
  clearTimeout(hideTimer);hideTimer=setTimeout(()=>removePin(),15000)
 }
 $('aroundMe').onclick=()=>{if(view&&data.cell)view.setView(data.cell,15)}
