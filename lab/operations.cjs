@@ -7,7 +7,7 @@ const percent=(a,b)=>b?Math.round(1000*a/b)/10:null
 const meta=require('./large.json')
 const token=()=>crypto.randomBytes(32).toString('hex')
 const digest=x=>crypto.createHash('sha256').update(x).digest('hex')
-const version='0.9.43'
+const version='0.9.44'
 function cpu(){
  let idle=0,total=0
  for(const {times} of os.cpus()){idle+=times.idle;total+=Object.values(times).reduce((a,b)=>a+b,0)}
@@ -92,7 +92,7 @@ function create(db,core,sockets,issue){
   const groups=[0,-1].map((peer,i)=>{
    const row=one('SELECT COUNT(*) messages,COUNT(DISTINCT id) senders,MAX(time) last FROM msgs WHERE peer=? AND time>? AND id<>1',peer,now-DAY)
    const active=users.filter(m=>m.online&&core.roomPresence.get(m.id)?.peer===peer&&now-core.roomPresence.get(m.id).at<=15000)
-   return {...row,online:active.length,name:i?'长清大学城-丁香群':'长清大学城-紫薇群',
+   return {...row,online:active.length,name:i?'附近热聊·长清 02厅':'附近热聊·长清 01厅',
     pending:one('SELECT COUNT(*) n FROM group_cases WHERE peer=? AND closed IS NULL',peer).n}
   })
   const cases=all(`SELECT 'group' kind,seq id,peer,target,opened ts,'群消息' reason FROM group_cases WHERE closed IS NULL

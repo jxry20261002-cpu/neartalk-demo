@@ -16,6 +16,8 @@ const sync=(args={})=>{
  cursor=result.cursor
  return result
 }
+assert(call(3,'sync',{delta:1,build:76}).cursor)
+assert(call(3,'pulse',{build:76}).pulse)
 const first=sync()
 assert.equal(first.peers.length,2)
 assert.equal(first.base,undefined)

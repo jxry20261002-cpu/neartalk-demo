@@ -260,7 +260,7 @@ function handle(x,id){
  if(suspended(id)&&op!=='logout'){pos.delete(id);seen.delete(id);ticks.delete(id);return 423}
  // Revoke any grid opt-in carried over from the previous client before answering legacy viewers.
  if(x.build>=73&&pos.has(id))pos.get(id).shareArea=false
- if(op==='pulse'&&x.build===75){
+ if(op==='pulse'&&hasDelta(x.build)){
   const q=quota(id,now,true)
   markActive(id,now);clean()
   return {pulse:true,quota:q}
@@ -603,6 +603,7 @@ function admin(id,x,peer){
 // One short-lived acknowledgement per authenticated member. Cache only IDs
 // and digests, never messages, coordinates, photos or bearer tokens.
 const baselines=new Map()
+const hasDelta=build=>build===75||build===76
 function syncPeers(x,id,session,out,now){
  const previous=baselines.get(id)
  baselines.delete(id)
@@ -610,7 +611,7 @@ function syncPeers(x,id,session,out,now){
   if(b.until>now)break
   baselines.delete(uid)
  }
- if(x.build!==75||x.delta!==1||!['sync','loc','send'].includes(x.op))return
+ if(!hasDelta(x.build)||x.delta!==1||!['sync','loc','send'].includes(x.op))return
  const match=previous&&previous.session===session&&previous.until>now&&previous.cursor===x.cursor
  const rows=new Map(),changes=[]
  for(const peer of out.peers){
@@ -676,7 +677,7 @@ function request(x,token,addr){
  if(response?.me){
   const now=Date.now()
   response.exit=get('SELECT status FROM exit_requests WHERE uid=?',id)?.status||'none'
-  const build=x.build===75?75:x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
+  const build=hasDelta(x.build)?x.build:x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
   run('INSERT INTO activity VALUES(?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET stamp=excluded.stamp,build=excluded.build WHERE stamp<excluded.stamp-60000 OR build<>excluded.build',id,dateKey(now),now,build)
   const allowed=new Set([id,...response.peers.map(p=>p.id)])
   function snapshot(peer){
