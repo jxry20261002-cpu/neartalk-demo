@@ -1,70 +1,181 @@
-const http=require('node:https'),fs=require('node:fs')
-const db=new (require('node:sqlite').DatabaseSync)('db/lab.sqlite')
-db.exec('CREATE TABLE IF NOT EXISTS lab (id INTEGER PRIMARY KEY, state TEXT)')
-const write=db.prepare('INSERT OR REPLACE INTO lab VALUES(1,?)')
-const saved=JSON.parse(db.prepare('SELECT state FROM lab WHERE id=1').get()?.state||'null')
-const token=fs.readFileSync('token','utf8').trim()
-if(!/^[a-f0-9]{32}$/.test(token))throw Error('bad config')
-let bucket=0,requests=0
-let messages=[],seq=0
-const accounts=[0,1].map(()=>({used:0,last:0,mute:0,joined:false}))
-if(saved){
- messages=saved.messages;seq=saved.seq
- saved.accounts.forEach((u,i)=>Object.assign(accounts[i],u,{last:0}))
+// Private adult device lab; never shares a database or login with production.
+const https=require('node:https'), fs=require('node:fs'), crypto=require('node:crypto')
+const {DatabaseSync}=require('node:sqlite')
+const {strict:assert}=require('node:assert')
+const hash=s=>crypto.createHash('sha256').update(s).digest('hex')
+const day=()=>Math.floor((Date.now()+28800000)/86400000)
+function issue(db,admin){
+ const code=String(crypto.randomInt(10000000,100000000))
+ db.prepare('DELETE FROM invites WHERE expires<=? OR owner=?').run(Date.now(),+admin)
+ db.prepare('INSERT INTO invites VALUES(?,?,?)').run(hash(code),+admin,Date.now()+600000)
+ return code
 }
-let dirty=false
-function save(){
- if(dirty){write.run(JSON.stringify({messages,seq,accounts}));dirty=false}
+function database(path){
+ const db=new DatabaseSync(path,{timeout:2500})
+ db.exec(`CREATE TABLE IF NOT EXISTS invites(digest TEXT PRIMARY KEY,owner INTEGER,expires INTEGER);
+ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT UNIQUE,session TEXT UNIQUE,expires INTEGER,used INTEGER DEFAULT 0,day INTEGER,mute INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS msgs(seq INTEGER PRIMARY KEY AUTOINCREMENT,id INTEGER,peer INTEGER,text TEXT,time INTEGER,report INTEGER DEFAULT 0);`)
+ return db
 }
-setInterval(save,10000)
-process.on('SIGTERM',()=>{save();process.exit()})
-
-function serve(d){
- const {id,action,room}=d
- if(![0,1].includes(id)||!['group','dm','admin'].includes(room))throw Error()
- const a=accounts[id],now=Date.now()
- if(a.last && now-a.last<9000)a.used+=now-a.last
- a.last=room==='admin'||action==='pause'?0:now
- let error=''
- const target=messages.find(m=>m.seq===d.seq&&m.room==='group')
- if(room==='group')a.joined=true
- if(action==='report'&&target&&target.id!==id)target.report=true
- if(room==='admin'&&target?.report){
-   if(action==='hide')target.text='已由管理员撤回'
-   if(action==='mute')accounts[target.id].mute=now+600000
-   if(['hide','mute','dismiss'].includes(action))target.report=false
+if(process.argv[2]==='invite'){
+ if(process.getuid()===0)throw Error('Run as ntlab03')
+ console.log(issue(database('db/devices.sqlite'),true))
+ process.exit(0)
+}
+function fail(status,error){throw Object.assign(Error(error),{status})}
+const tls={key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),requestTimeout:9000,headersTimeout:6000}
+function service(db){
+ const last=new Map(),attempts=new Map()
+ let second=0,count=0
+ function pair(d,ip){
+  const now=Date.now()
+  for(const [k,v] of attempts)if(now>=v.until)attempts.delete(k)
+  for(const [key,n] of [[ip,8],['all',40]]){
+   const slot=attempts.get(key)||{hits:0,until:now+60000}
+   if(slot.hits>=n)fail(429,'尝试过多，请等一分钟')
+   attempts.set(key,slot)
+  }
+  const name=String(d.name||'').trim()
+  if(!/^[\p{L}\p{N}_-]{1,12}$/u.test(name))fail(400,'昵称限 1–12 个中英文字、数字、下划线或短横线')
+  const invite=db.prepare('SELECT * FROM invites WHERE digest=? AND expires>?').get(hash(String(d.code)),now)
+  if(!invite){
+   attempts.get(ip).hits++;attempts.get('all').hits++
+   fail(403,'邀请码错误、已使用或已过期')
+  }
+  const id=invite.owner?1:db.prepare('SELECT COALESCE(max(id),0)+1 AS id FROM users').get().id
+  if(id>200||(!invite.owner&&id===1))fail(409,'暂时无法加入')
+  if(db.prepare('SELECT 1 FROM users WHERE name=? AND id<>?').get(name,id))fail(409,'昵称已被使用，请换一个')
+  const token=crypto.randomBytes(32).toString('hex')
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   if(!db.prepare('DELETE FROM invites WHERE digest=? AND expires>?').run(invite.digest,Date.now()).changes)fail(403,'请重新获取邀请码')
+   db.prepare('INSERT INTO users(id,name,session,expires,day) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET session=excluded.session,expires=excluded.expires,name=excluded.name').run(id,name,hash(token),now+86400000,day())
+   db.exec('COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
+  last.delete(id)
+  return {token,id}
  }
- if(room==='admin'&&action==='restore')accounts.forEach(u=>u.mute=0)
- if(action==='send'&&room!=='admin'){
-   const text=String(d.text||'').trim()
-   if(!text||text.length>300)error='请输入 1 至 300 字'
-   else if(a.used>=3600000)error='本次额度已用完'
-   else if(room==='group'&&a.mute>now)error='群内禁言中'
-   else if(/刷单返利|加微|代开发票/.test(text))error='小N助手 · 请勿发布广告'
-   else if(room==='group'&&messages.filter(m=>m.room===room&&m.id===id&&m.text===text&&now-m.time<10000).length>=2){
-    a.mute=now+600000;error='小N助手 · 重复刷屏，禁言 10 分钟'
-   }else{
-    messages.push({seq:++seq,time:now,room,id,text})
-    messages=messages.slice(-300)
+ function sync(d,auth){
+  const {action,room,peer}=d,now=Date.now()
+  const user=db.prepare('SELECT * FROM users WHERE session=? AND expires>?').get(hash(auth),now)
+  if(!user)fail(401,'登录已失效，请重新配对')
+  const {id}=user,admin=id===1
+  if(action==='logout'){
+   db.prepare('UPDATE users SET session=NULL WHERE id=?').run(id)
+   last.delete(id);return {logout:true}
+  }
+  if(!['group','dm','admin'].includes(room))fail(400,'无效页面')
+  if((room==='admin'||['hide','mute','restore','dismiss','invite'].includes(action))&&!admin)fail(403,'仅管理员可操作')
+  if(action==='invite')return {code:issue(db,false)}
+  if(room==='dm'&&(!Number.isSafeInteger(peer)||peer===id||!db.prepare('SELECT 1 FROM users WHERE id=?').get(peer)))fail(400,'请先选择私聊对象')
+  const today=day(),prior=last.get(id)
+  if(user.day!==today)user.used=0
+  else if(prior&&now-prior<9000)user.used+=Math.max(0,now-prior)
+  if(action==='pause'||room==='admin')last.delete(id)
+  else last.set(id,now)
+  if(user.day!==today||prior)db.prepare('UPDATE users SET used=?,day=? WHERE id=?').run(user.used,today,id)
+  if(action==='report'&&room==='group')db.prepare('UPDATE msgs SET report=1 WHERE seq=? AND peer=0 AND id<>?').run(d.seq,id)
+  if(admin&&room==='admin'){
+   if(action==='restore')db.exec('UPDATE users SET mute=0')
+   if(['hide','mute','dismiss'].includes(action)){
+    const target=db.prepare('SELECT * FROM msgs WHERE seq=? AND peer=0 AND report=1').get(d.seq)
+    if(target){
+     if(action==='mute')db.prepare('UPDATE users SET mute=? WHERE id=?').run(now+600000,target.id)
+     db.prepare('UPDATE msgs SET report=0,text=? WHERE seq=?').run(action==='hide'?'已由管理员撤回':target.text,target.seq)
+    }
    }
+  }
+  let error=''
+  if(action==='send'&&room!=='admin'){
+   const text=String(d.text||'').trim()
+   if(!text||text.length>300)error='请输入 1–300 字'
+   else if(user.used>=3600000)error='今日 60 分钟已用完'
+   else if(room==='group'&&user.mute>now)error='群内禁言中'
+   else if(/刷单返利|加微|代开发票/.test(text))error='小N助手 · 请勿发布广告'
+   else if(room==='group'&&db.prepare('SELECT count(*) n FROM msgs WHERE id=? AND peer=0 AND text=? AND time>?').get(id,text,now-10000).n>=2){
+    user.mute=now+600000
+    db.prepare('UPDATE users SET mute=? WHERE id=?').run(user.mute,id)
+    error='小N助手 · 重复刷屏，禁言 10 分钟'
+   }else{
+    const seq=db.prepare('INSERT INTO msgs(id,peer,text,time) VALUES(?,?,?,?)').run(id,room==='group'?0:peer,text,now).lastInsertRowid
+    db.prepare('DELETE FROM msgs WHERE seq<=? OR time<?').run(seq-3000,now-86400000)
+   }
+  }
+  let where='peer=0',args=[]
+  if(room==='dm'){where='((id=? AND peer=?) OR (id=? AND peer=?))';args=[id,peer,peer,id]}
+  if(room==='admin')where='peer=0 AND report=1'
+  const messages=db.prepare('SELECT * FROM msgs WHERE '+where+' AND time>? ORDER BY seq DESC LIMIT 50').all(...args,now-86400000).reverse()
+  const people=db.prepare('SELECT id,name FROM users ORDER BY id').all().map(p=>({...p,online:now-(last.get(p.id)||0)<9000}))
+  return {id,admin,people,messages,error,muted:user.mute>now,left:Math.max(0,3600-Math.floor(user.used/1000))}
  }
- return {error,count:accounts.filter(u=>u.joined).length,left:Math.max(0,3600-Math.floor(a.used/1000)),muted:a.mute>now,
- messages:messages.filter(m=>room==='admin'?m.room==='group'&&m.report:m.room===room).slice(-50)}
+ return https.createServer(tls,async(req,res)=>{
+  res.setHeader('Cache-Control','no-store')
+  if(req.method==='GET'&&req.url==='/health')return res.end('NTLAB03_OK')
+  res.setHeader('Content-Type','application/json;charset=utf-8')
+  try{
+   if(req.method!=='POST'||req.url!=='/sync'||req.headers['content-type']!=='application/json')fail(404,'请求无效')
+   const s=Math.floor(Date.now()/1000)
+   if(second!==s){second=s;count=0}
+   if(++count>100)fail(429,'请稍后重试')
+   let body='';req.setEncoding('utf8')
+   for await(const chunk of req){body+=chunk;if(body.length>4096)fail(413,'内容过长')}
+   const d=JSON.parse(body)
+   const auth=req.headers.authorization||''
+   const result=d.action==='pair'?pair(d,req.socket.remoteAddress):sync(d,auth.startsWith('Bearer ')?auth.slice(7):'')
+   res.end(JSON.stringify(result))
+  }catch(e){res.statusCode=e.status||400;res.end(JSON.stringify({error:e.status?e.message:'请求失败'}))}
+ })
 }
-http.createServer({key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),requestTimeout:8000,headersTimeout:6000},async(req,res)=>{
- res.setHeader('Cache-Control','no-store')
- res.setHeader('X-Content-Type-Options','nosniff')
- if(req.method==='GET'&&req.url==='/health')return res.end('NTLAB03_OK')
- if(req.headers.authorization!=='Bearer '+token){res.writeHead(401);return res.end()}
- const second=Math.floor(Date.now()/1000)
- if(second!==bucket){bucket=second;requests=0}
- if(++requests>15){res.writeHead(429);return res.end()}
- if(req.method!=='POST'||req.url!=='/sync'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']==='cross-site'){res.writeHead(404);return res.end()}
+// Every deployment must pass real TLS requests against an isolated, ephemeral room
+// before opening the device port. Test identities never enter the live database.
+async function check(){
+ const db=database(':memory:'),listener=service(db)
+ await new Promise((ok,bad)=>listener.once('error',bad).listen(0,'127.0.0.1',ok))
+ function call(token,data,status=200){
+  return new Promise((resolve,reject)=>{
+   const req=https.request({host:'127.0.0.1',port:listener.address().port,ca:tls.cert,agent:false,
+    checkServerIdentity:(_,cert)=>{if(!cert.raw.equals(new crypto.X509Certificate(tls.cert).raw))return Error('TLS mismatch')},
+    path:'/sync',method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}},res=>{
+     let raw='';res.on('data',b=>raw+=b);res.on('end',()=>{
+      if(res.statusCode!==status)return reject(Error('test status '+res.statusCode+' for '+data.action))
+      try{resolve(JSON.parse(raw))}catch(e){reject(e)}
+     })
+    })
+   req.on('error',reject);req.end(JSON.stringify({room:'group',action:'read',...data}))
+  })
+ }
  try{
- let body='';req.setEncoding('utf8')
- for await(const part of req){body+=part;if(body.length>4096)throw Error()}
- const data=JSON.parse(body),result=serve(data);dirty=true;if(data.action!=='read')save()
- res.setHeader('Content-Type','application/json')
- res.end(JSON.stringify(result))
- }catch{res.writeHead(400);res.end()}
-}).listen(18443,'0.0.0.0')
+  const admin=(await call('',{action:'pair',code:issue(db,true),name:'Owner'})).token
+  async function member(name){
+   const {code}=await call(admin,{action:'invite'})
+   const d={action:'pair',code,name}
+   const u=await call('',d)
+   await call('',d,403)
+   return u.token
+  }
+  const b=await member('B'),c=await member('C')
+  await call(b,{room:'admin',id:1},403)
+  await call(c,{action:'invite'},403)
+  await call('invalid',{},401)
+  await Promise.all([admin,b,c].map((t,i)=>call(t,{action:'send',text:'hello'+i,id:1})))
+  for(const t of [admin,b,c])assert.equal(new Set((await call(t,{})).messages.map(m=>m.id)).size,3)
+  await call(b,{room:'dm',peer:3,action:'send',text:'private'})
+  assert.equal((await call(c,{room:'dm',peer:2})).messages[0].text,'private')
+  assert.equal((await call(admin,{room:'dm',peer:2})).messages.length,0)
+  assert.equal((await call(admin,{})).messages.length,3)
+  const {seq}=(await call(c,{})).messages.find(m=>m.id===2)
+  await call(c,{action:'report',seq})
+  assert.equal((await call(admin,{room:'admin'})).messages.length,1)
+  await call(admin,{action:'mute',room:'admin',seq})
+  assert((await call(b,{action:'send',text:'x'})).error)
+  db.exec('UPDATE users SET used=3600000 WHERE id=3')
+  for(const room of ['dm','group'])assert((await call(c,{room,peer:2,action:'send',text:'x'})).error)
+  await call(b,{action:'logout'})
+  await call(b,{},401)
+ }finally{listener.close();db.close()}
+}
+check().then(()=>{
+ console.log('PASS 3 TLS clients: enrollment, replay, concurrent group, private isolation, moderation, quota, logout')
+ const db=database('db/devices.sqlite')
+ service(db).listen(18443,'0.0.0.0')
+})
