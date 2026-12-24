@@ -47,7 +47,7 @@ async function prepare(){
  const sources=['https://api.github.com/repos/'+repo+'/git/blobs/'+blob,
   'https://raw.githubusercontent.com/'+repo+'/'+revision+'/lab/large.bin']
  const controller=new AbortController()
- const timer=setTimeout(()=>controller.abort(),30000)
+ const timer=setTimeout(()=>controller.abort(),150000)
  try{
   await Promise.any(sources.map(url=>fetchFile(url,controller.signal)))
  }finally{clearTimeout(timer);controller.abort()}

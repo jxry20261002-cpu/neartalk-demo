@@ -185,6 +185,7 @@ function service(db,release=require('./update.json')){
   if(req.method==='GET'&&req.url==='/health')return res.end('NTLAB03_OK')
   res.setHeader('Content-Type','application/json;charset=utf-8')
   try{
+   if(preload&&!cached&&req.url.startsWith('/lab/v2/'))fail(503,'更新准备中')
    if(large.serve(req,res,db)||updates(req,res))return
    if(req.method!=='POST'||!['/sync','/full'].includes(req.url)||req.headers['content-type']!=='application/json')fail(404,'请求无效')
 
@@ -301,7 +302,17 @@ async function check(){
   console.log('PASS lab update metadata, auth, digest path, bytes, logout')
  }finally{listener.shutdown();listener.close();db.close()}
 }
-Promise.all([check(),large.prepare()]).then(()=>{
+// During a pre-stage the preceding release remains available throughout.
+const preload=require('./update.json').code<63
+let cached=false
+async function cacheRelease(){
+ for(let i=0;i<4;i++){
+  try{await large.prepare();cached=true;return}
+  catch{await new Promise(r=>setTimeout(r,5000*(i+1)))}
+ }
+}
+if(preload)cacheRelease()
+Promise.all([check(),preload?null:large.prepare()]).then(()=>{
  console.log('PASS 3 TLS clients: enrollment, replay, concurrent group, private isolation, moderation, quota, logout')
  const db=database('db/devices.sqlite')
  const live=service(db).listen(18443,'0.0.0.0')
