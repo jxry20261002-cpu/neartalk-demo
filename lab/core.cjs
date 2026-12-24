@@ -90,6 +90,7 @@ function jpegBytes(value){
 }
 // Visibility is per authenticated viewer; never delete another participant's history.
 const visibleSQL=' NOT EXISTS (SELECT 1 FROM chat_deleted h WHERE h.owner=? AND h.message_id=d.id) AND NOT EXISTS (SELECT 1 FROM chat_visibility c WHERE c.owner=? AND c.peer=CASE WHEN d.sender=c.owner THEN d.recipient ELSE d.sender END AND d.id<=c.through_id)'
+const peerVisible=visibleSQL.replaceAll('?',':viewer')
 const revision=(id,peer)=>get('SELECT revision FROM chat_visibility WHERE owner=? AND peer=?',id,peer)?.revision||0
 function page(id,peer,before){
  const rows=all("SELECT id,sender=? AS mine,CASE WHEN recalled>0 THEN '[消息已撤回]' ELSE body END AS body,ts,CASE WHEN recalled>0 THEN 'text' ELSE kind END AS kind,recalled,CASE WHEN sender=? THEN client_id ELSE NULL END AS clientId FROM direct d WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) AND id<? AND "+visibleSQL+" ORDER BY id DESC LIMIT ?",id,id,id,peer,peer,id,before,id,id,PAGE+1)
@@ -123,9 +124,9 @@ function clean(){
 }
 
 const displayName=m=>m?.nickname||m?.login||'已注销用户'
-function publicInfo(m,x){
- const pic=get('SELECT * FROM portraits WHERE id=?',m.id)
- return {id:m.id,number:'NT'+(100000+m.id),rev:pic?.rev,jpeg:pic&&!(Array.isArray(x.known)&&x.known.includes(m.id+':'+pic.rev))?pic.jpeg:undefined,name:displayName(m),age:m.visible?m.age:null,face:m.face,gender:m.gender,bio:m.bio}}
+function publicInfo(m,known,rev){
+ const jpeg=rev&&!known.has(m.id+':'+rev)?get('SELECT jpeg FROM portraits WHERE id=?',m.id)?.jpeg:undefined
+ return {id:m.id,number:'NT'+(100000+m.id),rev:rev??undefined,jpeg,name:displayName(m),age:m.visible?m.age:null,face:m.face,gender:m.gender,bio:m.bio}}
 function distance(a,b){
  if(!a||!b)return null
  const d=Math.PI/180
@@ -259,6 +260,11 @@ function handle(x,id){
  if(suspended(id)&&op!=='logout'){pos.delete(id);seen.delete(id);ticks.delete(id);return 423}
  // Revoke any grid opt-in carried over from the previous client before answering legacy viewers.
  if(x.build>=73&&pos.has(id))pos.get(id).shareArea=false
+ if(op==='pulse'&&x.build===75){
+  const q=quota(id,now,true)
+  markActive(id,now);clean()
+  return {pulse:true,quota:q}
+ }
  if(op==='inbox'){
   let unread=0,latest=0,peer=0
   for(const row of all('SELECT d.sender,COUNT(*) AS n,MAX(d.id) AS latest FROM direct d LEFT JOIN read_marks rm ON rm.owner=d.recipient AND rm.peer=d.sender WHERE d.recipient=? AND d.id>COALESCE(rm.last,0) AND '+visibleSQL+' GROUP BY d.sender',id,id,id)){
@@ -456,23 +462,33 @@ function handle(x,id){
  }
  markActive(id,now);clean()
  const me=member(id),mine=pos.get(id)
- const peers=all(`SELECT m.id,m.nickname,m.login,m.bio,m.face,m.visible,m.age,m.gender,COALESCE(p.pinned_at,0) pinnedAt,COALESCE(v.revision,0) chatRevision,COALESCE(r.last,0) readAt
-  FROM members m LEFT JOIN chat_pins p ON p.owner=? AND p.peer=m.id
-  LEFT JOIN chat_visibility v ON v.owner=? AND v.peer=m.id LEFT JOIN read_marks r ON r.owner=? AND r.peer=m.id
-  WHERE m.id<>? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1)
-  AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=m.id) OR (target=? AND owner=m.id)) ORDER BY m.id`,id,id,id,id,id,id).map(p=>{
+ const known=new Set(Array.isArray(x.known)?x.known:[])
+ // Indexed directional lookups keep long threads out of the join. Apply the
+ // viewer's tombstones and clear-through marker to both previews and counts.
+ const peers=all(`SELECT m.id,m.nickname,m.login,m.bio,m.face,m.visible,m.age,m.gender,av.rev,
+  COALESCE(p.pinned_at,0) pinnedAt,COALESCE(v.revision,0) chatRevision,
+  rd.id mid,rd.ts,rd.sender,CASE WHEN rd.recalled>0 THEN '[消息已撤回]' ELSE rd.body END body,
+  CASE WHEN rd.recalled>0 THEN 'text' ELSE rd.kind END kind,
+  (SELECT COUNT(*) FROM direct d WHERE sender=m.id AND recipient=:viewer AND d.id>COALESCE(r.last,0) AND ${peerVisible}) unread
+  FROM members m LEFT JOIN chat_pins p ON p.owner=:viewer AND p.peer=m.id
+  LEFT JOIN chat_visibility v ON v.owner=:viewer AND v.peer=m.id LEFT JOIN read_marks r ON r.owner=:viewer AND r.peer=m.id
+  LEFT JOIN portraits av ON av.id=m.id
+  LEFT JOIN direct rd ON rd.id=MAX(
+   COALESCE((SELECT MAX(d.id) FROM direct d WHERE sender=m.id AND recipient=:viewer AND ${peerVisible}),0),
+   COALESCE((SELECT MAX(d.id) FROM direct d WHERE sender=:viewer AND recipient=m.id AND ${peerVisible}),0))
+  WHERE m.id<>:viewer AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1)
+  AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:viewer AND target=m.id) OR (target=:viewer AND owner=m.id)) ORDER BY m.id`,
+  {viewer:id}).map(p=>{
   const theirs=pos.get(p.id),range=distance(mine?.xy,theirs?.xy)
   const area=range&&mine?.shareArea&&theirs?.shareArea&&x.areas===true&&!(x.build>=73)?theirs.xy:undefined
-  const recent=get("SELECT id,CASE WHEN recalled>0 THEN '[消息已撤回]' ELSE body END AS body,ts,sender,CASE WHEN recalled>0 THEN 'text' ELSE kind END AS kind FROM direct d WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) AND "+visibleSQL+" ORDER BY id DESC LIMIT 1",id,p.id,p.id,id,id,id)
-  const read=p.readAt
-  const unread=get('SELECT COUNT(*) AS n FROM direct d WHERE sender=? AND recipient=? AND id>? AND '+visibleSQL,p.id,id,read,id,id).n
-  return {...publicInfo(p,x),online:now-seen.get(p.id)<nearby.ONLINE_MS,range,area,recent,unread,pinnedAt:p.pinnedAt,chatRevision:p.chatRevision}
+  const recent=p.mid==null?undefined:{id:p.mid,body:p.body,ts:p.ts,sender:p.sender,kind:p.kind}
+  return {...publicInfo(p,known,p.rev),online:now-seen.get(p.id)<nearby.ONLINE_MS,range,area,recent,unread:p.unread,pinnedAt:p.pinnedAt,chatRevision:p.chatRevision}
  })
  const selected=peers.find(p=>p.id===x.target)
  const ownedBlocks=all('SELECT target FROM peer_blocks WHERE owner=?',id).map(b=>({id:b.target,name:displayName(member(b.target))}))
  const batch=selected?page(id,selected.id,Number.MAX_SAFE_INTEGER):{messages:[],hasMore:false,peerRead:0}
  const latestIncoming=get('SELECT d.id FROM direct d JOIN members m ON m.id=d.sender WHERE d.recipient=? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1) AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=m.id) OR (target=? AND owner=m.id)) AND '+visibleSQL+' ORDER BY d.id DESC LIMIT 1',id,id,id,id,id)?.id||0
- return {version:12,conversationMenuSupport:true,nicknameSupport:true,voiceSupport:true,deleteSupport:true,recallSupport:true,reviewSupport:true,imageReview:imageReviewMode,socialSupport:true,notificationSupport:true,radius:20,areaSupport:true,photoSupport:true,me:{...publicInfo(me,x),bound:!!me.pw,admin:id===1,tags:JSON.parse(me.tags),name:x.nicknameAware===true?displayName(me):me.login,account:x.nicknameAware===true?me.login:undefined,age:me.age,visible:!!me.visible},peers,ownedBlocks,selected:selected?.id||null,...batch,ack,latestIncoming,quota:q,cell:mine?.xy,minutes:Math.ceil(((mine?.freshUntil||now)-now)/60000)}
+ return {version:12,conversationMenuSupport:true,nicknameSupport:true,voiceSupport:true,deleteSupport:true,recallSupport:true,reviewSupport:true,imageReview:imageReviewMode,socialSupport:true,notificationSupport:true,radius:20,areaSupport:true,photoSupport:true,me:{...publicInfo(me,known,get("SELECT rev FROM portraits WHERE id=?",id)?.rev),bound:!!me.pw,admin:id===1,tags:JSON.parse(me.tags),name:x.nicknameAware===true?displayName(me):me.login,account:x.nicknameAware===true?me.login:undefined,age:me.age,visible:!!me.visible},peers,ownedBlocks,selected:selected?.id||null,...batch,ack,latestIncoming,quota:q,cell:mine?.xy,minutes:Math.ceil(((mine?.freshUntil||now)-now)/60000)}
 }
 // Preserve IDs, old invitations, valid bearer tokens and remaining daily allowance.
 db.exec(`CREATE TABLE IF NOT EXISTS full_clients(uid INTEGER PRIMARY KEY);
@@ -534,11 +550,11 @@ function fullAuth(x,addr){
 }
 // peer=0 retains the original room and cursor. Positive peers are legacy DMs.
 const roomPresence=new Map()
-function viewers(id,peer,now){
+function viewers(id,peer,now,allowed){
  const ids=[]
  for(const [uid,v] of roomPresence){
   if(now-v.at>15000){roomPresence.delete(uid);continue}
-  if(peer===v.peer&&nowOnline(uid)&&visibleMember(id,uid))ids.push(uid)
+  if(peer===v.peer&&nowOnline(uid)&&(allowed?allowed.has(uid):visibleMember(id,uid)))ids.push(uid)
  }
  return ids
 }
@@ -584,10 +600,43 @@ function admin(id,x,peer){
   UNION ALL SELECT id,target,reason,note,1 social,CASE WHEN kind='post' THEN (SELECT body FROM social_posts WHERE id=content_id) ELSE (SELECT body FROM social_comments WHERE id=content_id) END content
   FROM social_reports WHERE status='pending' LIMIT 60`)}
 }
+// One short-lived acknowledgement per authenticated member. Cache only IDs
+// and digests, never messages, coordinates, photos or bearer tokens.
+const baselines=new Map()
+function syncPeers(x,id,session,out,now){
+ const previous=baselines.get(id)
+ baselines.delete(id)
+ for(const [uid,b] of baselines){
+  if(b.until>now)break
+  baselines.delete(uid)
+ }
+ if(x.build!==75||x.delta!==1||!['sync','loc','send'].includes(x.op))return
+ const match=previous&&previous.session===session&&previous.until>now&&previous.cursor===x.cursor
+ const rows=new Map(),changes=[]
+ for(const peer of out.peers){
+  const digest=c.hash('sha256',JSON.stringify({...peer,jpeg:undefined}))
+  rows.set(peer.id,digest)
+  if(match&&(previous.rows.get(peer.id)!==digest||peer.jpeg))changes.push(peer)
+ }
+ const thread=out.selected?c.hash('sha256',JSON.stringify([out.selected,out.chatRevision,out.messages])):null
+ if(match){
+  if(thread&&previous.thread===thread){
+   delete out.messages
+   out.sameThread=true
+  }
+  out.base=previous.cursor
+  out.removed=[...previous.rows.keys()].filter(k=>!rows.has(k))
+  out.peers=changes
+ }
+ out.cursor=random()
+ baselines.set(id,{session,rows,thread,cursor:out.cursor,until:now+120000})
+ if(baselines.size>200)baselines.delete(baselines.keys().next().value)
+}
 function request(x,token,addr){
  if(!x||x.version!==12||typeof x.op!=='string')return 426
  if(['login','register'].includes(x.op))return fullAuth(x,addr)
- const user=get('SELECT id FROM users WHERE session=? AND expires>?',hash(token),Date.now())
+ const session=hash(token)
+ const user=get('SELECT id FROM users WHERE session=? AND expires>?',session,Date.now())
  if(!user)return 401
  const id=user.id
  if(suspended(id)&&x.op!=='logout')return 423
@@ -613,6 +662,7 @@ function request(x,token,addr){
  }else if(x.roomId===2)return 400
  if(x.roomId!==undefined&&x.roomId!==1&&x.roomId!==2)return 400
  const peer=x.roomId===2?-1:0
+ if(x.op==='logout')baselines.delete(id)
  if(x.op==='logout'||x.op==='pause'||x.op==='sync'&&!x.viewingRoom)roomPresence.delete(id)
  if(x.op==='manage'){
   if(!take(reqMember,id,90,60000))return 429
@@ -626,8 +676,9 @@ function request(x,token,addr){
  if(response?.me){
   const now=Date.now()
   response.exit=get('SELECT status FROM exit_requests WHERE uid=?',id)?.status||'none'
-  const build=x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
+  const build=x.build===75?75:x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
   run('INSERT INTO activity VALUES(?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET stamp=excluded.stamp,build=excluded.build WHERE stamp<excluded.stamp-60000 OR build<>excluded.build',id,dateKey(now),now,build)
+  const allowed=new Set([id,...response.peers.map(p=>p.id)])
   function snapshot(peer){
    const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
    const unread=get('SELECT COUNT(*) n FROM msgs WHERE peer=? AND id<>? AND seq>? AND time>? AND NOT EXISTS (SELECT 1 FROM peer_blocks WHERE (owner=? AND target=msgs.id) OR (target=? AND owner=msgs.id)) AND NOT EXISTS (SELECT 1 FROM privileges WHERE uid=msgs.id AND suspended=1)',peer,id,cursor,now-86400000,id,id).n
@@ -636,7 +687,7 @@ function request(x,token,addr){
     const latest=roomWindow(id,now,1,peer)[0]
     result.preview=latest?{id:latest.id,text:Array.from(latest.text).slice(0,80).join('')}:null
     if(x.campus===true){
-     const ids=viewers(id,peer,now)
+     const ids=viewers(id,peer,now,allowed)
      result.online=ids.length;result.faces=ids.slice(0,3);result.time=latest?.time||0
     }
    }
@@ -649,6 +700,7 @@ function request(x,token,addr){
    response.rooms=[first,snapshot(-1)]
    response.roomUnread+=response.rooms[1].unread
   }
+  syncPeers(x,id,session,response,now)
   if(x.op==='nickname')notify({type:'refresh'})
  }
  return response

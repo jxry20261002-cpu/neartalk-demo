@@ -89,6 +89,8 @@ function service(db,release=require('./update.json')){
  }
  function attach(server){
   server.maxConnections=768
+  server.keepAliveTimeout=15000
+  server.keepAliveTimeoutBuffer=2000
   server.on('upgrade',(req,socket,head)=>{
    const user=sessionFor(req)
    if(!user&&!allowVisitor(req)){

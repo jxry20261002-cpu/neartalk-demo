@@ -7,7 +7,7 @@ const percent=(a,b)=>b?Math.round(1000*a/b)/10:null
 const meta=require('./large.json')
 const token=()=>crypto.randomBytes(32).toString('hex')
 const digest=x=>crypto.createHash('sha256').update(x).digest('hex')
-const version='0.9.42'
+const version='0.9.43'
 function cpu(){
  let idle=0,total=0
  for(const {times} of os.cpus()){idle+=times.idle;total+=Object.values(times).reduce((a,b)=>a+b,0)}
