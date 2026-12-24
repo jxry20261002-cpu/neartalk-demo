@@ -2,10 +2,10 @@
 const https=require('node:https'),fs=require('node:fs'),assert=require('node:assert/strict'),c=require('node:crypto')
 const {DatabaseSync}=require('node:sqlite')
 const WebSocket=require('ws')
-function openStream(localAddress){
+function openStream(localAddress,campus=false){
  return new Promise((ok,bad)=>{
   const socket=new WebSocket('wss://127.0.0.1:18443/events',{
-   ca,localAddress,headers:{Authorization:'Bearer '+session},handshakeTimeout:3000
+   ca,localAddress,headers:{Authorization:'Bearer '+session,...(campus?{'X-NearTalk-Rooms':'2'}:{})},handshakeTimeout:3000
   })
   socket.on('error',bad)
   socket.once('message',raw=>JSON.parse(raw).type==='ready'?ok(socket):bad(Error('Missing ready')))
@@ -39,7 +39,29 @@ function request(localAddress,auth,body={},path='/full'){
  const second=await openStream(mobile)
  await closed
  assert.equal(second.readyState,WebSocket.OPEN)
- second.terminate()
+ const owner=c.randomBytes(32).toString('hex')
+ db.prepare('UPDATE users SET session=?,expires=? WHERE id=1').run(c.createHash('sha256').update(owner).digest('hex'),Date.now()+60000)
+ async function checkEvents(s,expected){
+  const peers=[]
+  const done=new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(Error('Missing group event')),4000)
+   s.on('message',raw=>{
+    const event=JSON.parse(raw)
+    if(event.msg)peers.push(event.msg.peer)
+    if(event.msg?.peer===0){clearTimeout(timeout);resolve()}
+   })
+  })
+  for(const roomId of [2,1]){
+   await new Promise(r=>setTimeout(r,450))
+   assert.equal((await request(wifi,owner,{op:roomId===2?'room2':'room',roomId,command:'send',text:'group '+roomId+' '+expected.length})).status,200)
+  }
+  await done
+  assert.deepEqual(peers,expected)
+  s.terminate()
+ }
+ await checkEvents(second,[0])
+ await checkEvents(await openStream(wifi,true),[-1,0])
+ console.log('PASS campus WSS routing and legacy compatibility')
  console.log('PASS WSS address change with stale connection replacement')
  for(const ip of [wifi,mobile,wifi]){
   const r=await request(ip,session)

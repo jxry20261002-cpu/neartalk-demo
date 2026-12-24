@@ -452,6 +452,8 @@ function handle(x,id){
 }
 // Preserve IDs, old invitations, valid bearer tokens and remaining daily allowance.
 db.exec(`CREATE TABLE IF NOT EXISTS full_clients(uid INTEGER PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS lilac_state(uid INTEGER PRIMARY KEY,seq INTEGER NOT NULL DEFAULT 0,mute INTEGER NOT NULL DEFAULT 0);
+ CREATE INDEX IF NOT EXISTS group_msg_idx ON msgs(peer,seq);
  CREATE TABLE IF NOT EXISTS room_marks(uid INTEGER PRIMARY KEY,seq INTEGER);
  CREATE TABLE IF NOT EXISTS lab_audit(at INTEGER,action TEXT,target INTEGER);
  CREATE TABLE IF NOT EXISTS upgrades(v INTEGER PRIMARY KEY);`)
@@ -505,7 +507,21 @@ function fullAuth(x,addr){
  sockets.get(m.id)?.terminate();pos.delete(m.id);seen.delete(m.id);ticks.delete(m.id)
  return {session}
 }
-function admin(id,x){
+// peer=0 retains the original room and cursor. Positive peers are legacy DMs.
+const roomPresence=new Map()
+function viewers(id,peer,now){
+ const ids=[]
+ for(const [uid,v] of roomPresence){
+  if(now-v.at>15000){roomPresence.delete(uid);continue}
+  if(peer===v.peer&&nowOnline(uid)&&visibleMember(id,uid))ids.push(uid)
+ }
+ return ids
+}
+function muteRoom(id,peer,until){
+ if(peer===0)run('UPDATE users SET mute=? WHERE id=?',until,id)
+ else run('INSERT INTO lilac_state(uid,mute) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET mute=excluded.mute',id,until)
+}
+function admin(id,x,peer){
  if(id!==1)return 403
  const t=x.uid,op=x.command
  const now=Date.now()
@@ -514,12 +530,12 @@ function admin(id,x){
   if(!Number.isInteger(t)||!member(t))return 400
   if(op==='vip'||op==='free'){
    run('INSERT INTO privileges(uid,until_ms) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET until_ms=excluded.until_ms',t,op==='vip'?now+30*86400000:0)
-  }else if(['mute','unmute'].includes(op)&&t!==1)run('UPDATE users SET mute=? WHERE id=?',op==='mute'?now+600000:0,t)
+  }else if(['mute','unmute'].includes(op)&&t!==1)muteRoom(t,peer,op==='mute'?now+600000:0)
   else if(['suspend','resume'].includes(op)&&t!==1){
    run('INSERT INTO privileges(uid,suspended) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET suspended=excluded.suspended',t,+(op==='suspend'))
    if(op==='suspend'){pos.delete(t);seen.delete(t);ticks.delete(t);sockets.get(t)?.terminate()}
   }else if(['dismiss','hide'].includes(op)&&Number.isSafeInteger(x.seq)){
-   if(!run("UPDATE msgs SET text=CASE WHEN ?='hide' THEN '已由管理员撤回' ELSE text END,report=0 WHERE peer=0 AND seq=? AND id=?",op,x.seq,t).changes)return 404
+   if(!run("UPDATE msgs SET text=CASE WHEN ?='hide' THEN '已由管理员撤回' ELSE text END,report=0 WHERE peer=? AND seq=? AND id=?",op,peer,x.seq,t).changes)return 404
   }else if(['done','remove'].includes(op)&&Number.isInteger(x.reportId)){
    const table=x.social?'social_reports':'moderation'
    const r=get("SELECT * FROM "+table+" WHERE id=? AND target=? AND status='pending'",x.reportId,t)
@@ -530,8 +546,8 @@ function admin(id,x){
   run('INSERT INTO lab_audit VALUES(?,?,?)',now,op,t)
   notify({type:'refresh'})
  }
- return {people:all("SELECT m.id,COALESCE(NULLIF(m.nickname,''),m.login) name, u.mute> ? muted,p.until_ms>? vip,p.suspended FROM members m JOIN users u ON m.id=u.id LEFT JOIN privileges p ON p.uid=m.id",now,now),
- reports:all("SELECT seq,id,text FROM msgs WHERE peer=0 AND report=1 ORDER BY seq DESC LIMIT 50"),
+ return {people:all("SELECT m.id,COALESCE(NULLIF(m.nickname,''),m.login) name, CASE WHEN ?=-1 THEN COALESCE(l.mute,0) ELSE u.mute END > ? muted,p.until_ms>? vip,p.suspended FROM members m JOIN users u ON m.id=u.id LEFT JOIN privileges p ON p.uid=m.id LEFT JOIN lilac_state l ON l.uid=m.id",peer,now,now),
+ reports:all("SELECT seq,id,text FROM msgs WHERE peer=? AND report=1 ORDER BY seq DESC LIMIT 50",peer),
  cases:all(`SELECT id,target,reason,note,0 social,NULL content FROM moderation WHERE status='pending'
   UNION ALL SELECT id,target,reason,note,1 social,CASE WHEN kind='post' THEN (SELECT body FROM social_posts WHERE id=content_id) ELSE (SELECT body FROM social_comments WHERE id=content_id) END content
   FROM social_reports WHERE status='pending' LIMIT 60`)}
@@ -552,44 +568,68 @@ function request(x,token,addr){
   if(member(id).pw)return 409
   bind(id,x,credentials(x));return {ok:true}
  }
+ if(x.op==='manage2'||x.op==='room2'){
+  if(x.roomId!==2)return 400
+  x={...x,op:x.op.slice(0,-1)}
+ }else if(x.roomId===2)return 400
+ if(x.roomId!==undefined&&x.roomId!==1&&x.roomId!==2)return 400
+ const peer=x.roomId===2?-1:0
+ if(x.op==='logout'||x.op==='pause'||x.op==='sync'&&!x.viewingRoom)roomPresence.delete(id)
  if(x.op==='manage'){
   if(!take(reqMember,id,90,60000))return 429
-  return admin(id,x)
+  return admin(id,x,peer)
  }
  if(x.op==='room'){
   if(!take(reqMember,id,90,60000))return 429
-  return room(id,x)
+  return room(id,x,peer)
  }
  const response=handle(x,id)
  if(response?.me){
-  response.roomUnread=get('SELECT COUNT(*) n FROM msgs WHERE peer=0 AND id<>? AND seq>COALESCE((SELECT seq FROM room_marks WHERE uid=?),0) AND time>? AND NOT EXISTS (SELECT 1 FROM peer_blocks WHERE (owner=? AND target=msgs.id) OR (target=? AND owner=msgs.id)) AND NOT EXISTS (SELECT 1 FROM privileges WHERE uid=msgs.id AND suspended=1)',id,id,Date.now()-86400000,id,id).n
-  // Opt-in snapshot only. Do not enter the room or change the read cursor.
-  if(x.roomPreview===true){
-   const latest=roomWindow(id,Date.now(),1)[0]
-   response.roomPreview=latest?{id:latest.id,text:Array.from(latest.text).slice(0,80).join('')}:null
+  const now=Date.now()
+  function snapshot(peer){
+   const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
+   const unread=get('SELECT COUNT(*) n FROM msgs WHERE peer=? AND id<>? AND seq>? AND time>? AND NOT EXISTS (SELECT 1 FROM peer_blocks WHERE (owner=? AND target=msgs.id) OR (target=? AND owner=msgs.id)) AND NOT EXISTS (SELECT 1 FROM privileges WHERE uid=msgs.id AND suspended=1)',peer,id,cursor,now-86400000,id,id).n
+   const result={roomId:peer===0?1:2,unread}
+   if(x.roomPreview===true){
+    const latest=roomWindow(id,now,1,peer)[0]
+    result.preview=latest?{id:latest.id,text:Array.from(latest.text).slice(0,80).join('')}:null
+    if(x.campus===true){
+     const ids=viewers(id,peer,now)
+     result.online=ids.length;result.faces=ids.slice(0,3);result.time=latest?.time||0
+    }
+   }
+   return result
+  }
+  const first=snapshot(0)
+  response.roomUnread=first.unread
+  if(x.roomPreview===true)response.roomPreview=first.preview
+  if(x.campus===true){
+   response.rooms=[first,snapshot(-1)]
+   response.roomUnread+=response.rooms[1].unread
   }
   if(x.op==='nickname')notify({type:'refresh'})
  }
  return response
 }
-function roomWindow(id,now,limit){
+function roomWindow(id,now,limit,peer){
  return all(`SELECT r.* FROM
-  (SELECT seq,id,text,time FROM msgs WHERE peer=0 AND time>? ORDER BY seq DESC LIMIT 200) r
+  (SELECT seq,id,text,time FROM msgs WHERE peer=? AND time>? ORDER BY seq DESC LIMIT 200) r
   JOIN members m ON m.id=r.id
   WHERE NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1)
     AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id))
-  ORDER BY r.seq DESC LIMIT ?`,now-86400000,id,id,limit)
+  ORDER BY r.seq DESC LIMIT ?`,peer,now-86400000,id,id,limit)
 }
-function room(id,x){
+function room(id,x,peer){
  const now=Date.now(),q=quota(id,now,true)
  markActive(id,now)
+ roomPresence.set(id,{peer,at:now})
  if(x.command==='report'){
   if(!Number.isSafeInteger(x.seq))return 400
-  const msg=get('SELECT * FROM msgs WHERE seq=? AND peer=0 AND id<>?',x.seq,id)
+  const msg=get('SELECT * FROM msgs WHERE seq=? AND peer=? AND id<>?',x.seq,peer,id)
   if(!msg||!visibleMember(id,msg.id))return 403
   run('UPDATE msgs SET report=1 WHERE seq=?',x.seq);notify({type:'refresh'},1)
  }
- let muted=get('SELECT mute FROM users WHERE id=?',id).mute>now
+ let muted=(get(peer===0?'SELECT mute FROM users WHERE id=?':'SELECT mute FROM lilac_state WHERE uid=?',id)?.mute||0)>now
  if(x.command==='send'){
   if(!q.vip&&!q.left)return 402
   if(muted)return 403
@@ -597,19 +637,21 @@ function room(id,x){
   const text=x.text.trim()
   if(review.rejectText(id,'chat',text,now)||/刷单返利|加微|代开发票/.test(text))return 451
   if(now-(last.get(id)||0)<400)return 429
-  if(get('SELECT count(*) n FROM msgs WHERE id=? AND peer=0 AND text=? AND time>?',id,text,now-10000).n>=2){
-   run('UPDATE users SET mute=? WHERE id=?',now+600000,id);muted=true
+  if(get('SELECT count(*) n FROM msgs WHERE id=? AND peer=? AND text=? AND time>?',id,peer,text,now-10000).n>=2){
+   muteRoom(id,peer,now+600000);muted=true
   }else{
-   const seq=run('INSERT INTO msgs(id,peer,text,time) VALUES(?,0,?,?)',id,text,now).lastInsertRowid
+   const seq=run('INSERT INTO msgs(id,peer,text,time) VALUES(?,?,?,?)',id,peer,text,now).lastInsertRowid
    last.set(id,now)
-   notify({type:'message',msg:{seq,id,peer:0,text,time:now}},0,id)
-   run('DELETE FROM msgs WHERE time<? OR seq<=?',now-86400000,seq-3000)
+   notify({type:'message',msg:{seq,id,peer,text,time:now}},0,id)
+   run('DELETE FROM msgs WHERE time<? OR (peer=? AND seq<=(SELECT seq FROM msgs WHERE peer=? ORDER BY seq DESC LIMIT 1 OFFSET 3000))',now-86400000,peer,peer)
   }
  }
- if(Number.isSafeInteger(x.readSeq)&&get('SELECT 1 FROM msgs WHERE seq=? AND peer=0',x.readSeq))
-  run('INSERT INTO room_marks VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET seq=MAX(seq,excluded.seq)',id,x.readSeq)
- const messages=roomWindow(id,now,50).reverse().map(m=>({...m,name:displayName(member(m.id))}))
- return {messages,muted,quota:q,online:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
+ if(Number.isSafeInteger(x.readSeq)&&get('SELECT 1 FROM msgs WHERE seq=? AND peer=?',x.readSeq,peer)){
+  if(peer===-1)run('INSERT INTO lilac_state(uid,seq) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET seq=MAX(seq,excluded.seq)',id,x.readSeq)
+  else run('INSERT INTO room_marks VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET seq=MAX(seq,excluded.seq)',id,x.readSeq)
+ }
+ const messages=roomWindow(id,now,50,peer).reverse().map(m=>({...m,name:displayName(member(m.id))}))
+ return {messages,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
 }
 return {request,hydrate,blocked,suspended,upgraded,quota,member,review}
 }

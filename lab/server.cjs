@@ -77,6 +77,7 @@ function service(db,release=require('./update.json')){
   const raw=JSON.stringify(event)
   for(const [id,s] of sockets){
    if(target&&id!==target||id===skip)continue
+   if(event.msg?.peer===-1&&!s.campus)continue
    if(event.msg&&core.blocked(event.msg.id,id))continue
    if(s.expires<=Date.now()||s.bufferedAmount>131072){s.terminate();continue}
    if(s.readyState===WebSocket.OPEN)s.send(raw)
@@ -95,6 +96,7 @@ function service(db,release=require('./update.json')){
    hub.handleUpgrade(req,socket,head,s=>{
     const id=user.id
     sockets.get(id)?.terminate()
+    s.campus=req.headers['x-neartalk-rooms']==='2'
     sockets.set(id,s);s.expires=user.expires;s.alive=true
     s.on('error',()=>s.terminate())
     s.on('pong',()=>{s.alive=true})
@@ -192,7 +194,7 @@ function service(db,release=require('./update.json')){
     if(room==='dm')db.prepare('INSERT INTO direct(sender,recipient,body,ts) VALUES(?,?,?,?)').run(id,peer,text,now)
     const msg={id,peer:room==='group'?0:peer,seq,text,time:now,report:0}
     notify({type:'message',msg},msg.peer,id)
-    db.prepare('DELETE FROM msgs WHERE seq<=? OR time<?').run(seq-3000,now-86400000)
+    db.prepare('DELETE FROM msgs WHERE (peer>=0 AND seq<=?) OR time<?').run(seq-3000,now-86400000)
    }
   }
   let where='peer=0',args=[]
