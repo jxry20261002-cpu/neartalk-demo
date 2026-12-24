@@ -559,9 +559,22 @@ function request(x,token,addr){
  const response=handle(x,id)
  if(response?.me){
   response.roomUnread=get('SELECT COUNT(*) n FROM msgs WHERE peer=0 AND id<>? AND seq>COALESCE((SELECT seq FROM room_marks WHERE uid=?),0) AND time>? AND NOT EXISTS (SELECT 1 FROM peer_blocks WHERE (owner=? AND target=msgs.id) OR (target=? AND owner=msgs.id)) AND NOT EXISTS (SELECT 1 FROM privileges WHERE uid=msgs.id AND suspended=1)',id,id,Date.now()-86400000,id,id).n
+  // Opt-in snapshot only. Do not enter the room or change the read cursor.
+  if(x.roomPreview===true){
+   const latest=roomWindow(id,Date.now(),1)[0]
+   response.roomPreview=latest?{id:latest.id,text:Array.from(latest.text).slice(0,80).join('')}:null
+  }
   if(x.op==='nickname')notify({type:'refresh'})
  }
  return response
+}
+function roomWindow(id,now,limit){
+ return all(`SELECT r.* FROM
+  (SELECT seq,id,text,time FROM msgs WHERE peer=0 AND time>? ORDER BY seq DESC LIMIT 200) r
+  JOIN members m ON m.id=r.id
+  WHERE NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1)
+    AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id))
+  ORDER BY r.seq DESC LIMIT ?`,now-86400000,id,id,limit)
 }
 function room(id,x){
  const now=Date.now(),q=quota(id,now,true)
@@ -591,8 +604,7 @@ function room(id,x){
  }
  if(Number.isSafeInteger(x.readSeq)&&get('SELECT 1 FROM msgs WHERE seq=? AND peer=0',x.readSeq))
   run('INSERT INTO room_marks VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET seq=MAX(seq,excluded.seq)',id,x.readSeq)
- const messages=all('SELECT seq,id,text,time FROM msgs WHERE peer=0 AND time>? ORDER BY seq DESC LIMIT 200',now-86400000)
-  .filter(m=>visibleMember(id,m.id)).slice(0,50).reverse().map(m=>({...m,name:displayName(member(m.id))}))
+ const messages=roomWindow(id,now,50).reverse().map(m=>({...m,name:displayName(member(m.id))}))
  return {messages,muted,quota:q,online:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
 }
 return {request,hydrate,blocked,suspended,upgraded,quota,member,review}
