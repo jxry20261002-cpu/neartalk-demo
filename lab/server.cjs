@@ -30,7 +30,6 @@ if(process.argv[2]==='invite'){
 function fail(status,error){throw Object.assign(Error(error),{status})}
 const tls={key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),minVersion:"TLSv1.2",handshakeTimeout:8000,requestTimeout:9000,headersTimeout:6000,connectionsCheckingInterval:2000,maxHeaderSize:8192}
 const large=require('./large.cjs')
-let probeRoute
 function service(db,release=require('./update.json')){
  const updates=require('./update.cjs')(release,db)
  const last=new Map(),attempts=new Map()
@@ -91,7 +90,6 @@ function service(db,release=require('./update.json')){
  function attach(server){
   server.maxConnections=768
   server.on('upgrade',(req,socket,head)=>{
-   if(probeRoute?.(req,socket,head))return
    const user=sessionFor(req)
    if(!user&&!allowVisitor(req)){
     socket.end('HTTP/1.1 429 Too Many Requests\r\nRetry-After: 10\r\nConnection: close\r\n\r\n');return
@@ -213,7 +211,6 @@ function service(db,release=require('./update.json')){
   return {id,admin,people,messages,error,muted:user.mute>now,left:q.left}
  }
  return attach(https.createServer(tls,async(req,res)=>{
-  if(probeRoute?.(req,res))return
   ops.track(req,res)
   res.setHeader('Cache-Control','no-store')
   try{
@@ -373,7 +370,6 @@ if(preload)cacheRelease()
 Promise.all([check(),preload?null:large.prepare()]).then(()=>{
  console.log('PASS 3 TLS clients: enrollment, replay, concurrent group, private isolation, moderation, quota, logout')
  const db=database('db/devices.sqlite')
- if(process.env.NT_TEMP_QA==='yes')probeRoute=require('./cap-server.cjs')(require('./cap-local.json'),service,database,hash)
  const live=service(db).listen(18443,'0.0.0.0')
  live.operations.start()
  process.once("SIGTERM",()=>{live.shutdown();live.close(()=>{db.close();process.exit(0)})})
