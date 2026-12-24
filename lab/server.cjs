@@ -26,7 +26,8 @@ if(process.argv[2]==='invite'){
 }
 function fail(status,error){throw Object.assign(Error(error),{status})}
 const tls={key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),requestTimeout:9000,headersTimeout:6000}
-function service(db){
+function service(db,release=require('./update.json')){
+ const updates=require('./update.cjs')(release,db)
  const last=new Map(),attempts=new Map()
  let second=0,count=0,nextRead=0
  const waiting=new Set()
@@ -178,6 +179,7 @@ function service(db){
   if(req.method==='GET'&&req.url==='/health')return res.end('NTLAB03_OK')
   res.setHeader('Content-Type','application/json;charset=utf-8')
   try{
+   if(updates(req,res))return
    if(req.method!=='POST'||req.url!=='/sync'||req.headers['content-type']!=='application/json')fail(404,'请求无效')
 
    let body='';req.setEncoding('utf8')
@@ -205,7 +207,9 @@ function service(db){
 // Every deployment must pass real TLS requests against an isolated, ephemeral room
 // before opening the device port. Test identities never enter the live database.
 async function check(){
- const db=database(':memory:'),listener=service(db)
+ const probe=crypto.randomBytes(128)
+ const fixture={code:58,sha256:hash('apk'),size:123,wire:probe.length,digest:hash(probe),body:probe.toString('base64')}
+ const db=database(':memory:'),listener=service(db,fixture)
  await new Promise((ok,bad)=>listener.once('error',bad).listen(0,'127.0.0.1',ok))
  function call(token,data,status=200){
   return new Promise((resolve,reject)=>{
@@ -222,6 +226,22 @@ async function check(){
  }
  try{
   const admin=(await call('',{action:'pair',code:issue(db,true),name:'Owner'})).token
+  function download(path,token,status){
+   return new Promise((resolve,reject)=>{
+    https.get({host:'127.0.0.1',port:listener.address().port,ca:tls.cert,agent:false,path,
+     checkServerIdentity:(_,cert)=>{if(!cert.raw.equals(new crypto.X509Certificate(tls.cert).raw))return Error('TLS mismatch')},
+     headers:{Authorization:'Bearer '+token}},res=>{
+      const chunks=[];res.on('data',chunk=>chunks.push(chunk))
+      res.on('end',()=>res.statusCode===status?resolve(Buffer.concat(chunks)):reject(Error('Unexpected update status')))
+    }).on('error',reject)
+   })
+  }
+  const version=JSON.parse(await download('/lab/version','',200))
+  assert.equal(version.code,58);assert(!('body' in version))
+  const updatePath='/lab/update/'+version.sha256
+  await download(updatePath,'x'.repeat(64),401)
+  await download(updatePath+'x',admin,404)
+  assert.deepEqual(await download(updatePath,admin,200),probe)
   async function member(name){
    const {code}=await call(admin,{action:'invite'})
    const d={action:'pair',code,name}
@@ -266,6 +286,8 @@ async function check(){
   for(const room of ['dm','group'])assert((await call(c,{room,peer:2,action:'send',text:'x'})).error)
   await call(b,{action:'logout'})
   await call(b,{},401)
+  await download(updatePath,b,401)
+  console.log('PASS lab update metadata, auth, digest path, bytes, logout')
  }finally{listener.shutdown();listener.close();db.close()}
 }
 check().then(()=>{

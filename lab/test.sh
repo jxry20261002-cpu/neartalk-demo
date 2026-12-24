@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 tmp=$(mktemp -d)
 cp lab/release.cjs "$tmp/server.cjs"
+expected=$(node -p "require('./lab/update.json').code")
 cd "$tmp"
 mkdir db
 openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1 -keyout key.pem -out cert.pem
@@ -13,6 +14,7 @@ start(){
  sleep 2
  kill -0 "$pid"
  curl --noproxy '*' -fsS --cacert cert.pem https://127.0.0.1:18443/health | grep -qx NTLAB03_OK
+ curl --noproxy '*' -fsS --cacert cert.pem https://127.0.0.1:18443/lab/version | node -e 'const v=JSON.parse(require("fs").readFileSync(0));if(v.code!==+process.argv[1]||"body" in v)process.exit(1)' "$expected"
 }
 trap 'if [[ -n ${pid:-} ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" || true; fi; rm -rf -- "$tmp"' EXIT
 start
