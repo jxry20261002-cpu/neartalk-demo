@@ -36,7 +36,13 @@ CREATE INDEX IF NOT EXISTS social_comment_post ON social_comments(post,id);
 CREATE TABLE IF NOT EXISTS direct_voice(message_id INTEGER PRIMARY KEY REFERENCES direct(id) ON DELETE CASCADE,audio BLOB NOT NULL,raw_bytes INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS direct_media(message_id INTEGER PRIMARY KEY REFERENCES direct(id) ON DELETE CASCADE,jpeg BLOB NOT NULL,raw_bytes INTEGER NOT NULL);
 `)
-const run=(s,...a)=>db.prepare(s).run(...a),get=(s,...a)=>db.prepare(s).get(...a),all=(s,...a)=>db.prepare(s).all(...a)
+// Only fixed SQL and whitelisted table names use the per-connection cache.
+const statements=new Map()
+function statement(s){
+ if(!statements.has(s))statements.set(s,db.prepare(s))
+ return statements.get(s)
+}
+const run=(s,...a)=>statement(s).run(...a),get=(s,...a)=>statement(s).get(...a),all=(s,...a)=>statement(s).all(...a)
 if(!get('SELECT done FROM migration093 WHERE done=1')){
  db.exec(`BEGIN IMMEDIATE;
  INSERT INTO direct(id,sender,recipient,body,ts) SELECT id,author,3-author,body,ts FROM chat WHERE author IN (1,2);
@@ -191,7 +197,8 @@ function socialHandle(id,x,now){
   if(rjob&&!jpg)return 409
   if(jpg&&(manualImages||rjob)&&x.reviewAware!==true)return 426
   if(rjob)return review.queue(id,'post',0,x.clientId,x.text.trim(),jpg,now)
-  if(get('SELECT COUNT(*) n FROM social_posts WHERE author=? AND ts>?',id,dayStart).n>=10||get('SELECT COUNT(*) n FROM social_posts').n>=1000)return 429
+  if(get('SELECT COUNT(*) n FROM social_posts WHERE author=? AND ts>?',id,dayStart).n>=10)return 429
+  if(get('SELECT COUNT(*) n FROM social_posts WHERE hidden=0').n>=1000)return 507
   if(jpg&&review.isBanned(jpg))return 451
   if(jpg&&manualImages)return review.queue(id,'post',0,x.clientId,x.text.trim(),jpg,now)
   if(jpg&&(get('SELECT SUM(raw_bytes) n FROM social_media').n||0)+jpg.length>64*1024*1024)return 507
@@ -381,7 +388,18 @@ function handle(x,id){
  if(op==='report'){
   if(!reasons.includes(x.reason)||typeof x.note!=='string'||x.note.length>200)return 400
   if(get('SELECT id FROM moderation WHERE author=? AND target=? AND ts>?',id,target.id,now-60000))return 429
-  run('INSERT INTO moderation(author,target,reason,note,ts) VALUES(?,?,?,?,?)',id,target.id,x.reason,x.note,now)
+  let evidence
+  if(x.reportMid!=null){
+   if(!Number.isSafeInteger(x.reportMid))return 400
+   evidence=get('SELECT d.id,d.kind,d.body,COALESCE(m.jpeg,v.audio) media FROM direct d LEFT JOIN direct_media m ON m.message_id=d.id LEFT JOIN direct_voice v ON v.message_id=d.id WHERE d.id=? AND d.sender=? AND d.recipient=? AND d.recalled=0 AND '+visibleSQL,x.reportMid,target.id,id,id,id)
+   if(!evidence)return 404
+  }
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   const rid=run('INSERT INTO moderation(author,target,reason,note,ts) VALUES(?,?,?,?,?)',id,target.id,x.reason,x.note,now).lastInsertRowid
+   if(evidence)run('INSERT INTO case_media VALUES(?,?,?,?,?)',rid,evidence.id,evidence.kind,evidence.body,evidence.media)
+   db.exec('COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
  }
  if(op==='send'){
   if(suspended(target.id)||blocked(id,target.id))return 403
@@ -436,18 +454,22 @@ function handle(x,id){
  }
  markActive(id,now);clean()
  const me=member(id),mine=pos.get(id)
- const peers=all('SELECT * FROM members WHERE id<>? ORDER BY id',id).filter(p=>!suspended(p.id)&&!blocked(id,p.id)).map(p=>{
+ const peers=all(`SELECT m.id,m.nickname,m.login,m.bio,m.face,m.visible,m.age,m.gender,COALESCE(p.pinned_at,0) pinnedAt,COALESCE(v.revision,0) chatRevision,COALESCE(r.last,0) readAt
+  FROM members m LEFT JOIN chat_pins p ON p.owner=? AND p.peer=m.id
+  LEFT JOIN chat_visibility v ON v.owner=? AND v.peer=m.id LEFT JOIN read_marks r ON r.owner=? AND r.peer=m.id
+  WHERE m.id<>? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1)
+  AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=m.id) OR (target=? AND owner=m.id)) ORDER BY m.id`,id,id,id,id,id,id).map(p=>{
   const theirs=pos.get(p.id),range=distance(mine?.xy,theirs?.xy)
   const area=range&&mine?.shareArea&&theirs?.shareArea&&x.areas===true?theirs.xy:undefined
   const recent=get("SELECT id,CASE WHEN recalled>0 THEN '[消息已撤回]' ELSE body END AS body,ts,sender,CASE WHEN recalled>0 THEN 'text' ELSE kind END AS kind FROM direct d WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) AND "+visibleSQL+" ORDER BY id DESC LIMIT 1",id,p.id,p.id,id,id,id)
-  const read=get('SELECT last FROM read_marks WHERE owner=? AND peer=?',id,p.id)?.last||0
+  const read=p.readAt
   const unread=get('SELECT COUNT(*) AS n FROM direct d WHERE sender=? AND recipient=? AND id>? AND '+visibleSQL,p.id,id,read,id,id).n
-  return {...publicInfo(p,x),online:now-seen.get(p.id)<nearby.ONLINE_MS,range,area,recent,unread,pinnedAt:get('SELECT pinned_at FROM chat_pins WHERE owner=? AND peer=?',id,p.id)?.pinned_at||0,chatRevision:revision(id,p.id)}
+  return {...publicInfo(p,x),online:now-seen.get(p.id)<nearby.ONLINE_MS,range,area,recent,unread,pinnedAt:p.pinnedAt,chatRevision:p.chatRevision}
  })
  const selected=peers.find(p=>p.id===x.target)
  const ownedBlocks=all('SELECT target FROM peer_blocks WHERE owner=?',id).map(b=>({id:b.target,name:displayName(member(b.target))}))
  const batch=selected?page(id,selected.id,Number.MAX_SAFE_INTEGER):{messages:[],hasMore:false,peerRead:0}
- const latestIncoming=peers.reduce((v,p)=>Math.max(v,get('SELECT MAX(id) AS n FROM direct d WHERE sender=? AND recipient=? AND '+visibleSQL,p.id,id,id,id)?.n||0),0)
+ const latestIncoming=get('SELECT d.id FROM direct d JOIN members m ON m.id=d.sender WHERE d.recipient=? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1) AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=m.id) OR (target=? AND owner=m.id)) AND '+visibleSQL+' ORDER BY d.id DESC LIMIT 1',id,id,id,id,id)?.id||0
  return {version:12,conversationMenuSupport:true,nicknameSupport:true,voiceSupport:true,deleteSupport:true,recallSupport:true,reviewSupport:true,imageReview:imageReviewMode,socialSupport:true,notificationSupport:true,radius:20,areaSupport:true,photoSupport:true,me:{...publicInfo(me,x),bound:!!me.pw,admin:id===1,tags:JSON.parse(me.tags),name:x.nicknameAware===true?displayName(me):me.login,account:x.nicknameAware===true?me.login:undefined,age:me.age,visible:!!me.visible},peers,ownedBlocks,selected:selected?.id||null,...batch,ack,latestIncoming,quota:q,cell:mine?.xy,minutes:Math.ceil(((mine?.freshUntil||now)-now)/60000)}
 }
 // Preserve IDs, old invitations, valid bearer tokens and remaining daily allowance.
@@ -471,6 +493,7 @@ if(!get('SELECT 1 FROM upgrades WHERE v=27')){
   db.exec("INSERT INTO direct(id,sender,recipient,body,ts) SELECT seq,id,peer,text,time FROM msgs WHERE peer>0; INSERT INTO upgrades VALUES(27); COMMIT")
  }catch(e){db.exec('ROLLBACK');throw e}
 }
+require('./schema40.cjs')(db)
 const upgraded=id=>!!get('SELECT 1 FROM full_clients WHERE uid=?',id)
 function credentials(x){
  if(typeof x.pass!=='string'||x.pass.length<10||x.pass.length>80||!/[A-Za-z]/.test(x.pass)||!/[0-9]/.test(x.pass)||
@@ -535,7 +558,13 @@ function admin(id,x,peer){
    run('INSERT INTO privileges(uid,suspended) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET suspended=excluded.suspended',t,+(op==='suspend'))
    if(op==='suspend'){pos.delete(t);seen.delete(t);ticks.delete(t);sockets.get(t)?.terminate()}
   }else if(['dismiss','hide'].includes(op)&&Number.isSafeInteger(x.seq)){
-   if(!run("UPDATE msgs SET text=CASE WHEN ?='hide' THEN '已由管理员撤回' ELSE text END,report=0 WHERE peer=? AND seq=? AND id=?",op,peer,x.seq,t).changes)return 404
+   if(!get('SELECT 1 FROM group_cases WHERE seq=? AND peer=? AND target=? AND closed IS NULL',x.seq,peer,t))return 404
+   db.exec('BEGIN IMMEDIATE')
+   try{
+    run("UPDATE msgs SET text=CASE WHEN ?='hide' THEN '已由管理员撤回' ELSE text END,report=0 WHERE peer=? AND seq=? AND id=?",op,peer,x.seq,t)
+    run('UPDATE group_cases SET closed=?,decision=?,actor=?,excerpt=NULL WHERE seq=?',now,op,id,x.seq)
+    db.exec('COMMIT')
+   }catch(e){db.exec('ROLLBACK');throw e}
   }else if(['done','remove'].includes(op)&&Number.isInteger(x.reportId)){
    const table=x.social?'social_reports':'moderation'
    const r=get("SELECT * FROM "+table+" WHERE id=? AND target=? AND status='pending'",x.reportId,t)
@@ -544,10 +573,11 @@ function admin(id,x,peer){
    run("UPDATE "+table+" SET status='resolved' WHERE id=?",x.reportId)
   }else return 400
   run('INSERT INTO lab_audit VALUES(?,?,?)',now,op,t)
+  run('INSERT INTO events40 VALUES(?,?,?,?,?)',now,id,op,t,x.seq||x.reportId||null)
   notify({type:'refresh'})
  }
  return {people:all("SELECT m.id,COALESCE(NULLIF(m.nickname,''),m.login) name, CASE WHEN ?=-1 THEN COALESCE(l.mute,0) ELSE u.mute END > ? muted,p.until_ms>? vip,p.suspended FROM members m JOIN users u ON m.id=u.id LEFT JOIN privileges p ON p.uid=m.id LEFT JOIN lilac_state l ON l.uid=m.id",peer,now,now),
- reports:all("SELECT seq,id,text FROM msgs WHERE peer=? AND report=1 ORDER BY seq DESC LIMIT 50",peer),
+ reports:all("SELECT seq,target id,excerpt text,opened FROM group_cases WHERE peer=? AND closed IS NULL ORDER BY opened LIMIT 50",peer),
  cases:all(`SELECT id,target,reason,note,0 social,NULL content FROM moderation WHERE status='pending'
   UNION ALL SELECT id,target,reason,note,1 social,CASE WHEN kind='post' THEN (SELECT body FROM social_posts WHERE id=content_id) ELSE (SELECT body FROM social_comments WHERE id=content_id) END content
   FROM social_reports WHERE status='pending' LIMIT 60`)}
@@ -562,6 +592,13 @@ function request(x,token,addr){
  if(!upgraded(id)){
   run('INSERT INTO full_clients VALUES(?)',id)
   run('UPDATE users SET expires=MAX(expires,?) WHERE id=?',Date.now()+7*86400000,id)
+ }
+ if(x.op==='exitRequest'){
+  if(id===1||!take(reqMember,id,90,60000))return 403
+  const now=Date.now()
+  if(x.cancel===true)run("UPDATE exit_requests SET status='cancelled',updated=? WHERE uid=? AND status='pending'",now,id)
+  else run("INSERT INTO exit_requests VALUES(?,?,'pending',?) ON CONFLICT(uid) DO UPDATE SET status='pending',opened=excluded.opened,updated=excluded.updated WHERE status NOT IN('pending','review')",id,now,now)
+  return {exit:get('SELECT status FROM exit_requests WHERE uid=?',id)?.status||'none'}
  }
  if(x.op==='bind'){
   if(!take(reqMember,id,90,60000))return 429
@@ -586,6 +623,9 @@ function request(x,token,addr){
  const response=handle(x,id)
  if(response?.me){
   const now=Date.now()
+  response.exit=get('SELECT status FROM exit_requests WHERE uid=?',id)?.status||'none'
+  const build=x.build===72?72:x.campus===true?70:0
+  run('INSERT INTO activity VALUES(?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET stamp=excluded.stamp,build=excluded.build WHERE stamp<excluded.stamp-60000 OR build<>excluded.build',id,dateKey(now),now,build)
   function snapshot(peer){
    const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
    const unread=get('SELECT COUNT(*) n FROM msgs WHERE peer=? AND id<>? AND seq>? AND time>? AND NOT EXISTS (SELECT 1 FROM peer_blocks WHERE (owner=? AND target=msgs.id) OR (target=? AND owner=msgs.id)) AND NOT EXISTS (SELECT 1 FROM privileges WHERE uid=msgs.id AND suspended=1)',peer,id,cursor,now-86400000,id,id).n
@@ -612,10 +652,9 @@ function request(x,token,addr){
  return response
 }
 function roomWindow(id,now,limit,peer){
- return all(`SELECT r.* FROM
-  (SELECT seq,id,text,time FROM msgs WHERE peer=? AND time>? ORDER BY seq DESC LIMIT 200) r
+ return all(`SELECT r.seq,r.id,r.text,r.time FROM msgs r
   JOIN members m ON m.id=r.id
-  WHERE NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1)
+  WHERE r.peer=? AND r.time>? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1)
     AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id))
   ORDER BY r.seq DESC LIMIT ?`,peer,now-86400000,id,id,limit)
 }
@@ -630,7 +669,14 @@ function room(id,x,peer){
   run('UPDATE msgs SET report=1 WHERE seq=?',x.seq);notify({type:'refresh'},1)
  }
  let muted=(get(peer===0?'SELECT mute FROM users WHERE id=?':'SELECT mute FROM lilac_state WHERE uid=?',id)?.mute||0)>now
- if(x.command==='send'){
+ let duplicate=false
+ if(x.command==='send'&&x.clientId!=null){
+  if(typeof x.clientId!=='string'||!/^[a-f0-9]{32}$/.test(x.clientId)||typeof x.text!=='string')return 400
+  const prior=get('SELECT * FROM group_sends WHERE uid=? AND nonce=?',id,x.clientId)
+  if(prior&&(prior.peer!==peer||prior.digest!==hash(x.text.trim())))return 409
+  duplicate=!!prior
+ }
+ if(x.command==='send'&&!duplicate){
   if(!q.vip&&!q.left)return 402
   if(muted)return 403
   if(typeof x.text!=='string'||!x.text.trim()||x.text.length>300)return 400
@@ -640,7 +686,13 @@ function room(id,x,peer){
   if(get('SELECT count(*) n FROM msgs WHERE id=? AND peer=? AND text=? AND time>?',id,peer,text,now-10000).n>=2){
    muteRoom(id,peer,now+600000);muted=true
   }else{
-   const seq=run('INSERT INTO msgs(id,peer,text,time) VALUES(?,?,?,?)',id,peer,text,now).lastInsertRowid
+   let seq
+   db.exec('BEGIN IMMEDIATE')
+   try{
+    seq=run('INSERT INTO msgs(id,peer,text,time) VALUES(?,?,?,?)',id,peer,text,now).lastInsertRowid
+    if(x.clientId)run('INSERT INTO group_sends VALUES(?,?,?,?,?,?)',id,x.clientId,peer,hash(text),seq,now)
+    db.exec('COMMIT')
+   }catch(e){db.exec('ROLLBACK');throw e}
    last.set(id,now)
    notify({type:'message',msg:{seq,id,peer,text,time:now}},0,id)
    run('DELETE FROM msgs WHERE time<? OR (peer=? AND seq<=(SELECT seq FROM msgs WHERE peer=? ORDER BY seq DESC LIMIT 1 OFFSET 3000))',now-86400000,peer,peer)
@@ -650,8 +702,12 @@ function room(id,x,peer){
   if(peer===-1)run('INSERT INTO lilac_state(uid,seq) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET seq=MAX(seq,excluded.seq)',id,x.readSeq)
   else run('INSERT INTO room_marks VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET seq=MAX(seq,excluded.seq)',id,x.readSeq)
  }
- const messages=roomWindow(id,now,50,peer).reverse().map(m=>({...m,name:displayName(member(m.id))}))
- return {messages,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
+ // Start at the oldest unseen page. Require an explicit advance when a backlog spans pages.
+ const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
+ const first=x.paged===true?all(`SELECT seq,id,text,time FROM msgs r WHERE peer=? AND seq>? AND time>? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1) AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id)) ORDER BY seq LIMIT 51`,peer,cursor,now-86400000,id,id):[]
+ const more=first.length>50
+ const messages=(more?first.slice(0,50):roomWindow(id,now,50,peer).reverse()).map(m=>({...m,name:displayName(member(m.id))}))
+ return {messages,more,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
 }
-return {request,hydrate,blocked,suspended,upgraded,quota,member,review}
+return {admin,seen,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review}
 }

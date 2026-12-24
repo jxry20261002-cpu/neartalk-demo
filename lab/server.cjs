@@ -8,8 +8,11 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex')
 const day=()=>Math.floor((Date.now()+28800000)/86400000)
 function issue(db,admin){
  const code=String(crypto.randomInt(10000000,100000000))
- db.prepare('DELETE FROM invites WHERE expires<=? OR owner=?').run(Date.now(),+admin)
- db.prepare('INSERT INTO invites VALUES(?,?,?)').run(hash(code),+admin,Date.now()+600000)
+ db.prepare('DELETE FROM invites WHERE expires<=? OR owner=1 AND ?=1').run(Date.now(),+admin)
+ if(!admin&&db.prepare('SELECT count(*) n FROM invites WHERE owner=0').get().n>=20)fail(429,'有效邀请码已达 20 个，请先撤销或等待过期')
+ const now=Date.now()
+ db.prepare('INSERT INTO invites VALUES(?,?,?)').run(hash(code),+admin,now+600000)
+ if(!admin)db.prepare('INSERT OR REPLACE INTO passes(digest,issued,expires) VALUES(?,?,?)').run(hash(code),now,now+600000)
  return code
 }
 function database(path){
@@ -72,6 +75,7 @@ function service(db,release=require('./update.json')){
  }
  const sockets=new Map()
  const core=require('./core.cjs')(db,{notify,issue,pair,sockets,fail})
+ const ops=require('./operations.cjs')(db,core,sockets,issue)
  const hub=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false})
  function notify(event,target=0,skip=0){
   const raw=JSON.stringify(event)
@@ -111,7 +115,8 @@ function service(db,release=require('./update.json')){
     else{s.alive=false;s.ping()}
    }
   },20000).unref()
-  server.shutdown=()=>{clearInterval(tick);for(const s of sockets.values())s.terminate()}
+  server.operations=ops
+  server.shutdown=()=>{ops.stop();clearInterval(tick);for(const s of sockets.values())s.terminate()}
   server.once('close',server.shutdown)
   return server
  }
@@ -139,6 +144,7 @@ function service(db,release=require('./update.json')){
   try{
    if(!db.prepare('DELETE FROM invites WHERE digest=? AND expires>?').run(invite.digest,Date.now()).changes)fail(403,'请重新获取邀请码')
    db.prepare('INSERT INTO users(id,name,session,expires,day) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET session=excluded.session,expires=excluded.expires,name=excluded.name').run(id,name,hash(token),now+86400000,day())
+   db.prepare('UPDATE passes SET used=? WHERE digest=?').run(now,invite.digest)
    core.hydrate(id)
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
@@ -205,6 +211,7 @@ function service(db,release=require('./update.json')){
   return {id,admin,people,messages,error,muted:user.mute>now,left:q.left}
  }
  return attach(https.createServer(tls,async(req,res)=>{
+  ops.track(req,res)
   res.setHeader('Cache-Control','no-store')
   try{
    const member=sessionFor(req)
@@ -244,7 +251,8 @@ function service(db,release=require('./update.json')){
    }else await pace(d,token)
    if(res.destroyed)return
    if(req.url==='/full'){
-    const value=core.request(d,token,req.socket.remoteAddress)
+    if(d.op==='operations'&&(member?.id!==1||core.suspended(1)||d.version!==12))fail(403,'仅管理员')
+    const value=d.op==='operations'?ops.action(d):core.request(d,token,req.socket.remoteAddress)
     if(typeof value==='number')return fail(value,'操作未完成')
     return res.end(JSON.stringify(value))
    }
@@ -363,5 +371,6 @@ Promise.all([check(),preload?null:large.prepare()]).then(()=>{
  console.log('PASS 3 TLS clients: enrollment, replay, concurrent group, private isolation, moderation, quota, logout')
  const db=database('db/devices.sqlite')
  const live=service(db).listen(18443,'0.0.0.0')
+ live.operations.start()
  process.once("SIGTERM",()=>{live.shutdown();live.close(()=>{db.close();process.exit(0)})})
 })

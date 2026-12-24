@@ -30,6 +30,32 @@ function rpc(t,op,props={},expected=200,path='/full'){
  await rpc('','register',{...user,invite:code,name:'other'},410)
  await rpc(b,'manage',{command:'vip',uid:2},403)
  await rpc(b,'bind',user,409)
+ await rpc(b,'operations',{action:'snapshot'},403)
+ await rpc(b,'operations',{action:'pair'},403)
+ const dash=await rpc(a,'operations',{action:'snapshot'})
+ assert(dash.members.length===2&&!JSON.stringify(dash).includes(user.pass))
+ const portal='http://127.0.0.1:18740'
+ async function web(action,status,auth='',code='',origin=portal){
+  const r=await fetch(portal+'/api',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Authorization:auth},body:JSON.stringify({action,code})})
+  assert.equal(r.status,status,action)
+  return r.json()
+ }
+ await web('snapshot',401)
+ const ticket=(await rpc(a,'operations',{action:'pair'})).code
+ await web('login',403,'',ticket,'https://example.invalid')
+ const desktop=(await web('login',200,'',ticket)).auth
+ await web('login',401,'',ticket)
+ assert.equal((await web('snapshot',200,desktop)).members.length,2)
+ await web('logout',200,desktop)
+ await web('snapshot',401,desktop)
+ console.log('PASS local console origin, single-use transfer, session and logout')
+ const batch=await Promise.all(Array.from({length:5},()=>rpc(a,'operations',{action:'invite'})))
+ const passId=(await rpc(a,'operations',{action:'snapshot'})).passes[0].id
+ assert.equal(new Set(batch.map(x=>x.code)).size,5)
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM invites WHERE owner=0').get().n,5)
+ assert((await rpc(a,'operations',{action:'revoke',id:passId})).ok)
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM invites WHERE owner=0').get().n,4)
+ console.log('PASS admin gate, parallel invitations and independent revocation')
  await rpc(b,'profile',{bio:'喜欢看展',visible:false,tags:['摄影','街舞'],face:'🌸'})
  await rpc(b,'nickname',{nickname:'林夏'})
  assert.deepEqual((await rpc(a,'profileView',{target:2})).profile.tags,['摄影','街舞'])
