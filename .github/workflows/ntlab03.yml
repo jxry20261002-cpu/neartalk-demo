@@ -48,4 +48,7 @@ jobs:
           printf '%s\n' "$KEY" | tr -d '\r' >"$d/key"
           printf '%s\n' "$KNOWN" >"$d/known"
           { sha256sum lab/server.cjs | cut -d' ' -f1; cat lab/server.cjs; } |
-            ssh -T -F /dev/null -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known" -i "$d/key" "ntci03@$HOST" deploy
+            ssh -T -F /dev/null -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known" -i "$d/key" "ntci03@$HOST" deploy | tee "$d/receipt"
+          digest=$(sha256sum lab/server.cjs | cut -d' ' -f1)
+          grep -Fxq "NTLAB03_OK $digest" "$d/receipt"
+          echo "ntlab03 passed HTTPS health check for SHA-256 `$digest`" >> "$GITHUB_STEP_SUMMARY"
