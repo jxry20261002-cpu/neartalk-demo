@@ -177,5 +177,6 @@ async function check(){
 check().then(()=>{
  console.log('PASS 3 TLS clients: enrollment, replay, concurrent group, private isolation, moderation, quota, logout')
  const db=database('db/devices.sqlite')
- service(db).listen(18443,'0.0.0.0')
+ const live=service(db).listen(18443,'0.0.0.0')
+ process.once("SIGTERM",()=>live.close(()=>{db.close();process.exit(0)}))
 })
