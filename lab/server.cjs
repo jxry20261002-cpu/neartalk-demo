@@ -1,4 +1,5 @@
 // Private adult device lab; never shares a database or login with production.
+const {gzip}=require('node:zlib')
 const {WebSocketServer,WebSocket}=require('ws')
 const https=require('node:https'), fs=require('node:fs'), crypto=require('node:crypto')
 const {DatabaseSync}=require('node:sqlite')
@@ -27,7 +28,27 @@ function fail(status,error){throw Object.assign(Error(error),{status})}
 const tls={key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),requestTimeout:9000,headersTimeout:6000}
 function service(db){
  const last=new Map(),attempts=new Map()
- let second=0,count=0
+ let second=0,count=0,nextRead=0
+ const waiting=new Set()
+ async function pace(d,token){
+  if(d.action==='read' && token.length===64){
+   const digest=hash(token)
+   if(db.prepare('SELECT 1 FROM users WHERE session=? AND expires>?').get(digest,Date.now())){
+    const now=Date.now()
+    if(waiting.has(digest)||nextRead-now>3000)fail(429,'请稍后重试')
+    const at=Math.max(now,nextRead)
+    nextRead=at+14
+    if(at>now){
+     waiting.add(digest)
+     try{await new Promise(resolve=>setTimeout(resolve,at-now))}
+     finally{waiting.delete(digest)}
+    }
+   }
+  }
+  const s=Math.floor(Date.now()/1000)
+  if(second!==s){second=s;count=0}
+  if(++count>100)fail(429,'请稍后重试')
+ }
  const sockets=new Map()
  const hub=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false})
  function notify(event,target=0,skip=0){
@@ -158,15 +179,26 @@ function service(db){
   res.setHeader('Content-Type','application/json;charset=utf-8')
   try{
    if(req.method!=='POST'||req.url!=='/sync'||req.headers['content-type']!=='application/json')fail(404,'请求无效')
-   const s=Math.floor(Date.now()/1000)
-   if(second!==s){second=s;count=0}
-   if(++count>100)fail(429,'请稍后重试')
+
    let body='';req.setEncoding('utf8')
    for await(const chunk of req){body+=chunk;if(body.length>4096)fail(413,'内容过长')}
    const d=JSON.parse(body)
    const auth=req.headers.authorization||''
-   const result=d.action==='pair'?pair(d,req.socket.remoteAddress):sync(d,auth.startsWith('Bearer ')?auth.slice(7):'')
-   res.end(JSON.stringify(result))
+   const token=auth.startsWith('Bearer ')?auth.slice(7):''
+   await pace(d,token)
+   if(res.destroyed)return
+   const result=d.action==='pair'?pair(d,req.socket.remoteAddress):sync(d,token)
+   const raw=JSON.stringify(result)
+   res.setHeader('Vary','Accept-Encoding')
+   // Only compress chat snapshots, never credentials or invitations.
+   if(result.messages && raw.length>512 && /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')){
+    gzip(raw,{level:3},(err,compressed)=>{
+     if(res.destroyed)return
+     if(err||compressed.length>=Buffer.byteLength(raw))return res.end(raw)
+     res.setHeader('Content-Encoding','gzip')
+     res.end(compressed)
+    })
+   }else res.end(raw)
   }catch(e){res.statusCode=e.status||400;res.end(JSON.stringify({error:e.status?e.message:'请求失败'}))}
  }))
 }
