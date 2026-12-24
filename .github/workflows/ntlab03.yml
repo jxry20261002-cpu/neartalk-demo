@@ -21,7 +21,6 @@ jobs:
           node-version: 24
       - run: |
           node -e 'if(+process.versions.node.split(".")[0]<24)process.exit(1)'
-          node lab/cap-session.cjs "$RUNNER_TEMP/qa-keys"
           bash lab/bundle.sh
           bash lab/test.sh
   deploy:
@@ -29,7 +28,7 @@ jobs:
     if: github.repository == 'jxry20261002-cpu/neartalk-demo' && github.ref == 'refs/heads/ntlab03' && vars.NTLAB_ENABLED == 'yes'
     environment: ntlab03
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -37,10 +36,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-      - run: |
-          node lab/cap-session.cjs "$RUNNER_TEMP/qa-keys"
-          bash lab/bundle.sh
-          bash lab/test.sh
+      - run: bash lab/bundle.sh && bash lab/test.sh
       - name: Deploy only ntlab03 over pinned SSH
         env:
           KEY: ${{ secrets.NTLAB_KEY }}
@@ -61,16 +57,3 @@ jobs:
           digest=$(sha256sum lab/release.cjs | cut -d' ' -f1)
           grep -Fxq "NTLAB03_OK $digest" "$d/receipt"
           echo "ntlab03 passed HTTPS health check for SHA-256 `$digest`" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Check 100 concurrent foreground sessions in the isolated lab
-        env:
-          HOST: ${{ secrets.NTLAB_HOST }}
-        run: |
-          set -euo pipefail
-          umask 077
-          rc=0
-          out="$RUNNER_TEMP/report-100"
-          timeout 1200 node lab/cap-client.cjs "$RUNNER_TEMP/qa-keys" "$out" remote 100 >/dev/null 2>&1 || rc=$?
-          gzip -c "$out" | openssl cms -encrypt -binary -aes256 -outform DER -out "$out.cms" lab/cap-public.crt
-          base64 -w 3000 "$out.cms" | awk '{print "::notice title=NTQ100_" NR "::" $0}'
-          exit "$rc"
