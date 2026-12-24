@@ -303,7 +303,7 @@ async function check(){
  }finally{listener.shutdown();listener.close();db.close()}
 }
 // During a pre-stage the preceding release remains available throughout.
-const preload=require('./update.json').code<63
+const preload=require('./large.json').prestage===true
 let cached=false
 async function cacheRelease(){
  for(let i=0;i<4;i++){
