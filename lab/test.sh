@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
+node lab/nearby-test.cjs
 tmp=$(mktemp -d)
 cp server/fixture.jpg server/fixture.m4a lab/full-test.cjs lab/net-test.cjs "$tmp/"
 cp lab/release.cjs "$tmp/server.cjs"

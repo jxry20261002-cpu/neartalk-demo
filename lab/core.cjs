@@ -2,6 +2,7 @@
 // Protocol 12 features shared with NearTalk 0.9.26, scoped to the invited test DB.
 // No main-service credentials, release publisher, listener or filesystem changes.
 const c=require('node:crypto')
+const nearby=require('./nearby.cjs')
 const random=()=>c.randomBytes(16).toString('hex'),hash=v=>c.createHash('sha256').update(v).digest('hex')
 module.exports=function full(db,{notify,issue,pair,sockets,fail}){
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;
@@ -105,9 +106,13 @@ const faces=['🌸','🧢','🎧','🐱','🌻','🏀'], reasons=['骚扰','诈�
 const member=id=>get('SELECT * FROM members WHERE id=?',id)
 const suspended=id=>!!get('SELECT suspended FROM privileges WHERE uid=?',id)?.suspended
 const blocked=(a,b)=>!!get('SELECT 1 FROM peer_blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)',a,b,b,a)
+function markActive(id,now){
+ nearby.active(pos,id,now)
+ seen.set(id,now)
+}
 function clean(){
  const now=Date.now()
- for(const [id,p] of pos)if(p.until<=now)pos.delete(id)
+ for(const [id,p] of pos)if(nearby.deadline(p)<=now)pos.delete(id)
  for(const map of windows)for(const [k,w] of map)if(w.end<=now)map.delete(k)
 }
 
@@ -145,7 +150,7 @@ function socialPerson(me,id){
  const following=all('SELECT target FROM follows WHERE owner=?',id).filter(r=>visibleMember(me,r.target)&&visibleMember(id,r.target)).length
  return {id,number:'NT'+(100000+id),name:displayName(m),face:m.face,gender:m.gender,age:m.visible?m.age:null,bio:m.bio,tags:JSON.parse(m.tags),following,followers,follows:!!get('SELECT 1 FROM follows WHERE owner=? AND target=?',me,id),followsMe:!!get('SELECT 1 FROM follows WHERE owner=? AND target=?',id,me),online:nowOnline(id)}
 }
-function nowOnline(id){return Date.now()-(seen.get(id)||0)<12000}
+function nowOnline(id){return Date.now()-(seen.get(id)||0)<nearby.ONLINE_MS}
 function postView(me,p){
  const author=member(p.author)
  const likes=all('SELECT uid FROM social_likes WHERE post=?',p.id).filter(r=>visibleMember(me,r.uid)).length
@@ -258,11 +263,11 @@ function handle(x,id){
  }
  if(op==='reviewList')return {reviews:review.own(id),imageReview:imageReviewMode}
  if(op==='reviewCancel')return Number.isSafeInteger(x.reviewId)?review.cancel(id,x.reviewId):400
- if(socialOps.has(op)){const q=quota(id,now,true);seen.set(id,now);return socialHandle(id,x,q,now)}
+ if(socialOps.has(op)){const q=quota(id,now,true);markActive(id,now);return socialHandle(id,x,q,now)}
  if(!['logout','pause','sync','profile','nickname','hide','loc','block','unblock','report','send','history','image','voice','recall','deleteMessage','clearChat','pinChat'].includes(op))return 400
  const q=quota(id,now,op!=='logout'&&op!=='pause')
  if(op==='logout'){run('UPDATE users SET session=NULL WHERE id=?',id);sockets.get(id)?.terminate();pos.delete(id);seen.delete(id);return {ok:true}}
- if(op==='pause'){seen.delete(id);return {ok:true}}
+ if(op==='pause'){nearby.pause(pos.get(id),now);seen.delete(id);return {ok:true}}
  if(op==='nickname'){
   if(typeof x.nickname!=='string'||x.nickname.length>64)return 400
   const nickname=x.nickname.normalize('NFC').trim(),n=Array.from(nickname).length
@@ -307,7 +312,7 @@ function handle(x,id){
  if(op==='hide')pos.delete(id)
  if(op==='loc'){
   if(!Array.isArray(x.cell)||x.cell.length!==2||!x.cell.every(Number.isInteger)||Math.abs(x.cell[0])>9000||Math.abs(x.cell[1])>18000)return 400
-  pos.set(id,{shareArea:x.shareArea===true,xy:x.cell.map(n=>n/100),until:now+15*60000})
+  pos.set(id,nearby.position(x,now))
  }
  const target=Number.isInteger(x.target)&&x.target!==id?member(x.target):null
  if(['block','unblock','report','send','history','image','voice','recall','deleteMessage','clearChat','pinChat'].includes(op)&&!target)return 400
@@ -320,7 +325,7 @@ function handle(x,id){
   if(suspended(target.id)||blocked(id,target.id))return 403
   if(op==='history'){
    if(!Number.isSafeInteger(x.before)||x.before<=0)return 400
-   seen.set(id,now)
+   markActive(id,now)
    return {history:true,target:target.id,...page(id,target.id,x.before)}
   }
   if(!Number.isSafeInteger(x.messageId)||x.messageId<=0)return 400
@@ -330,7 +335,7 @@ function handle(x,id){
   }
   const pic=get("SELECT m.jpeg FROM direct d JOIN direct_media m ON m.message_id=d.id WHERE d.id=? AND d.kind='image' AND d.recalled=0 AND ((d.sender=? AND d.recipient=?) OR (d.sender=? AND d.recipient=?)) AND "+visibleSQL,x.messageId,id,target.id,target.id,id,id,id)
   if(!pic)return 404
-  seen.set(id,now)
+  markActive(id,now)
   return {messageId:x.messageId,jpeg:Buffer.from(pic.jpeg).toString('base64')}
  }
  if(op==='pinChat'){
@@ -430,7 +435,7 @@ function handle(x,id){
    }catch(e){db.exec('ROLLBACK');throw e}
   }
  }
- seen.set(id,now);clean()
+ markActive(id,now);clean()
  const me=member(id),mine=pos.get(id)
  const peers=all('SELECT * FROM members WHERE id<>? ORDER BY id',id).filter(p=>!suspended(p.id)&&!blocked(id,p.id)).map(p=>{
   const theirs=pos.get(p.id),range=distance(mine?.xy,theirs?.xy)
@@ -438,13 +443,13 @@ function handle(x,id){
   const recent=get("SELECT id,CASE WHEN recalled>0 THEN '[消息已撤回]' ELSE body END AS body,ts,sender,CASE WHEN recalled>0 THEN 'text' ELSE kind END AS kind FROM direct d WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) AND "+visibleSQL+" ORDER BY id DESC LIMIT 1",id,p.id,p.id,id,id,id)
   const read=get('SELECT last FROM read_marks WHERE owner=? AND peer=?',id,p.id)?.last||0
   const unread=get('SELECT COUNT(*) AS n FROM direct d WHERE sender=? AND recipient=? AND id>? AND '+visibleSQL,p.id,id,read,id,id).n
-  return {...publicInfo(p,x),online:now-seen.get(p.id)<12000,range,area,recent,unread,pinnedAt:get('SELECT pinned_at FROM chat_pins WHERE owner=? AND peer=?',id,p.id)?.pinned_at||0,chatRevision:revision(id,p.id)}
+  return {...publicInfo(p,x),online:now-seen.get(p.id)<nearby.ONLINE_MS,range,area,recent,unread,pinnedAt:get('SELECT pinned_at FROM chat_pins WHERE owner=? AND peer=?',id,p.id)?.pinned_at||0,chatRevision:revision(id,p.id)}
  })
  const selected=peers.find(p=>p.id===x.target)
  const ownedBlocks=all('SELECT target FROM peer_blocks WHERE owner=?',id).map(b=>({id:b.target,name:displayName(member(b.target))}))
  const batch=selected?page(id,selected.id,Number.MAX_SAFE_INTEGER):{messages:[],hasMore:false,peerRead:0}
  const latestIncoming=peers.reduce((v,p)=>Math.max(v,get('SELECT MAX(id) AS n FROM direct d WHERE sender=? AND recipient=? AND '+visibleSQL,p.id,id,id,id)?.n||0),0)
- return {version:12,conversationMenuSupport:true,nicknameSupport:true,voiceSupport:true,deleteSupport:true,recallSupport:true,reviewSupport:true,imageReview:imageReviewMode,socialSupport:true,notificationSupport:true,radius:20,areaSupport:true,photoSupport:true,me:{...publicInfo(me,x),bound:!!me.pw,admin:id===1,tags:JSON.parse(me.tags),name:x.nicknameAware===true?displayName(me):me.login,account:x.nicknameAware===true?me.login:undefined,age:me.age,visible:!!me.visible},peers,ownedBlocks,selected:selected?.id||null,...batch,ack,latestIncoming,quota:q,cell:mine?.xy,minutes:Math.ceil(((mine?.until||now)-now)/60000)}
+ return {version:12,conversationMenuSupport:true,nicknameSupport:true,voiceSupport:true,deleteSupport:true,recallSupport:true,reviewSupport:true,imageReview:imageReviewMode,socialSupport:true,notificationSupport:true,radius:20,areaSupport:true,photoSupport:true,me:{...publicInfo(me,x),bound:!!me.pw,admin:id===1,tags:JSON.parse(me.tags),name:x.nicknameAware===true?displayName(me):me.login,account:x.nicknameAware===true?me.login:undefined,age:me.age,visible:!!me.visible},peers,ownedBlocks,selected:selected?.id||null,...batch,ack,latestIncoming,quota:q,cell:mine?.xy,minutes:Math.ceil(((mine?.freshUntil||now)-now)/60000)}
 }
 // Preserve IDs, old invitations, valid bearer tokens and remaining daily allowance.
 db.exec(`CREATE TABLE IF NOT EXISTS full_clients(uid INTEGER PRIMARY KEY);
@@ -578,7 +583,7 @@ function roomWindow(id,now,limit){
 }
 function room(id,x){
  const now=Date.now(),q=quota(id,now,true)
- seen.set(id,now)
+ markActive(id,now)
  if(x.command==='report'){
   if(!Number.isSafeInteger(x.seq))return 400
   const msg=get('SELECT * FROM msgs WHERE seq=? AND peer=0 AND id<>?',x.seq,id)

@@ -33,9 +33,18 @@ function rpc(t,op,props={},expected=200,path='/full'){
  await rpc(b,'profile',{bio:'喜欢看展',visible:false,tags:['摄影','街舞'],face:'🌸'})
  await rpc(b,'nickname',{nickname:'林夏'})
  assert.deepEqual((await rpc(a,'profileView',{target:2})).profile.tags,['摄影','街舞'])
- await rpc(b,'loc',{cell:[3022,12000],shareArea:true})
+ await rpc(b,'loc',{cell:[3022,12000],shareArea:true,offlineHour:true})
  const peers=(await rpc(a,'loc',{cell:[3023,12000],areas:true,shareArea:true})).peers
  assert.equal(peers[0].range,2);assert.equal(peers[0].age,null);assert.equal(peers[0].name,'林夏')
+ await rpc(b,'pause')
+ const offline=(await rpc(a,'sync',{areas:true})).peers[0]
+ assert.equal(offline.online,false);assert.equal(offline.range,2);assert.deepEqual(offline.area,[30.22,120])
+ assert.equal((await rpc(a,'sync')).peers[0].area,undefined)
+ await rpc(b,'sync')
+ assert.equal((await rpc(a,'sync')).peers[0].online,true)
+ await rpc(b,'hide')
+ const hidden=(await rpc(a,'sync',{areas:true})).peers[0]
+ assert(!hidden.range&&!hidden.area)
  await rpc(b,'post',{clientId:rand(),text:'今天去看展'})
  assert.equal((await rpc(a,'feed')).items.length,1)
  await rpc(a,'like',{postId:1,on:true})
