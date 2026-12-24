@@ -7,7 +7,7 @@ const percent=(a,b)=>b?Math.round(1000*a/b)/10:null
 const meta=require('./large.json')
 const token=()=>crypto.randomBytes(32).toString('hex')
 const digest=x=>crypto.createHash('sha256').update(x).digest('hex')
-const version='0.9.40'
+const version='0.9.41'
 function cpu(){
  let idle=0,total=0
  for(const {times} of os.cpus()){idle+=times.idle;total+=Object.values(times).reduce((a,b)=>a+b,0)}
@@ -106,7 +106,7 @@ function create(db,core,sockets,issue){
   warn(percent(content.posts,1000),80,'动态容量使用率')
   if(stats.traffic.failed)alerts.push('近一小时出现 '+stats.traffic.failed+' 次服务错误或中断')
   if(cases.some(c=>c.ts<now-DAY))alerts.push('有待办已超过 24 小时')
-  const updated=users.filter(m=>m.build===72).length
+  const updated=users.filter(m=>m.build===meta.code).length
   return {now,start,version,meta:{code:meta.code,notes:meta.notes,size:meta.size,updated,prestage:!!meta.prestage},
    members,groups,series,content,storage,stats,alerts,cases,retention:[retention(1),retention(7)],
    passes:all('SELECT id,issued,expires,used,revoked FROM passes ORDER BY id DESC LIMIT 40'),

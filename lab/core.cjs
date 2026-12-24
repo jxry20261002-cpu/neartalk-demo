@@ -257,6 +257,8 @@ function handle(x,id){
  const now=Date.now(),op=x.op
  if(!take(reqMember,id,90,60000))return 429
  if(suspended(id)&&op!=='logout'){pos.delete(id);seen.delete(id);ticks.delete(id);return 423}
+ // Revoke any grid opt-in carried over from the previous client before answering legacy viewers.
+ if(x.build>=73&&pos.has(id))pos.get(id).shareArea=false
  if(op==='inbox'){
   let unread=0,latest=0,peer=0
   for(const row of all('SELECT d.sender,COUNT(*) AS n,MAX(d.id) AS latest FROM direct d LEFT JOIN read_marks rm ON rm.owner=d.recipient AND rm.peer=d.sender WHERE d.recipient=? AND d.id>COALESCE(rm.last,0) AND '+visibleSQL+' GROUP BY d.sender',id,id,id)){
@@ -318,7 +320,7 @@ function handle(x,id){
  if(op==='hide')pos.delete(id)
  if(op==='loc'){
   if(!Array.isArray(x.cell)||x.cell.length!==2||!x.cell.every(Number.isInteger)||Math.abs(x.cell[0])>9000||Math.abs(x.cell[1])>18000)return 400
-  pos.set(id,nearby.position(x,now))
+  pos.set(id,nearby.position(x.build>=73?{...x,shareArea:false}:x,now))
  }
  const target=Number.isInteger(x.target)&&x.target!==id?member(x.target):null
  if(['block','unblock','report','send','history','image','voice','recall','deleteMessage','clearChat','pinChat'].includes(op)&&!target)return 400
@@ -460,7 +462,7 @@ function handle(x,id){
   WHERE m.id<>? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1)
   AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=m.id) OR (target=? AND owner=m.id)) ORDER BY m.id`,id,id,id,id,id,id).map(p=>{
   const theirs=pos.get(p.id),range=distance(mine?.xy,theirs?.xy)
-  const area=range&&mine?.shareArea&&theirs?.shareArea&&x.areas===true?theirs.xy:undefined
+  const area=range&&mine?.shareArea&&theirs?.shareArea&&x.areas===true&&!(x.build>=73)?theirs.xy:undefined
   const recent=get("SELECT id,CASE WHEN recalled>0 THEN '[消息已撤回]' ELSE body END AS body,ts,sender,CASE WHEN recalled>0 THEN 'text' ELSE kind END AS kind FROM direct d WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) AND "+visibleSQL+" ORDER BY id DESC LIMIT 1",id,p.id,p.id,id,id,id)
   const read=p.readAt
   const unread=get('SELECT COUNT(*) AS n FROM direct d WHERE sender=? AND recipient=? AND id>? AND '+visibleSQL,p.id,id,read,id,id).n
@@ -624,7 +626,7 @@ function request(x,token,addr){
  if(response?.me){
   const now=Date.now()
   response.exit=get('SELECT status FROM exit_requests WHERE uid=?',id)?.status||'none'
-  const build=x.build===72?72:x.campus===true?70:0
+  const build=x.build===73?73:x.build===72?72:x.campus===true?70:0
   run('INSERT INTO activity VALUES(?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET stamp=excluded.stamp,build=excluded.build WHERE stamp<excluded.stamp-60000 OR build<>excluded.build',id,dateKey(now),now,build)
   function snapshot(peer){
    const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0

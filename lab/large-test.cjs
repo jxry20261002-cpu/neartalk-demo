@@ -18,8 +18,9 @@ function get(path,status,token,range){
    res.on('end',()=>{try{
     assert.equal(res.statusCode,status)
     if(status===206){
-     assert.equal(res.headers['content-range'],'bytes 524316-'+(m.wire-1)+'/'+m.wire)
-     assert.equal(total,m.wire-524316)
+     const offset=Number(range.slice(6,-1))
+     assert.equal(res.headers['content-range'],'bytes '+offset+'-'+(m.wire-1)+'/'+m.wire)
+     assert.equal(total,m.wire-offset)
     }
     if(status===200&&path===url){
      assert.equal(total,m.wire);assert.equal(digest.digest('hex'),m.digest)
@@ -39,7 +40,8 @@ function get(path,status,token,range){
  await get(url,416,session,'bytes=0-9,20-30')
  await get(url,416,session,'bytes='+m.wire+'-')
  await get(url,200,session)
- await get(url,206,session,'bytes=524316-')
+ await get(url,m.wire>524316?206:416,session,'bytes=524316-')
+ await get(url,206,session,'bytes=0-')
  db.prepare('UPDATE users SET expires=0 WHERE id=1').run()
  await get(url,401,session,'bytes=524316-')
  console.log('PASS v2 manifest, authenticated stream, encrypted digest, resume, invalid ranges, expired login')

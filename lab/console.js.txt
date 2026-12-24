@@ -94,7 +94,7 @@ function mount(host,bridge,close,demo=false){
  }
  function members(){
   const rows=data.members.filter(m=>(fmtId(m.id)+m.name).toLowerCase().includes(query.toLowerCase())&&(!filter||[false,m.online,m.vip,m.suspended,m.used>=3600000][filter]))
-  return table(['成员','当前状态','实时连接','今日免费已用','会员至','版本','管理'],rows.map(m=>['<b>'+esc(m.name)+'</b><br><small>'+fmtId(m.id)+'</small>',m.suspended?tag('暂停','warn'):m.online?tag('在线'):tag('离线','gray'),m.connected?'已连接':'—',Math.floor(m.used/60000)+' 分钟',m.vip?date(m.expiry):'—',m.build===72?versionLabel():m.build===70?'双群旧版':'未知',m.id===1?'管理员':btn('管理','user',m.id)]))
+  return table(['成员','当前状态','实时连接','今日免费已用','会员至','版本','管理'],rows.map(m=>['<b>'+esc(m.name)+'</b><br><small>'+fmtId(m.id)+'</small>',m.suspended?tag('暂停','warn'):m.online?tag('在线'):tag('离线','gray'),m.connected?'已连接':'—',Math.floor(m.used/60000)+' 分钟',m.vip?date(m.expiry):'—',m.build===data.meta.code?versionLabel():m.build===72?'0.9.40':m.build===70?'双群旧版':'未知',m.id===1?'管理员':btn('管理','user',m.id)]))
  }
  const versionLabel=()=>esc(data.version)
  function content(){
