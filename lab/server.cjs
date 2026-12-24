@@ -1,4 +1,5 @@
 // Private adult device lab; never shares a database or login with production.
+const {WebSocketServer,WebSocket}=require('ws')
 const https=require('node:https'), fs=require('node:fs'), crypto=require('node:crypto')
 const {DatabaseSync}=require('node:sqlite')
 const {strict:assert}=require('node:assert')
@@ -27,6 +28,44 @@ const tls={key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),reque
 function service(db){
  const last=new Map(),attempts=new Map()
  let second=0,count=0
+ const sockets=new Map()
+ const hub=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false})
+ function notify(event,target=0,skip=0){
+  const raw=JSON.stringify(event)
+  for(const [id,s] of sockets){
+   if(target&&id!==target||id===skip)continue
+   if(s.expires<=Date.now()||s.bufferedAmount>131072){s.terminate();continue}
+   if(s.readyState===WebSocket.OPEN)s.send(raw)
+  }
+ }
+ function attach(server){
+  server.on('upgrade',(req,socket,head)=>{
+   const auth=req.headers.authorization||''
+   const user=auth.startsWith('Bearer ')&&db.prepare('SELECT id,expires FROM users WHERE session=? AND expires>?').get(hash(auth.slice(7)),Date.now())
+   if(req.url!=='/events'||!user||req.headers.origin){
+    socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');return
+   }
+   hub.handleUpgrade(req,socket,head,s=>{
+    const id=user.id
+    sockets.get(id)?.terminate()
+    sockets.set(id,s);s.expires=user.expires;s.alive=true
+    s.on('error',()=>s.terminate())
+    s.on('pong',()=>{s.alive=true})
+    s.on('close',()=>{if(sockets.get(id)===s)sockets.delete(id)})
+    s.on('message',()=>s.close(1008))
+    s.send(JSON.stringify({type:'ready'}))
+   })
+  })
+  const tick=setInterval(()=>{
+   for(const s of sockets.values()){
+    if(!s.alive||s.expires<=Date.now())s.terminate()
+    else{s.alive=false;s.ping()}
+   }
+  },20000).unref()
+  server.shutdown=()=>{clearInterval(tick);for(const s of sockets.values())s.terminate()}
+  server.once('close',server.shutdown)
+  return server
+ }
  function pair(d,ip){
   const now=Date.now()
   for(const [k,v] of attempts)if(now>=v.until)attempts.delete(k)
@@ -52,7 +91,7 @@ function service(db){
    db.prepare('INSERT INTO users(id,name,session,expires,day) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET session=excluded.session,expires=excluded.expires,name=excluded.name').run(id,name,hash(token),now+86400000,day())
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
-  last.delete(id)
+  sockets.get(id)?.terminate();last.delete(id);notify({type:"refresh"})
   return {token,id}
  }
  function sync(d,auth){
@@ -62,7 +101,7 @@ function service(db){
   const {id}=user,admin=id===1
   if(action==='logout'){
    db.prepare('UPDATE users SET session=NULL WHERE id=?').run(id)
-   last.delete(id);return {logout:true}
+   sockets.get(id)?.terminate();last.delete(id);return {logout:true}
   }
   if(!['group','dm','admin'].includes(room))fail(400,'无效页面')
   if((room==='admin'||['hide','mute','restore','dismiss','invite'].includes(action))&&!admin)fail(403,'仅管理员可操作')
@@ -70,10 +109,13 @@ function service(db){
   if(room==='dm'&&(!Number.isSafeInteger(peer)||peer===id||!db.prepare('SELECT 1 FROM users WHERE id=?').get(peer)))fail(400,'请先选择私聊对象')
   const today=day(),prior=last.get(id)
   if(user.day!==today)user.used=0
-  else if(prior&&now-prior<9000)user.used+=Math.max(0,now-prior)
+  else if(prior&&now-prior<(sockets.has(id)?45000:9000))user.used+=Math.max(0,now-prior)
   if(action==='pause'||room==='admin')last.delete(id)
   else last.set(id,now)
   if(user.day!==today||prior)db.prepare('UPDATE users SET used=?,day=? WHERE id=?').run(user.used,today,id)
+  if(action==='beat')return {left:Math.max(0,3600-Math.floor(user.used/1000))}
+  if(action==='report'&&room==='group')notify({type:'refresh'},1)
+  if(admin&&['hide','mute','restore','dismiss'].includes(action))notify({type:'refresh'})
   if(action==='report'&&room==='group')db.prepare('UPDATE msgs SET report=1 WHERE seq=? AND peer=0 AND id<>?').run(d.seq,id)
   if(admin&&room==='admin'){
    if(action==='restore')db.exec('UPDATE users SET mute=0')
@@ -98,6 +140,8 @@ function service(db){
     error='小N助手 · 重复刷屏，禁言 10 分钟'
    }else{
     const seq=db.prepare('INSERT INTO msgs(id,peer,text,time) VALUES(?,?,?,?)').run(id,room==='group'?0:peer,text,now).lastInsertRowid
+    const msg={id,peer:room==='group'?0:peer,seq,text,time:now,report:0}
+    notify({type:'message',msg},msg.peer,id)
     db.prepare('DELETE FROM msgs WHERE seq<=? OR time<?').run(seq-3000,now-86400000)
    }
   }
@@ -105,10 +149,10 @@ function service(db){
   if(room==='dm'){where='((id=? AND peer=?) OR (id=? AND peer=?))';args=[id,peer,peer,id]}
   if(room==='admin')where='peer=0 AND report=1'
   const messages=db.prepare('SELECT * FROM msgs WHERE '+where+' AND time>? ORDER BY seq DESC LIMIT 50').all(...args,now-86400000).reverse()
-  const people=db.prepare('SELECT id,name FROM users ORDER BY id').all().map(p=>({...p,online:now-(last.get(p.id)||0)<9000}))
+  const people=db.prepare('SELECT id,name FROM users ORDER BY id').all().map(p=>({...p,online:now-(last.get(p.id)||0)<(sockets.has(p.id)?45000:9000)}))
   return {id,admin,people,messages,error,muted:user.mute>now,left:Math.max(0,3600-Math.floor(user.used/1000))}
  }
- return https.createServer(tls,async(req,res)=>{
+ return attach(https.createServer(tls,async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   if(req.method==='GET'&&req.url==='/health')return res.end('NTLAB03_OK')
   res.setHeader('Content-Type','application/json;charset=utf-8')
@@ -124,7 +168,7 @@ function service(db){
    const result=d.action==='pair'?pair(d,req.socket.remoteAddress):sync(d,auth.startsWith('Bearer ')?auth.slice(7):'')
    res.end(JSON.stringify(result))
   }catch(e){res.statusCode=e.status||400;res.end(JSON.stringify({error:e.status?e.message:'请求失败'}))}
- })
+ }))
 }
 // Every deployment must pass real TLS requests against an isolated, ephemeral room
 // before opening the device port. Test identities never enter the live database.
@@ -157,12 +201,30 @@ async function check(){
   await call(b,{room:'admin',id:1},403)
   await call(c,{action:'invite'},403)
   await call('invalid',{},401)
+  const connect=token=>new Promise((resolve,reject)=>{
+   const s=new WebSocket('wss://127.0.0.1:'+listener.address().port+'/events',{
+    ca:tls.cert,checkServerIdentity:(_,cert)=>{if(!cert.raw.equals(new crypto.X509Certificate(tls.cert).raw))return Error('TLS mismatch')},
+    headers:{Authorization:'Bearer '+token},handshakeTimeout:3000})
+   s.on('error',reject)
+   s.events=[]
+   s.on('message',raw=>{const e=JSON.parse(raw);s.events.push(e);if(e.type==='ready')resolve(s)})
+  })
+  await assert.rejects(connect('invalid'),/401/)
+  const [wa,wb,wc]=await Promise.all([admin,b,c].map(connect))
   await Promise.all([admin,b,c].map((t,i)=>call(t,{action:'send',text:'hello'+i,id:1})))
   for(const t of [admin,b,c])assert.equal(new Set((await call(t,{})).messages.map(m=>m.id)).size,3)
   await call(b,{room:'dm',peer:3,action:'send',text:'private'})
   assert.equal((await call(c,{room:'dm',peer:2})).messages[0].text,'private')
   assert.equal((await call(admin,{room:'dm',peer:2})).messages.length,0)
   assert.equal((await call(admin,{})).messages.length,3)
+  await new Promise(r=>setTimeout(r,40))
+  assert.equal(wa.events.filter(e=>e.msg).length,2)
+  assert.equal(wc.events.filter(e=>e.msg?.text==='private').length,1)
+  wc.terminate()
+  const again=await connect(c)
+  assert.equal((await call(c,{room:'dm',peer:2})).messages[0].text,'private')
+  again.terminate();wa.terminate();wb.terminate()
+  console.log('PASS WSS authentication, delivery, isolation and reconnect')
   const {seq}=(await call(c,{})).messages.find(m=>m.id===2)
   await call(c,{action:'report',seq})
   assert.equal((await call(admin,{room:'admin'})).messages.length,1)
@@ -172,11 +234,11 @@ async function check(){
   for(const room of ['dm','group'])assert((await call(c,{room,peer:2,action:'send',text:'x'})).error)
   await call(b,{action:'logout'})
   await call(b,{},401)
- }finally{listener.close();db.close()}
+ }finally{listener.shutdown();listener.close();db.close()}
 }
 check().then(()=>{
  console.log('PASS 3 TLS clients: enrollment, replay, concurrent group, private isolation, moderation, quota, logout')
  const db=database('db/devices.sqlite')
  const live=service(db).listen(18443,'0.0.0.0')
- process.once("SIGTERM",()=>live.close(()=>{db.close();process.exit(0)}))
+ process.once("SIGTERM",()=>{live.shutdown();live.close(()=>{db.close();process.exit(0)})})
 })

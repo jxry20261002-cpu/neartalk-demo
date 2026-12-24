@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 tmp=$(mktemp -d)
-cp lab/server.cjs "$tmp/"
+cp lab/release.cjs "$tmp/server.cjs"
 cd "$tmp"
 mkdir db
 openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1 -keyout key.pem -out cert.pem
@@ -10,7 +10,7 @@ openssl rand -hex 16 >token
 sed -i "s/0[.]0[.]0[.]0/127.0.0.1/" server.cjs
 start(){
  node server.cjs & pid=$!
- sleep 1
+ sleep 2
  kill -0 "$pid"
  curl --noproxy '*' -fsS --cacert cert.pem https://127.0.0.1:18443/health | grep -qx NTLAB03_OK
 }
