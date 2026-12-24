@@ -129,14 +129,14 @@ function distance(a,b){
 const dateKey=n=>new Date(n+8*3600000).toISOString().slice(0,10)
 function quota(id,now,active){
  const day=dateKey(now),prior=ticks.get(id)
- if(prior&&now-prior<=(upgraded(id)?10000:45000)&&now>=prior&&!get('SELECT 1 FROM privileges WHERE uid=? AND until_ms>?',id,prior)){
+ const until=get('SELECT until_ms FROM privileges WHERE uid=?',id)?.until_ms||0
+ if(prior&&now-prior<=(upgraded(id)?10000:45000)&&now>=prior){
   const midnight=Math.floor((now+8*3600000)/86400000)*86400000-8*3600000
-  const delta=now-Math.max(prior,midnight)
+  const delta=now-Math.max(prior,midnight,until)
   if(delta>0)run('INSERT INTO usage_day(uid,day,ms) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET ms=MIN(3600000,ms+excluded.ms)',id,day,delta)
  }
  if(active)ticks.set(id,now);else ticks.delete(id)
  const ms=get('SELECT ms FROM usage_day WHERE uid=? AND day=?',id,day)?.ms||0
- const until=get('SELECT until_ms FROM privileges WHERE uid=?',id)?.until_ms||0
  return {day,left:Math.ceil((3600000-ms)/1000),vip:until>now,until}
 }
 // Invited-member feed, independent of approximate location. All access checks are server-side.
@@ -166,7 +166,7 @@ function feed(me,x){
  const items=rows.slice(0,16).map(p=>postView(me,p))
  return {feed:true,items,hasMore:rows.length>16}
 }
-function socialHandle(id,x,q,now){
+function socialHandle(id,x,now){
  const op=x.op,dayStart=now-24*3600000
  const nonceOk=typeof x.clientId==='string'&&/^[a-f0-9]{32}$/.test(x.clientId)
  if(op==='feed')return feed(id,x)
@@ -191,7 +191,6 @@ function socialHandle(id,x,q,now){
   if(rjob&&!jpg)return 409
   if(jpg&&(manualImages||rjob)&&x.reviewAware!==true)return 426
   if(rjob)return review.queue(id,'post',0,x.clientId,x.text.trim(),jpg,now)
-  if(!q.vip&&!q.left)return 402
   if(get('SELECT COUNT(*) n FROM social_posts WHERE author=? AND ts>?',id,dayStart).n>=10||get('SELECT COUNT(*) n FROM social_posts').n>=1000)return 429
   if(jpg&&review.isBanned(jpg))return 451
   if(jpg&&manualImages)return review.queue(id,'post',0,x.clientId,x.text.trim(),jpg,now)
@@ -236,7 +235,6 @@ function socialHandle(id,x,q,now){
   const old=get('SELECT id,post,body,hidden FROM social_comments WHERE author=? AND nonce=?',id,x.clientId)
   if(old&&(old.post!==p.id||old.body!==x.text.trim()||old.hidden))return 409
   if(!old){
-   if(!q.vip&&!q.left)return 402
    if(get('SELECT COUNT(*) n FROM social_comments WHERE author=? AND ts>?',id,dayStart).n>=60||get('SELECT COUNT(*) n FROM social_comments WHERE post=?',p.id).n>=200)return 429
    run('INSERT INTO social_comments(post,author,body,ts,nonce) VALUES(?,?,?,?,?)',p.id,id,x.text.trim(),now,x.clientId)
   }
@@ -263,7 +261,8 @@ function handle(x,id){
  }
  if(op==='reviewList')return {reviews:review.own(id),imageReview:imageReviewMode}
  if(op==='reviewCancel')return Number.isSafeInteger(x.reviewId)?review.cancel(id,x.reviewId):400
- if(socialOps.has(op)){const q=quota(id,now,true);markActive(id,now);return socialHandle(id,x,q,now)}
+ // Foreground time still runs in Discover. Only sending chat messages requires remaining time.
+ if(socialOps.has(op)){quota(id,now,true);markActive(id,now);return socialHandle(id,x,now)}
  if(!['logout','pause','sync','profile','nickname','hide','loc','block','unblock','report','send','history','image','voice','recall','deleteMessage','clearChat','pinChat'].includes(op))return 400
  const q=quota(id,now,op!=='logout'&&op!=='pause')
  if(op==='logout'){run('UPDATE users SET session=NULL WHERE id=?',id);sockets.get(id)?.terminate();pos.delete(id);seen.delete(id);return {ok:true}}
