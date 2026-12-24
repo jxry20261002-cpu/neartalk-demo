@@ -14,8 +14,12 @@ openssl rand -hex 16 >token
 sed -i "s/0[.]0[.]0[.]0/127.0.0.1/" server.cjs
 start(){
  node server.cjs & pid=$!
- sleep 2
- kill -0 "$pid"
+ # The server completes startup self-tests before binding the port.
+ for ((attempt=0;attempt<100;attempt++)); do
+  kill -0 "$pid"
+  if curl --noproxy '*' -fs --max-time 1 --cacert cert.pem https://127.0.0.1:18443/health | grep -qx NTLAB03_OK; then break; fi
+  sleep 0.15
+ done
  curl --noproxy '*' -fsS --cacert cert.pem https://127.0.0.1:18443/health | grep -qx NTLAB03_OK
  curl --noproxy '*' -fsS --cacert cert.pem https://127.0.0.1:18443/lab/version | node -e 'const v=JSON.parse(require("fs").readFileSync(0));if(v.code!==+process.argv[1]||"body" in v)process.exit(1)' "$expected"
 }
