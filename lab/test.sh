@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 tmp=$(mktemp -d)
-cp server/fixture.jpg server/fixture.m4a lab/full-test.cjs "$tmp/"
+cp server/fixture.jpg server/fixture.m4a lab/full-test.cjs lab/net-test.cjs "$tmp/"
 cp lab/release.cjs "$tmp/server.cjs"
 expected=$(node -p "require('./lab/update.json').code")
 cp lab/large.json lab/large-test.cjs "$tmp/"
@@ -25,4 +25,5 @@ node -e "const db=new(require('node:sqlite').DatabaseSync)('db/devices.sqlite');
 kill "$pid";wait "$pid"
 start
 node full-test.cjs
+NODE_PATH="$OLDPWD/lab/node_modules" node net-test.cjs
 node large-test.cjs

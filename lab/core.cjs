@@ -478,7 +478,7 @@ function bind(id,x,secrets){
  run('UPDATE users SET expires=? WHERE id=?',Date.now()+7*86400000,id)
 }
 function fullAuth(x,addr){
- if(!take(authGlobal,'all',40,60000)||!take(authIP,addr,12,60000))return 429
+ if(!take(authIP,addr,12,60000)||!take(authGlobal,'all',40,60000))return 429
  if(typeof x.name!=='string'||!/^([\p{L}\p{N}_]){2,14}$/u.test(x.name)||typeof x.pass!=='string'||x.pass.length<8||x.pass.length>80)return 400
  const m=get('SELECT * FROM members WHERE login=?',x.name)
  if(x.op==='register'){

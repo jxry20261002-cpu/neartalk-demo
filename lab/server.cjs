@@ -25,11 +25,30 @@ if(process.argv[2]==='invite'){
  process.exit(0)
 }
 function fail(status,error){throw Object.assign(Error(error),{status})}
-const tls={key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),requestTimeout:9000,headersTimeout:6000}
+const tls={key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),minVersion:"TLSv1.2",handshakeTimeout:8000,requestTimeout:9000,headersTimeout:6000,connectionsCheckingInterval:2000,maxHeaderSize:8192}
 const large=require('./large.cjs')
 function service(db,release=require('./update.json')){
  const updates=require('./update.cjs')(release,db)
  const last=new Map(),attempts=new Map()
+ // Mobile networks can change addresses or share an egress. Authenticate sessions
+ // independently of IP, and keep unauthenticated traffic off the member budget.
+ const activeSession=db.prepare('SELECT id,expires FROM users WHERE session=? AND expires>?')
+ const visitors=new Map()
+ let visitorWindow=0,totalVisitors=0
+ function sessionFor(req){
+  const auth=req.headers.authorization
+  if(!auth||!/^Bearer [a-f0-9]{64}$/.test(auth))return null
+  return activeSession.get(hash(auth.slice(7)),Date.now())
+ }
+ function allowVisitor(req){
+  const now=Math.floor(Date.now()/10000)
+  if(visitorWindow!==now){visitors.clear();totalVisitors=0;visitorWindow=now}
+  const addr=req.socket.remoteAddress
+  const count=visitors.get(addr)||0
+  if(count>=60||totalVisitors>=600)return false
+  visitors.set(addr,count+1);totalVisitors++
+  return true
+ }
  let second=0,count=0,nextRead=0
  const waiting=new Set()
  async function pace(d,token){
@@ -64,9 +83,12 @@ function service(db,release=require('./update.json')){
   }
  }
  function attach(server){
+  server.maxConnections=768
   server.on('upgrade',(req,socket,head)=>{
-   const auth=req.headers.authorization||''
-   const user=auth.startsWith('Bearer ')&&db.prepare('SELECT id,expires FROM users WHERE session=? AND expires>?').get(hash(auth.slice(7)),Date.now())
+   const user=sessionFor(req)
+   if(!user&&!allowVisitor(req)){
+    socket.end('HTTP/1.1 429 Too Many Requests\r\nRetry-After: 10\r\nConnection: close\r\n\r\n');return
+   }
    if(req.url!=='/events'||!user||core.suspended(user.id)||req.headers.origin){
     socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');return
    }
@@ -182,19 +204,42 @@ function service(db,release=require('./update.json')){
  }
  return attach(https.createServer(tls,async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
-  if(req.method==='GET'&&req.url==='/health')return res.end('NTLAB03_OK')
-  res.setHeader('Content-Type','application/json;charset=utf-8')
   try{
+   const member=sessionFor(req)
+   // Local rollout probes must stay independent of the public request budget.
+   const health=req.method==='GET'&&req.url==='/health'
+   if(health&&req.socket.remoteAddress==='127.0.0.1')return res.end('NTLAB03_OK')
+   if(!member&&!allowVisitor(req)){
+    res.setHeader('Retry-After','10');res.setHeader('Connection','close')
+    fail(429,'请稍后重试')
+   }
+   if(health)return res.end('NTLAB03_OK')
+   res.setHeader('Content-Type','application/json;charset=utf-8')
    if(preload&&!cached&&req.url.startsWith('/lab/v2/'))fail(503,'更新准备中')
    if(large.serve(req,res,db)||updates(req,res))return
    if(req.method!=='POST'||!['/sync','/full'].includes(req.url)||req.headers['content-type']!=='application/json')fail(404,'请求无效')
 
-   let body='';req.setEncoding('utf8')
-   for await(const chunk of req){body+=chunk;if(body.length>(req.url==='/full'?200000:4096))fail(413,'内容过长')}
+   const maxBytes=req.url==='/sync'?16384:member?600000:24576
+   if(Number(req.headers['content-length'])>maxBytes){
+    res.setHeader('Connection','close');fail(413,'内容过长')
+   }
+   const chunks=[]
+   let size=0
+   for await(const chunk of req.iterator({destroyOnReturn:false})){
+    size+=chunk.length
+    if(size>maxBytes){res.setHeader('Connection','close');fail(413,'内容过长')}
+    chunks.push(chunk)
+   }
+   const body=Buffer.concat(chunks,size).toString('utf8')
+   if(body.length>(req.url==='/sync'?4096:200000))fail(413,'内容过长')
    const d=JSON.parse(body)
    const auth=req.headers.authorization||''
    const token=auth.startsWith('Bearer ')?auth.slice(7):''
-   await pace(d,token)
+   if(!d||typeof d!=='object'||Array.isArray(d))fail(400,'请求无效')
+   if(!member){
+    const enroll=req.url==='/full'?['login','register'].includes(d.op):d.action==='pair'
+    if(!enroll)fail(401,'请登录')
+   }else await pace(d,token)
    if(res.destroyed)return
    if(req.url==='/full'){
     const value=core.request(d,token,req.socket.remoteAddress)
