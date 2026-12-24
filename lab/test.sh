@@ -5,8 +5,10 @@ tmp=$(mktemp -d)
 cp server/fixture.jpg server/fixture.m4a lab/full-test.cjs "$tmp/"
 cp lab/release.cjs "$tmp/server.cjs"
 expected=$(node -p "require('./lab/update.json').code")
+cp lab/large.json lab/large-test.cjs "$tmp/"
+mkdir "$tmp/db"
+cp lab/large.bin "$tmp/db/ota-$(node -p "require('./lab/large.json').digest").bin"
 cd "$tmp"
-mkdir db
 openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1 -keyout key.pem -out cert.pem
 openssl rand -hex 16 >token
 sed -i "s/0[.]0[.]0[.]0/127.0.0.1/" server.cjs
@@ -23,3 +25,4 @@ node -e "const db=new(require('node:sqlite').DatabaseSync)('db/devices.sqlite');
 kill "$pid";wait "$pid"
 start
 node full-test.cjs
+node large-test.cjs

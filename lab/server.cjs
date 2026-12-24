@@ -26,6 +26,7 @@ if(process.argv[2]==='invite'){
 }
 function fail(status,error){throw Object.assign(Error(error),{status})}
 const tls={key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),requestTimeout:9000,headersTimeout:6000}
+const large=require('./large.cjs')
 function service(db,release=require('./update.json')){
  const updates=require('./update.cjs')(release,db)
  const last=new Map(),attempts=new Map()
@@ -184,7 +185,7 @@ function service(db,release=require('./update.json')){
   if(req.method==='GET'&&req.url==='/health')return res.end('NTLAB03_OK')
   res.setHeader('Content-Type','application/json;charset=utf-8')
   try{
-   if(updates(req,res))return
+   if(large.serve(req,res,db)||updates(req,res))return
    if(req.method!=='POST'||!['/sync','/full'].includes(req.url)||req.headers['content-type']!=='application/json')fail(404,'请求无效')
 
    let body='';req.setEncoding('utf8')
@@ -300,7 +301,7 @@ async function check(){
   console.log('PASS lab update metadata, auth, digest path, bytes, logout')
  }finally{listener.shutdown();listener.close();db.close()}
 }
-check().then(()=>{
+Promise.all([check(),large.prepare()]).then(()=>{
  console.log('PASS 3 TLS clients: enrollment, replay, concurrent group, private isolation, moderation, quota, logout')
  const db=database('db/devices.sqlite')
  const live=service(db).listen(18443,'0.0.0.0')
