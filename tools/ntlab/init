@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+[[ $EUID == 0 ]]
+command -v visudo >/dev/null
+command -v flock >/dev/null
+cd /var/lib/ntlab03
+[[ -d db && ! -L db && -f server.cjs && ! -L server.cjs ]]
+[[ "$(systemctl show -p User --value ntlab03)" == ntlab03 ]]
+grep -q '^ReadWritePaths=/var/lib/ntlab03/db$' /etc/systemd/system/ntlab03.service
+if id ntci03 >/dev/null 2>&1; then echo 'ntci03 already exists'; exit 1; fi
+group=$(id -gn ntlab03)
+chown root:"$group" .
+chmod 750 .
+for f in server.cjs key.pem cert.pem token; do
+  [[ -f $f && ! -L $f ]]
+  chown root:"$group" "$f"
+  chmod 640 "$f"
+  runuser -u ntlab03 -- test -r "$f"
+done
+runuser -u ntlab03 -- test -w db
+install -d -m700 /var/backups/ntlab03
+cat >/usr/local/sbin/ntlab03-deploy <<'SCRIPT'
+__DEPLOY__
+SCRIPT
+chmod 700 /usr/local/sbin/ntlab03-deploy
+useradd -m -s /bin/bash ntci03
+chown root:root /home/ntci03
+chmod 755 /home/ntci03
+install -d -m755 /home/ntci03/.ssh
+echo 'ntci03 ALL=(root) NOPASSWD: /usr/local/sbin/ntlab03-deploy ""' >/etc/sudoers.d/ntci03
+chmod 440 /etc/sudoers.d/ntci03
+visudo -cf /etc/sudoers.d/ntci03
+printf '%s\n' 'restrict,command="/usr/bin/sudo -n /usr/local/sbin/ntlab03-deploy" __PUB__' >/home/ntci03/.ssh/authorized_keys
+chmod 644 /home/ntci03/.ssh/authorized_keys
+echo NT_CI_READY

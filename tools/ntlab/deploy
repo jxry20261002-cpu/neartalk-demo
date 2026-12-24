@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+exec 9>/run/ntlab03-deploy.lock
+flock -n 9
+cd /var/lib/ntlab03
+[[ ! -L db && -d db && ! -L server.cjs && -f server.cjs ]]
+tmp=$(mktemp /var/lib/ntlab03/.incoming.XXXXXX)
+trap 'rm -f "$tmp"' EXIT
+read -rt 10 -n 66 digest
+[[ $digest =~ ^[a-f0-9]{64}$ ]]
+timeout 30 head -c 524289 >"$tmp"
+[[ $(stat -c %s "$tmp") -le 524288 && $(sha256sum "$tmp" | cut -d' ' -f1) == "$digest" ]]
+health(){
+  for i in {1..12}; do
+    if systemctl is-active -q ntlab03 && curl --noproxy '*' --max-time 2 -fs --cacert cert.pem --connect-to __IP__:18443:127.0.0.1:18443 https://__IP__:18443/health | grep -qx NTLAB03_OK; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+backup=$(mktemp -d /var/backups/ntlab03/release.XXXXXXXX)
+cp -p server.cjs "$backup/"
+chown root:$(id -gn ntlab03) "$tmp"
+chmod 640 "$tmp"
+active=$(systemctl is-active ntlab03 || true)
+systemctl stop ntlab03
+if ! cp -a db "$backup/"; then
+  if [[ $active == active ]]; then systemctl start ntlab03; fi
+  exit 1
+fi
+rollback(){
+  trap - ERR
+  echo 'Health check failed. Restoring ntlab03.'
+  systemctl stop ntlab03
+  cp -p "$backup/server.cjs" server.cjs
+  mv db "$backup/failed-db"
+  cp -a "$backup/db" db
+  if [[ $active == active ]]; then systemctl start ntlab03; health; fi
+  echo 'Rollback complete'
+  exit 1
+}
+trap rollback ERR
+mv -f "$tmp" server.cjs
+systemctl start ntlab03
+health
+trap - ERR
+echo "NTLAB03_OK $digest"
