@@ -626,7 +626,7 @@ function request(x,token,addr){
  if(response?.me){
   const now=Date.now()
   response.exit=get('SELECT status FROM exit_requests WHERE uid=?',id)?.status||'none'
-  const build=x.build===73?73:x.build===72?72:x.campus===true?70:0
+  const build=x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
   run('INSERT INTO activity VALUES(?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET stamp=excluded.stamp,build=excluded.build WHERE stamp<excluded.stamp-60000 OR build<>excluded.build',id,dateKey(now),now,build)
   function snapshot(peer){
    const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0

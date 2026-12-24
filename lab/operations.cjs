@@ -7,7 +7,7 @@ const percent=(a,b)=>b?Math.round(1000*a/b)/10:null
 const meta=require('./large.json')
 const token=()=>crypto.randomBytes(32).toString('hex')
 const digest=x=>crypto.createHash('sha256').update(x).digest('hex')
-const version='0.9.41'
+const version='0.9.42'
 function cpu(){
  let idle=0,total=0
  for(const {times} of os.cpus()){idle+=times.idle;total+=Object.values(times).reduce((a,b)=>a+b,0)}
@@ -29,7 +29,9 @@ function create(db,core,sockets,issue){
   run('DELETE FROM events40 WHERE ts<?',now-90*DAY)
   for(const m of [vouchers,sessions])for(const [k,v] of m)if(v.until<=now)m.delete(k)
  }
+ const network=require('./bandwidth.cjs').create()
  function sample(){
+  network.sample()
   const next=cpu(),delta=performance.eventLoopUtilization(elu)
   if(next.total>previous.total)cpuLoad=percent(next.total-previous.total-next.idle+previous.idle,next.total-previous.total)
   previous=next;elu=performance.eventLoopUtilization();loopLoad=Math.round(delta.utilization*1000)/10
@@ -56,7 +58,7 @@ function create(db,core,sockets,issue){
   const traffic={requests:0,failed:0,limited:0,client:0,ms:0,downloads:0,bytes:0}
   for(const [k,b] of buckets)if(k>Math.floor(now/60000)-60)for(const key in traffic)traffic[key]+=b[key]
   traffic.ms=traffic.requests?Math.round(traffic.ms/traffic.requests):null
-  return {cpu:cpuLoad,loop:loopLoad,cores:os.cpus().length,load:os.loadavg()[0].toFixed(2),
+  return {bandwidth:network.snapshot(),cpu:cpuLoad,loop:loopLoad,cores:os.cpus().length,load:os.loadavg()[0].toFixed(2),
    ram:os.totalmem(),mem:percent(os.totalmem()-os.freemem(),os.totalmem()),rss:process.memoryUsage().rss,
    disk,uptime:Math.floor(process.uptime()),hostUptime:Math.floor(os.uptime()),node:process.version,traffic,
    db:one('PRAGMA page_count').page_count*one('PRAGMA page_size').page_size,
@@ -116,6 +118,7 @@ function create(db,core,sockets,issue){
   const now=Date.now(),{action:op,kind,id}=x
   const audit=(op,t=0,ref=0)=>run('INSERT INTO events40 VALUES(?,1,?,?,?)',now,op,t,ref)
   if(op==='snapshot')return snapshot()
+  if(op==='bandwidth')return network.snapshot()
   if(op==='pair'&&!web){
    const code=crypto.randomBytes(9).toString('hex').toUpperCase()
    vouchers.clear();vouchers.set(digest(code),{until:now+120000,owner:one('SELECT session FROM users WHERE id=1').session})

@@ -31,8 +31,11 @@ function rpc(t,op,props={},expected=200,path='/full'){
  await rpc(b,'manage',{command:'vip',uid:2},403)
  await rpc(b,'bind',user,409)
  await rpc(b,'operations',{action:'snapshot'},403)
+ await rpc(b,'operations',{action:'bandwidth'},403)
  await rpc(b,'operations',{action:'pair'},403)
  const dash=await rpc(a,'operations',{action:'snapshot'})
+ assert.equal(dash.stats.bandwidth.limit,3)
+ assert.equal((await rpc(a,'operations',{action:'bandwidth'})).recent.length,60)
  assert(dash.members.length===2&&!JSON.stringify(dash).includes(user.pass))
  const portal='http://127.0.0.1:18740'
  async function web(action,status,auth='',code='',origin=portal){
@@ -41,11 +44,13 @@ function rpc(t,op,props={},expected=200,path='/full'){
   return r.json()
  }
  await web('snapshot',401)
+ await web('bandwidth',401)
  const ticket=(await rpc(a,'operations',{action:'pair'})).code
  await web('login',403,'',ticket,'https://example.invalid')
  const desktop=(await web('login',200,'',ticket)).auth
  await web('login',401,'',ticket)
  assert.equal((await web('snapshot',200,desktop)).members.length,2)
+ assert.equal((await web('bandwidth',200,desktop)).daily.length,48)
  await web('logout',200,desktop)
  await web('snapshot',401,desktop)
  console.log('PASS local console origin, single-use transfer, session and logout')

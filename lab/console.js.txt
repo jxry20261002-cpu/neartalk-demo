@@ -43,6 +43,18 @@ form{display:grid;gap:18px;max-width:375px;width:100%}form.card{padding:32px}.lo
 .shade{position:fixed;inset:0;background:#10272977;display:grid;place-items:center;z-index:10;padding:20px}
 .modal{max-height:85dvh;max-width:470px;width:100%;overflow:auto;overflow-wrap:anywhere}.modal p{margin:15px 0;white-space:pre-wrap}.modal img,.modal audio{max-width:100%}.code{font:700 19px monospace;color:#086e5c;user-select:all}
 .spacer{margin-bottom:16px}.status{font-size:12px;color:#667c7c}.dim{color:#597071;font-weight:400}
+.netgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:12px}
+.netgrid b{display:block;font-size:clamp(20px,2vw,27px);letter-spacing:-.6px;line-height:1.35;overflow-wrap:anywhere}
+.netgrid small{display:block;margin-bottom:3px}
+.netout,.netout small{color:#077966}.netin,.netin small{color:#6153c5}
+.netmeta,.netrange,.netaxis{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.netmeta,.netaxis{font-size:12px;color:#607677}.netrange{margin:16px 0 10px}.netrange button{font-size:12px;min-height:32px;padding:5px 11px}
+.netplot{position:relative;margin:15px 6px 4px 40px;height:145px}
+.netplot svg{width:100%;height:100%;overflow:visible}.netplot small{position:absolute;right:calc(100% + 8px);transform:translateY(-50%);font-size:11px}
+.netaxis{margin:0 0 12px 36px}.peak{font-size:13px;display:flex;flex-wrap:wrap;gap:5px 18px;margin-bottom:7px}
+.netbar{border-top:1px solid #edf1f1;padding-top:12px;margin-top:16px}
+.netbar .netgrid{grid-template-columns:1fr 1fr;margin:8px 0}.netbar b{font-size:19px}.netbar .track{margin-bottom:5px}
+@media(max-width:760px){.netgrid{grid-template-columns:1fr 1fr;gap:10px}.netplot{height:116px}}
 @media(max-width:1080px){.wrap{grid-template-columns:165px minmax(0,1fr)}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}aside{padding-inline:10px}.brand{font-size:19px}}
 @media(max-width:760px){.wrap{display:block}aside{height:auto;padding:9px 12px 0;display:grid;grid-template-columns:1fr auto;gap:6px}.brand{font-size:17px;padding:0 3px}.logo{width:28px;height:28px;font-size:22px;border-radius:10px}.foot{display:none}nav{margin:0;display:flex;overflow:auto;grid-row:2;grid-column:1/-1;scrollbar-width:none;gap:1px}nav button{font-size:13px;padding:9px 11px;border-radius:9px 9px 0 0}nav svg{display:none}aside>button{padding:5px}main{padding:16px 13px 42px}.card{padding:14px;border-radius:14px}h1{font-size:21px}header{gap:6px;flex-wrap:wrap;margin-bottom:15px}.grid{grid-template-columns:1fr}.metrics,.grid,.split{gap:10px;margin-bottom:10px}.value{font-size:25px}.mini{top:42px;right:10px;width:28%}.graph{min-height:0}.bar{margin-bottom:12px}td,th{padding:11px 8px}header .controls{gap:6px}.row{gap:6px}.row small{overflow-wrap:anywhere}.card h2{font-size:15px}}
 `
@@ -85,6 +97,75 @@ function mount(host,bridge,close,demo=false){
  function list(cases){
   return cases.length?cases.map(c=>row('<b>'+(c.kind==='group'?(c.peer===0?'紫薇群':'丁香群'):names[c.kind])+'</b>　'+esc(c.reason)+'<br><small>'+fmtId(c.target)+' · '+date(c.ts)+'</small>',c.kind==='exit'?c.reason==='注销申请'?btn('开始核验','review',c.id):tag('人工核验中','warn'):btn('查看','details',c.kind+'-'+c.id))).join(''):'<small>暂无待办</small>'
  }
+ let daily=false,polling=false,netTimer,received=0,failed=false
+ const speed=v=>v==null?'—':v>0&&v<.001?'&lt;0.001':fmt(v)
+ const clock=ms=>new Date(ms+28800000).toISOString().slice(11,19)
+ function plot(n){
+  const series=daily?n.daily:n.recent,points=series.filter(Boolean)
+  const peaks=[0,1].map(k=>points.length?Math.max(...points.map(p=>p[k])):null)
+  const top=Math.max(.01,...peaks)
+  const scale=[.01,.05,.1,.25,.5,1,1.5,2,3,4,5,10].find(v=>v>=top)||Math.ceil(top)
+  let svg='',labels=''
+  for(const f of [0,.5,1]){
+   labels+='<small style="top:'+100*f+'%">'+fmt((1-f)*scale)+'</small>'
+   svg+='<path d="M0 '+f*100+'H600" stroke="#dfebe8" vector-effect="non-scaling-stroke"/>'
+  }
+  for(const k of [1,0]){
+   let path=''
+   series.forEach((p,j)=>{
+    if(!p)return
+    const x=(j*600/(series.length-1)).toFixed(2),y=(100-100*p[k]/scale).toFixed(2)
+    path+=(series[j-1]?'L':'M')+x+' '+y
+    if(!series[j-1]&&!series[j+1])path+='h0.1'
+   })
+   if(path)svg+='<path d="'+path+'" fill="none" stroke="'+(k?'#7764d6':'#078872')+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
+  }
+  const ticks=[1,.5,0].map(f=>'<span>'+clock(n.at-f*(daily?86400000:300000)).slice(0,daily?5:8)+'</span>').join('')
+  return '<div class="netplot">'+labels+'<svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="网卡出站和入站速率趋势">'+svg+'</svg></div><div class="netaxis">'+ticks+'</div>'+
+   '<div class="peak"><b class="netout">↑ 出站峰值 '+speed(peaks[0])+'</b><b class="netin">↓ 入站峰值 '+speed(peaks[1])+'</b></div>'+
+   '<small>'+(daily?'每 30 分钟取各方向峰值':'每点为约 5 秒的平均速率')+' · Mbps · 北京时间<br>仅保留本次服务启动后的数据，空白表示无采样。</small>'
+ }
+ function readings(){
+  const n=data.stats.bandwidth
+  if(!n)return '<small>等待服务器支持带宽监测</small>'
+  const ok=n.state==='ok'&&!failed,compact=tab===0
+  const info=failed?'数据已过期，等待重连':n.state==='missing'?'暂时无法读取网卡':!ok?'正在采样…':n.warning?'出站连续 3 次 ≥ 80%':demo?'演示数据':'每 5 秒更新'
+  const cell=(k,title,value)=>'<div class="'+k+'"><small>'+title+'</small><b>'+(ok?value:'—')+'</b></div>'
+  return '<div data-sample="'+n.at+'"><div class="netgrid">'+cell('netout','↑ 出站 Mbps',speed(n.out))+cell('netin','↓ 入站 Mbps',speed(n.in))+
+   (compact?'':cell('','出站参考占用',pct(n.pct))+cell('','参考余量 Mbps',speed(n.remaining)))+'</div>'+
+   '<div class="netmeta"><span>出站参考 '+n.limit+' Mbps'+(compact&&ok?' · '+pct(n.pct):'')+'</span><span>'+clock(n.at)+'</span></div>'+
+   '<div class="track"><i style="width:'+(ok?Math.min(n.pct,100):0)+'%;background:'+(n.warning?'#ec9650':'#24a98d')+'"></i></div>'+
+   '<div class="netmeta">'+tag(info,failed||n.warning?'warn':ok?'':'gray')+'<span>默认网卡 · 含内网流量</span></div></div>'
+ }
+ function bandwidth(){
+  const inside='<div data-net>'+readings()+'</div>'
+  if(tab===0)return '<div class="netbar"><div class="netmeta"><h3>实时带宽</h3>'+jump(5,'查看趋势')+'</div>'+inside+'</div>'
+  return '<div class="spacer">'+box('实时带宽',inside+
+   '<div class="netrange"><b>速率趋势 · Mbps</b><div class="controls">'+btn('近 5 分钟','range',0,daily?'':'primary')+btn('近 24 小时','range',1,daily?'primary':'')+'</div></div>'+
+   '<div data-plot>'+(data.stats.bandwidth?plot(data.stats.bandwidth):'')+'</div>'+
+   '<div class="netbar sub">默认网卡统计包含其他进程和内网流量。占用和余量按公网出站带宽估算，实际公网用量以阿里云为准。</div>')+'</div>'
+ }
+ function paintNet(){
+  if(disposed||!data||!get('[data-net]'))return
+  get('[data-net]').innerHTML=readings()
+  if(get('[data-plot]')&&data.stats.bandwidth)get('[data-plot]').innerHTML=plot(data.stats.bandwidth)
+ }
+ async function poll(){
+  if(disposed||!data||demo||document.hidden||!get('[data-net]')||!data.stats.bandwidth)return
+  if(Date.now()-received>12000&&!failed){failed=true;paintNet()}
+  if(busy||polling||get('.shade'))return
+  const target=data
+  polling=true
+  try{
+   const n=await call('bandwidth')
+   if(disposed||target!==data)return
+   data.stats.bandwidth=n;received=Date.now();failed=false;paintNet()
+  }catch(e){
+   if(disposed||target!==data)return
+   if([401,403,423].includes(e))error(e)
+   else{failed=true;paintNet()}
+  }finally{polling=false}
+ }
  function live(){
   const s=data.stats
   return meter('CPU 使用率',s.cpu)+meter('系统内存',s.mem,size(s.ram)+' 总量 ·')+meter('磁盘空间',s.disk?.pct,s.disk?'可用 '+size(s.disk.free)+' ·':'')+row('进程内存',size(s.rss))+row('平均请求耗时',fmt(s.traffic.ms)+' ms')
@@ -94,7 +175,7 @@ function mount(host,bridge,close,demo=false){
  }
  function members(){
   const rows=data.members.filter(m=>(fmtId(m.id)+m.name).toLowerCase().includes(query.toLowerCase())&&(!filter||[false,m.online,m.vip,m.suspended,m.used>=3600000][filter]))
-  return table(['成员','当前状态','实时连接','今日免费已用','会员至','版本','管理'],rows.map(m=>['<b>'+esc(m.name)+'</b><br><small>'+fmtId(m.id)+'</small>',m.suspended?tag('暂停','warn'):m.online?tag('在线'):tag('离线','gray'),m.connected?'已连接':'—',Math.floor(m.used/60000)+' 分钟',m.vip?date(m.expiry):'—',m.build===data.meta.code?versionLabel():m.build===72?'0.9.40':m.build===70?'双群旧版':'未知',m.id===1?'管理员':btn('管理','user',m.id)]))
+  return table(['成员','当前状态','实时连接','今日免费已用','会员至','版本','管理'],rows.map(m=>['<b>'+esc(m.name)+'</b><br><small>'+fmtId(m.id)+'</small>',m.suspended?tag('暂停','warn'):m.online?tag('在线'):tag('离线','gray'),m.connected?'已连接':'—',Math.floor(m.used/60000)+' 分钟',m.vip?date(m.expiry):'—',m.build===data.meta.code?versionLabel():m.build===73?'0.9.41':m.build===72?'0.9.40':m.build===70?'双群旧版':'未知',m.id===1?'管理员':btn('管理','user',m.id)]))
  }
  const versionLabel=()=>esc(data.version)
  function content(){
@@ -106,14 +187,14 @@ function mount(host,bridge,close,demo=false){
   const scope='<small>北京时间 · 自 '+date(data.start)+' 开始采集，首日为部分数据。空白表示尚未采集。成员趋势、消息量与群访客均排除管理员。</small>'
   if(tab===0)return (alerts.length?'<div class="banner">'+alerts.map(esc).join('　·　')+'</div>':'')+cards([
    ['今日活跃',fmt(d.active),'累计成员 '+users+' 人',spark('active')],['当前在线',items.filter(m=>m.online).length,'实时连接 '+items.filter(m=>m.connected).length+' 人'],['今日消息',fmt(d.messages),'私聊 '+fmt(d.dm)+' · 群聊 '+fmt(d.rose+d.lilac),spark('messages')],['待处理',cases.length,'超过 24 小时 '+cases.filter(c=>data.now-c.ts>86400000).length+' 件']])+
-   '<div class="split">'+graph+box('服务器状态',live(),jump(5,'详情'))+'</div><div class="grid">'+box('大学城群聊',rooms(),jump(3))+box('优先处理',list(cases.slice(0,3)),jump(4))+'</div>'+scope
+   '<div class="split">'+graph+box('服务器状态',live()+bandwidth(),jump(5,'详情'))+'</div><div class="grid">'+box('大学城群聊',rooms(),jump(3))+box('优先处理',list(cases.slice(0,3)),jump(4))+'</div>'+scope
   if(tab===1)return cards([['今日新增',fmt(d.joined),'不含历史迁入',spark('joined')],['有效会员',items.filter(m=>m.vip&&!m.suspended).length,'内测授权 · 非营收'],...retention.map((r,i)=>[i?'7 日留存':'次日留存',pct(r.rate),r.returned+' 返访 / '+r.base+' 已到观察日'])])+
    '<div class="spacer">'+graph+'</div>'+scope+'<p class="sub spacer">活跃按当天登录后前台同步的账号去重。留存分母为近 30 天新加入且完整度过观察日的成员，分子为其中当日活跃人数。</p>'+box('每日明细',table(['日期','新增','活跃','私聊','紫薇群','丁香群','发布','评论'],[...trend].reverse().map(x=>[x.day,...['joined','active','dm','rose','lilac','posts','comments'].map(k=>fmt(x[k]))])),btn('导出 CSV','export'))
   if(tab===2)return '<div class="spacer">'+box('内测成员 · '+data.members.length+' / 200','<div class="controls spacer"><input id="search" placeholder="昵称 / NT 号" value="'+esc(query)+'"><select id="filter">'+['全部','在线','会员','已暂停','时长用完'].map((n,i)=>'<option '+(i===filter?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div id="rows">'+members()+'</div>',btn('生成邀请码','invite','','primary'))+'</div>'+box('邀请记录',table(['编号','生成时间','失效时间','状态'],passes.map(p=>[p.id,date(p.issued),date(p.expires),p.revoked?'已撤销':p.used?'已使用':p.expires<=data.now?'已过期':btn('撤销','revoke',p.id)])))
   if(tab===3)return cards([['今日私聊',fmt(d.dm),'按发送条数统计',spark('dm')],['今日群消息',fmt(d.rose+d.lilac),'两群合计'],['今日动态',fmt(d.posts),'含后续隐藏',spark('posts')],['今日评论',fmt(d.comments),'含后续隐藏',spark('comments')]])+
   '<div class="spacer">'+box('群消息趋势',chart(trend,[['rose','紫薇群'],['lilac','丁香群']]),period)+'</div><div class="grid">'+box('群聊活跃度',rooms())+box('互动存量',row('可见动态',c.posts)+row('可见评论',c.comments)+row('点赞 / 关注',c.likes+' / '+c.follows)+row('拉黑关系',c.blocks))+'</div>'+scope
   if(tab===4)return '<div class="spacer">'+box('待办 · '+cases.length,list(cases),tag('先处理最早受理的案件','gray'))+'</div>'+box('管理员操作记录',table(['时间','操作','对象','编号'],events.map(e=>[date(e.ts),esc(verbs[e.op]||e.op),e.target?fmtId(e.target):'—',e.ref||'—'])))
-  if(tab===5)return '<div class="grid">'+box('主机资源',live()+row('逻辑核心 / 1 分钟负载',s.cores+' / '+s.load)+row('主机运行时间',up(s.hostUptime)))+
+  if(tab===5)return bandwidth()+'<div class="grid">'+box('主机资源',live()+row('逻辑核心 / 1 分钟负载',s.cores+' / '+s.load)+row('主机运行时间',up(s.hostUptime)))+
    box('应用服务',row('Node.js',esc(s.node))+row('服务运行时间',up(s.uptime))+row('事件循环占用',pct(s.loop))+row('数据库 / WAL',size(s.db)+' / '+size(s.wal))+row('WebSocket 连接',data.members.filter(m=>m.connected).length)+row('当前前台在线（含管理员）',data.members.filter(m=>m.online).length))+
    box('近 60 分钟 · HTTPS',row('请求数',fmt(t.requests))+row('服务错误 / 中断',t.failed)+row('4xx 请求',t.client)+row('其中限流',t.limited)+row('平均响应时间',fmt(t.ms)+' ms')+'<small>按分钟累计，自服务启动起计算，不含健康探针。耗时含下载传输。</small>')+
    box('业务容量',meter('可见动态',c.posts/10,c.posts+' / 1000 ·')+storage.map(x=>meter(x.name,Math.round(100*x.used/x.cap),size(x.used)+' / '+size(x.cap)+' ·')).join('')+'<small>主机数据由服务进程采样，不含云账单、云快照和公网带宽计费。</small>')+'</div>'
@@ -129,7 +210,7 @@ function mount(host,bridge,close,demo=false){
  function render(){
   if(disposed)return
   const navScroll=get('nav')?.scrollLeft||0
-  root.innerHTML=base+'<div class="wrap"><aside>'+logo+'<nav>'+tabs.map((n,i)=>btn(icon(i)+n+(i===4&&data.cases.length?'<span class="notice">'+data.cases.length+'</span>':''),'tab',i,i===tab?'on':'')).join('')+'</nav><div class="foot">独立内测服<br>NearTalk '+versionLabel()+'</div>'+btn(bridge?'返回应用':'安全退出','close')+'</aside><main><header><div><h1>'+tabs[tab]+'</h1><span class="status">'+(demo?'演示数据 · 不连接真实账号':'北京时间 '+date(data.now)+' · 每 30 秒刷新')+'</span></div><div class="controls">'+(bridge&&!demo?btn('电脑登录码','pair'):'')+tag('<i class="dot"></i> '+(demo?'演示':'已连接'))+btn(icon(7)+' 刷新','refresh')+'</div></header>'+content()+'</main></div>'
+  root.innerHTML=base+'<div class="wrap"><aside>'+logo+'<nav>'+tabs.map((n,i)=>btn(icon(i)+n+(i===4&&data.cases.length?'<span class="notice">'+data.cases.length+'</span>':''),'tab',i,i===tab?'on':'')).join('')+'</nav><div class="foot">独立内测服<br>NearTalk '+versionLabel()+'</div>'+btn(bridge?'返回应用':'安全退出','close')+'</aside><main><header><div><h1>'+tabs[tab]+'</h1><span class="status">'+(demo?'演示数据 · 不连接真实账号':'北京时间 '+date(data.now)+' · 常规数据每 30 秒刷新')+'</span></div><div class="controls">'+(bridge&&!demo?btn('电脑登录码','pair'):'')+tag('<i class="dot"></i> '+(demo?'演示':'已连接'))+btn(icon(7)+' 刷新','refresh')+'</div></header>'+content()+'</main></div>'
   get('nav').scrollLeft=navScroll
  }
  function modal(title,body){
@@ -146,7 +227,7 @@ function mount(host,bridge,close,demo=false){
  }
  async function refresh(){
   const next=await call('snapshot')
-  if(!disposed){data=next;render()}
+  if(!disposed){data=next;received=Date.now();failed=false;render()}
  }
  function error(e){
   if(disposed)return
@@ -155,7 +236,7 @@ function mount(host,bridge,close,demo=false){
   modal('操作未完成','<p>'+(e===429?'操作频繁或有效邀请码过多，请稍后再试':e===409?'记录已变化，请刷新后重试':'连接中断，请检查网络并刷新')+'</p>'+btn('重新加载','refresh'))
  }
  async function finish(){
-  if(close)clearInterval(timer)
+  if(close){clearInterval(timer);clearInterval(netTimer);document.removeEventListener('visibilitychange',poll)}
   if(close){disposed=true;root.innerHTML='';close()}
   else{try{await call('logout')}catch{}login()}
  }
@@ -168,10 +249,15 @@ function mount(host,bridge,close,demo=false){
   if(a==='close')return finish()
   if(a==='hide'){get('.shade')?.remove();return}
   if(a==='refresh')return refresh()
+  if(a==='range'){
+   daily=!!id
+   for(const button of root.querySelectorAll('[data-act=range]'))button.classList.toggle('primary',button===b)
+   paintNet();return
+  }
   if(a==='tab'||a==='period'){
    if(a==='tab')tab=id;else days=days===7?30:7
    render();get('nav .on')?.scrollIntoView({block:'nearest',inline:'nearest'})
-   if(a==='tab'){host.scrollTop=0;if(!bridge)window.scrollTo(0,0)}
+   if(a==='tab'){if(Date.now()-received>=5000)setTimeout(poll,0);host.scrollTop=0;if(!bridge)window.scrollTo(0,0)}
    return
   }
   if(a==='export'){
@@ -217,13 +303,15 @@ function mount(host,bridge,close,demo=false){
   try{await handle(b)}catch(e){error(e)}finally{busy=false}
  }
  root.addEventListener("click",click);root.addEventListener("input",input)
+ netTimer=setInterval(poll,5000)
+ document.addEventListener('visibilitychange',poll)
  timer=setInterval(async()=>{
   if(!data||busy||get('.shade')||document.hidden||root.activeElement?.matches('input,select')||demo)return
   busy=true;try{await refresh()}catch(e){error(e)}finally{busy=false}
  },30000)
  if(bridge){busy=true;root.innerHTML=base+'<div class="login">正在连接运营中心…</div>';refresh().catch(error).finally(()=>busy=false)}
  else login()
- return ()=>{disposed=true;clearInterval(timer);root.innerHTML='';root.removeEventListener('click',click);root.removeEventListener('input',input)}
+ return ()=>{disposed=true;clearInterval(timer);clearInterval(netTimer);document.removeEventListener('visibilitychange',poll);root.innerHTML='';root.removeEventListener('click',click);root.removeEventListener('input',input)}
 }
 if(document.getElementById('console'))mount(document.getElementById('console'))
 else window.mountNearOps=mount
