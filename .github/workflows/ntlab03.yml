@@ -1,0 +1,51 @@
+name: NearTalk test server
+on:
+  push:
+    branches: [ntlab03]
+    paths: ['lab/**', '.github/workflows/ntlab03.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ntlab03
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: |
+          node -e 'if(+process.versions.node.split(".")[0]<24)process.exit(1)'
+          bash lab/test.sh
+  deploy:
+    needs: verify
+    if: github.repository == 'jxry20261002-cpu/neartalk-demo' && github.ref == 'refs/heads/ntlab03' && vars.NTLAB_ENABLED == 'yes'
+    environment: ntlab03
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Deploy only ntlab03 over pinned SSH
+        env:
+          KEY: ${{ secrets.NTLAB_KEY }}
+          HOST: ${{ secrets.NTLAB_HOST }}
+          KNOWN: ${{ secrets.NTLAB_KNOWN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEY" || -z "$KNOWN" || -z "$HOST" ]]; then
+            echo "::error::Configure ntlab03 environment secrets first"; exit 1
+          fi
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf -- "$d"' EXIT
+          printf '%s\n' "$KEY" >"$d/key"
+          printf '%s\n' "$KNOWN" >"$d/known"
+          { sha256sum lab/server.cjs | cut -d' ' -f1; cat lab/server.cjs; } |
+            ssh -T -F /dev/null -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known" -i "$d/key" "ntci03@$HOST" deploy
