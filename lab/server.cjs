@@ -51,11 +51,13 @@ function service(db,release=require('./update.json')){
   if(++count>100)fail(429,'请稍后重试')
  }
  const sockets=new Map()
+ const core=require('./core.cjs')(db,{notify,issue,pair,sockets,fail})
  const hub=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false})
  function notify(event,target=0,skip=0){
   const raw=JSON.stringify(event)
   for(const [id,s] of sockets){
    if(target&&id!==target||id===skip)continue
+   if(event.msg&&core.blocked(event.msg.id,id))continue
    if(s.expires<=Date.now()||s.bufferedAmount>131072){s.terminate();continue}
    if(s.readyState===WebSocket.OPEN)s.send(raw)
   }
@@ -64,7 +66,7 @@ function service(db,release=require('./update.json')){
   server.on('upgrade',(req,socket,head)=>{
    const auth=req.headers.authorization||''
    const user=auth.startsWith('Bearer ')&&db.prepare('SELECT id,expires FROM users WHERE session=? AND expires>?').get(hash(auth.slice(7)),Date.now())
-   if(req.url!=='/events'||!user||req.headers.origin){
+   if(req.url!=='/events'||!user||core.suspended(user.id)||req.headers.origin){
     socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');return
    }
    hub.handleUpgrade(req,socket,head,s=>{
@@ -97,13 +99,14 @@ function service(db,release=require('./update.json')){
    attempts.set(key,slot)
   }
   const name=String(d.name||'').trim()
-  if(!/^[\p{L}\p{N}_-]{1,12}$/u.test(name))fail(400,'昵称限 1–12 个中英文字、数字、下划线或短横线')
+  if(!/^[\p{L}\p{N}_-]{1,14}$/u.test(name)||core.review.rejectText(null,"username",name,now))fail(400,'昵称限 1–14 个中英文字、数字、下划线或短横线')
   const invite=db.prepare('SELECT * FROM invites WHERE digest=? AND expires>?').get(hash(String(d.code)),now)
   if(!invite){
    attempts.get(ip).hits++;attempts.get('all').hits++
    fail(403,'邀请码错误、已使用或已过期')
   }
   const id=invite.owner?1:db.prepare('SELECT COALESCE(max(id),0)+1 AS id FROM users').get().id
+  if(id===1&&core.member(1)?.pw)fail(409,'请使用已有管理员账号登录')
   if(id>200||(!invite.owner&&id===1))fail(409,'暂时无法加入')
   if(db.prepare('SELECT 1 FROM users WHERE name=? AND id<>?').get(name,id))fail(409,'昵称已被使用，请换一个')
   const token=crypto.randomBytes(32).toString('hex')
@@ -111,6 +114,7 @@ function service(db,release=require('./update.json')){
   try{
    if(!db.prepare('DELETE FROM invites WHERE digest=? AND expires>?').run(invite.digest,Date.now()).changes)fail(403,'请重新获取邀请码')
    db.prepare('INSERT INTO users(id,name,session,expires,day) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET session=excluded.session,expires=excluded.expires,name=excluded.name').run(id,name,hash(token),now+86400000,day())
+   core.hydrate(id)
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
   sockets.get(id)?.terminate();last.delete(id);notify({type:"refresh"})
@@ -121,6 +125,9 @@ function service(db,release=require('./update.json')){
   const user=db.prepare('SELECT * FROM users WHERE session=? AND expires>?').get(hash(auth),now)
   if(!user)fail(401,'登录已失效，请重新配对')
   const {id}=user,admin=id===1
+  if(core.suspended(id))fail(423,'账号暂停')
+  if(core.upgraded(id))fail(426,'请使用完整版')
+  if(room==='dm'&&(core.suspended(peer)||core.blocked(id,peer)||core.upgraded(peer)))fail(403,'请双方升级再私聊')
   if(action==='logout'){
    db.prepare('UPDATE users SET session=NULL WHERE id=?').run(id)
    sockets.get(id)?.terminate();last.delete(id);return {logout:true}
@@ -129,13 +136,10 @@ function service(db,release=require('./update.json')){
   if((room==='admin'||['hide','mute','restore','dismiss','invite'].includes(action))&&!admin)fail(403,'仅管理员可操作')
   if(action==='invite')return {code:issue(db,false)}
   if(room==='dm'&&(!Number.isSafeInteger(peer)||peer===id||!db.prepare('SELECT 1 FROM users WHERE id=?').get(peer)))fail(400,'请先选择私聊对象')
-  const today=day(),prior=last.get(id)
-  if(user.day!==today)user.used=0
-  else if(prior&&now-prior<(sockets.has(id)?45000:9000))user.used+=Math.max(0,now-prior)
+  const q=core.quota(id,now,action!=='pause'&&room!=='admin')
   if(action==='pause'||room==='admin')last.delete(id)
   else last.set(id,now)
-  if(user.day!==today||prior)db.prepare('UPDATE users SET used=?,day=? WHERE id=?').run(user.used,today,id)
-  if(action==='beat')return {left:Math.max(0,3600-Math.floor(user.used/1000))}
+  if(action==='beat')return {left:q.left}
   if(action==='report'&&room==='group')notify({type:'refresh'},1)
   if(admin&&['hide','mute','restore','dismiss'].includes(action))notify({type:'refresh'})
   if(action==='report'&&room==='group')db.prepare('UPDATE msgs SET report=1 WHERE seq=? AND peer=0 AND id<>?').run(d.seq,id)
@@ -153,7 +157,7 @@ function service(db,release=require('./update.json')){
   if(action==='send'&&room!=='admin'){
    const text=String(d.text||'').trim()
    if(!text||text.length>300)error='请输入 1–300 字'
-   else if(user.used>=3600000)error='今日 60 分钟已用完'
+   else if(!q.vip&&(!q.left||user.used>=3600000&&user.day===day()))error='今日 60 分钟已用完'
    else if(room==='group'&&user.mute>now)error='群内禁言中'
    else if(/刷单返利|加微|代开发票/.test(text))error='小N助手 · 请勿发布广告'
    else if(room==='group'&&db.prepare('SELECT count(*) n FROM msgs WHERE id=? AND peer=0 AND text=? AND time>?').get(id,text,now-10000).n>=2){
@@ -162,6 +166,7 @@ function service(db,release=require('./update.json')){
     error='小N助手 · 重复刷屏，禁言 10 分钟'
    }else{
     const seq=db.prepare('INSERT INTO msgs(id,peer,text,time) VALUES(?,?,?,?)').run(id,room==='group'?0:peer,text,now).lastInsertRowid
+    if(room==='dm')db.prepare('INSERT INTO direct(sender,recipient,body,ts) VALUES(?,?,?,?)').run(id,peer,text,now)
     const msg={id,peer:room==='group'?0:peer,seq,text,time:now,report:0}
     notify({type:'message',msg},msg.peer,id)
     db.prepare('DELETE FROM msgs WHERE seq<=? OR time<?').run(seq-3000,now-86400000)
@@ -170,9 +175,9 @@ function service(db,release=require('./update.json')){
   let where='peer=0',args=[]
   if(room==='dm'){where='((id=? AND peer=?) OR (id=? AND peer=?))';args=[id,peer,peer,id]}
   if(room==='admin')where='peer=0 AND report=1'
-  const messages=db.prepare('SELECT * FROM msgs WHERE '+where+' AND time>? ORDER BY seq DESC LIMIT 50').all(...args,now-86400000).reverse()
+  const messages=db.prepare('SELECT * FROM msgs WHERE '+where+' AND time>? ORDER BY seq DESC LIMIT 50').all(...args,now-86400000).reverse().filter(m=>room==='admin'||!core.blocked(id,m.id)&&!core.suspended(m.id))
   const people=db.prepare('SELECT id,name FROM users ORDER BY id').all().map(p=>({...p,online:now-(last.get(p.id)||0)<(sockets.has(p.id)?45000:9000)}))
-  return {id,admin,people,messages,error,muted:user.mute>now,left:Math.max(0,3600-Math.floor(user.used/1000))}
+  return {id,admin,people,messages,error,muted:user.mute>now,left:q.left}
  }
  return attach(https.createServer(tls,async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
@@ -180,15 +185,20 @@ function service(db,release=require('./update.json')){
   res.setHeader('Content-Type','application/json;charset=utf-8')
   try{
    if(updates(req,res))return
-   if(req.method!=='POST'||req.url!=='/sync'||req.headers['content-type']!=='application/json')fail(404,'请求无效')
+   if(req.method!=='POST'||!['/sync','/full'].includes(req.url)||req.headers['content-type']!=='application/json')fail(404,'请求无效')
 
    let body='';req.setEncoding('utf8')
-   for await(const chunk of req){body+=chunk;if(body.length>4096)fail(413,'内容过长')}
+   for await(const chunk of req){body+=chunk;if(body.length>(req.url==='/full'?200000:4096))fail(413,'内容过长')}
    const d=JSON.parse(body)
    const auth=req.headers.authorization||''
    const token=auth.startsWith('Bearer ')?auth.slice(7):''
    await pace(d,token)
    if(res.destroyed)return
+   if(req.url==='/full'){
+    const value=core.request(d,token,req.socket.remoteAddress)
+    if(typeof value==='number')return fail(value,'操作未完成')
+    return res.end(JSON.stringify(value))
+   }
    const result=d.action==='pair'?pair(d,req.socket.remoteAddress):sync(d,token)
    const raw=JSON.stringify(result)
    res.setHeader('Vary','Accept-Encoding')
