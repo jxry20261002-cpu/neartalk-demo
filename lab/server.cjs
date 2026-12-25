@@ -30,7 +30,7 @@ if(process.argv[2]==='invite'){
 function fail(status,error){throw Object.assign(Error(error),{status})}
 const tls={key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),minVersion:"TLSv1.2",handshakeTimeout:8000,requestTimeout:9000,headersTimeout:6000,connectionsCheckingInterval:2000,maxHeaderSize:8192}
 const large=require('./large.cjs')
-function service(db,release=require('./update.json'),liveTrial=false){
+function service(db,release=require('./update.json')){
  const updates=require('./update.cjs')(release,db)
  const last=new Map(),attempts=new Map()
  // Mobile networks can change addresses or share an egress. Authenticate sessions
@@ -88,11 +88,10 @@ function service(db,release=require('./update.json'),liveTrial=false){
   }
  }
  function attach(server){
-  server.maxConnections=liveTrial?1480:768
+  server.maxConnections=768
   server.keepAliveTimeout=15000
   server.keepAliveTimeoutBuffer=2000
   server.on('upgrade',(req,socket,head)=>{
-   if(liveTrial&&require('./trial/run.cjs').route(req,socket,head))return
    const user=sessionFor(req)
    if(!user&&!allowVisitor(req)){
     socket.end('HTTP/1.1 429 Too Many Requests\r\nRetry-After: 10\r\nConnection: close\r\n\r\n');return
@@ -217,7 +216,6 @@ function service(db,release=require('./update.json'),liveTrial=false){
   ops.track(req,res)
   res.setHeader('Cache-Control','no-store')
   try{
-   if(liveTrial&&require('./trial/run.cjs').route(req,res))return
    const member=sessionFor(req)
    // Local rollout probes must stay independent of the public request budget.
    const health=req.method==='GET'&&req.url==='/health'
@@ -374,7 +372,7 @@ if(preload)cacheRelease()
 Promise.all([check(),preload?null:large.prepare()]).then(()=>{
  console.log('PASS 3 TLS clients: enrollment, replay, concurrent group, private isolation, moderation, quota, logout')
  const db=database('db/devices.sqlite')
- const live=service(db,undefined,true).listen(18443,'0.0.0.0')
+ const live=service(db).listen(18443,'0.0.0.0')
  live.operations.start()
- process.once("SIGTERM",async()=>{await require("./trial/run.cjs").end();live.shutdown();live.close(()=>{db.close();process.exit(0)})})
+ process.once("SIGTERM",()=>{live.shutdown();live.close(()=>{db.close();process.exit(0)})})
 })
