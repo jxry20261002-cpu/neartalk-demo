@@ -63,6 +63,27 @@ function request(localAddress,auth,body={},path='/full'){
  await checkEvents(await openStream(wifi,true),[-1,0])
  console.log('PASS campus WSS routing and legacy compatibility')
  console.log('PASS WSS address change with stale connection replacement')
+ // An opt-in client receives the DB unread snapshot after ready. It is not
+ // forwarded as a live message, and no private message text is exposed.
+ const recovery=new WebSocket('wss://127.0.0.1:18443/events',{
+  ca,localAddress:mobile,headers:{Authorization:'Bearer '+session,'X-NearTalk-Rooms':'2','X-NearTalk-Unread':'1'},handshakeTimeout:3000
+ })
+ const frames=await new Promise((ok,bad)=>{
+  const events=[],timer=setTimeout(()=>bad(Error('Missing unread snapshot')),4000)
+  recovery.on('error',bad)
+  recovery.on('message',raw=>{
+   events.push(JSON.parse(raw))
+   if(events.length===2){clearTimeout(timer);ok(events)}
+  })
+ })
+ assert.equal(frames[0].type,'ready');assert.equal(frames[0].unread,true)
+ assert.equal(frames[1].type,'unread')
+ assert(frames[1].rows.some(r=>r.peer===0&&r.unread>0))
+ assert(frames[1].rows.some(r=>r.peer===-1&&r.unread>0))
+ assert(frames[1].rows.every(r=>Object.keys(r).sort().join(',')==='peer,seq,unread'))
+ recovery.terminate()
+ console.log('PASS opt-in reconnect unread metadata over WSS')
+
  for(const ip of [wifi,mobile,wifi]){
   const r=await request(ip,session)
   assert.equal(r.status,200);assert.equal(JSON.parse(r.raw).me.id,2)
@@ -83,3 +104,4 @@ function request(localAddress,auth,body={},path='/full'){
  assert.equal((await request(wifi,session)).status,401)
  console.log('PASS full session across address changes, anonymous limits, shared egress, expiry and privileged access')
 })().finally(()=>db.close())
+

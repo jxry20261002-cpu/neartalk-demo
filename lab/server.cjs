@@ -79,8 +79,11 @@ function service(db,release=require('./update.json')){
  const hub=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false})
  function notify(event,target=0,skip=0){
   const raw=JSON.stringify(event)
-  for(const [id,s] of sockets){
-   if(target&&id!==target||id===skip)continue
+  // Direct messages and private refreshes must not scan every connected socket.
+  const recipient=target?sockets.get(target):null
+  const destinations=target?(recipient?[[target,recipient]]:[]):sockets
+  for(const [id,s] of destinations){
+   if(id===skip)continue
    if(event.msg?.peer===-1&&!s.campus)continue
    if(event.msg&&core.blocked(event.msg.id,id))continue
    if(s.expires<=Date.now()||s.bufferedAmount>131072){s.terminate();continue}
@@ -108,7 +111,14 @@ function service(db,release=require('./update.json')){
     s.on('pong',()=>{s.alive=true})
     s.on('close',()=>{if(sockets.get(id)===s)sockets.delete(id)})
     s.on('message',()=>s.close(1008))
-    s.send(JSON.stringify({type:'ready'}))
+    // Opt in explicitly so legacy clients retain exactly their existing event contract.
+    // The synchronous DB read and sends are ordered before subsequent live events.
+    try{
+     const recovery=req.headers['x-neartalk-unread']==='1'&&core.upgraded(id)
+     const rows=recovery?core.unreadSnapshot(id,s.campus):null
+     s.send(JSON.stringify(recovery?{type:'ready',unread:true}:{type:'ready'}))
+     if(recovery)s.send(JSON.stringify({type:'unread',rows}))
+    }catch{s.terminate()}
    })
   })
   const tick=setInterval(()=>{
@@ -378,3 +388,4 @@ Promise.all([check(),preload?null:large.prepare()]).then(()=>{
  live.operations.start()
  process.once("SIGTERM",()=>{live.shutdown();live.close(()=>{db.close();process.exit(0)})})
 })
+

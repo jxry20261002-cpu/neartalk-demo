@@ -707,6 +707,27 @@ function request(x,token,addr){
  }
  return response
 }
+// Authenticated WSS reconnect: authoritative unread metadata only (no bodies,
+ // no location, no mutations of presence, quota or read marks).
+function unreadSnapshot(id,campus,now=Date.now()){
+ if(!member(id)||suspended(id))return []
+ const rows=all(`SELECT d.sender AS peer,MAX(d.id) AS seq,COUNT(*) AS unread
+  FROM direct d JOIN members m ON m.id=d.sender
+  LEFT JOIN read_marks r ON r.owner=d.recipient AND r.peer=d.sender
+  WHERE d.recipient=:viewer AND d.id>COALESCE(r.last,0) AND ${peerVisible}
+  AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=d.sender AND suspended=1)
+  AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:viewer AND target=d.sender) OR (target=:viewer AND owner=d.sender))
+  GROUP BY d.sender ORDER BY d.sender`,{viewer:id})
+ for(const peer of campus?[0,-1]:[0]){
+  const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
+  const row=get(`SELECT MAX(r.seq) AS seq,COUNT(*) AS unread FROM msgs r
+   JOIN members m ON m.id=r.id WHERE r.peer=? AND r.id<>? AND r.seq>? AND r.time>?
+   AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1)
+   AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id))`,peer,id,cursor,now-86400000,id,id)
+  if(row.unread)rows.push({peer,...row})
+ }
+ return rows
+}
 function roomWindow(id,now,limit,peer){
  return all(`SELECT r.seq,r.id,r.text,r.time FROM msgs r
   JOIN members m ON m.id=r.id
@@ -802,5 +823,6 @@ function room(id,x,peer){
  }
  return {roomPhotos:hasRoomPhotos(x.build)&&!manualImages,photoSeq,messages,more,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
 }
-return {admin,seen,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review}
+return {admin,seen,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review,unreadSnapshot}
 }
+

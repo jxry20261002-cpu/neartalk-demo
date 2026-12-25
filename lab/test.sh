@@ -7,6 +7,7 @@ node lab/bandwidth-test.cjs
 node lab/inspection-test.cjs
 node lab/ops-test.cjs
 node lab/delta-test.cjs
+node lab/unread-test.cjs
 node lab/room-photo-test.cjs
 tmp=$(mktemp -d)
 cp server/fixture.jpg server/fixture.m4a lab/full-test.cjs lab/net-test.cjs "$tmp/"
@@ -39,3 +40,4 @@ start
 node full-test.cjs
 NODE_PATH="$OLDPWD/lab/node_modules" node net-test.cjs
 node large-test.cjs
+
