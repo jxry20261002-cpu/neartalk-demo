@@ -1,0 +1,88 @@
+name: NearTalk 自动巡检
+run-name: "NearTalk · ${{ github.ref_name }} · ${{ inputs.parent || github.run_id }}"
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+    - cron: '27 23 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: full 包含隔离回归，quick 仅检查公网及版本
+        type: choice
+        options: [full, quick]
+        default: full
+      parent:
+        description: 定时任务关联编号，手动运行时留空
+        type: string
+        required: false
+  push:
+    branches: [main]
+    paths: [.github/workflows/ntlab-inspect.yml]
+permissions: {}
+jobs:
+  schedule:
+    if: github.repository == 'jxry20261002-cpu/neartalk-demo' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 调用受限内测分支并核对结果
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event.schedule == '17,47 * * * *' && 'quick' || inputs.mode || 'full' }}
+        run: |
+          set -euo pipefail
+          id="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          api="repos/$GITHUB_REPOSITORY/actions/workflows/ntlab-inspect.yml"
+          gh api -X POST "$api/dispatches" -f ref=ntlab03 -f "inputs[mode]=$MODE" -f "inputs[parent]=$id" --silent
+          for i in {1..60}; do
+            sleep 8
+            data=$(gh api "$api/runs?branch=ntlab03&event=workflow_dispatch&per_page=30") || continue
+            row=$(jq -c --arg t "NearTalk · ntlab03 · $id" 'first(.workflow_runs[] | select(.display_title==$t)) // empty' <<<"$data")
+            if [[ -z "$row" ]]; then continue; fi
+            if [[ -z "${child:-}" ]]; then
+              child=$(jq -r '.id' <<<"$row")
+              echo "[$MODE · 查看内测巡检记录]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$child)" >> "$GITHUB_STEP_SUMMARY"
+              echo "::notice::Inspection run $child"
+            fi
+            if [[ $(jq -r '.status' <<<"$row") == completed ]]; then
+              result=$(jq -r '.conclusion' <<<"$row")
+              echo "巡检结果 $result" >> "$GITHUB_STEP_SUMMARY"
+              [[ "$result" == success ]] || exit 1
+              exit 0
+            fi
+          done
+          echo "::error::等待内测分支巡检结果超时"
+          exit 1
+  public:
+    if: github.repository == 'jxry20261002-cpu/neartalk-demo' && github.ref == 'refs/heads/ntlab03' && github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+    environment: ntlab03
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: 公网 HTTPS、证书、版本和加密包
+        env:
+          NTLAB_HOST: ${{ secrets.NTLAB_HOST }}
+        run: python3 .github/inspection/probe.py
+  regression:
+    if: github.repository == 'jxry20261002-cpu/neartalk-demo' && github.ref == 'refs/heads/ntlab03' && github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: python3 -B .github/inspection/test_probe.py
+      - run: bash lab/bundle.sh
+      - run: bash lab/test.sh
