@@ -1,0 +1,89 @@
+"""Public read-only checks. Never log endpoints, response bodies, or exception details."""
+import hashlib
+import http.client
+import ipaddress
+import json
+import os
+from pathlib import Path
+import ssl
+import time
+
+PIN = "527bcc4a67749b14a9bfb1de02ac33b049d73d25c8f5ae7ce82380fdc2bf466f"
+TIMEOUT = 7
+
+
+class Failure(Exception):
+    pass
+
+
+def manifest(folder):
+    meta = json.loads((folder / "large.json").read_bytes())
+    blob = folder / "large.bin"
+    if (type(meta["code"]) is not int or blob.stat().st_size != meta["wire"]
+            or hashlib.sha256(blob.read_bytes()).hexdigest() != meta["digest"]):
+        raise Failure("仓库加密更新包与清单不一致")
+    return meta
+
+
+def probe(host, meta, port=18443, pin=PIN):
+    start = time.monotonic()
+    pem = ssl.get_server_certificate((host, port), timeout=TIMEOUT)
+    if hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest() != pin:
+        raise Failure("证书指纹不匹配，已停止请求")
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.load_verify_locations(cadata=pem)
+    conn = http.client.HTTPSConnection(host, port, context=ctx, timeout=TIMEOUT)
+
+    def get(path):
+        conn.request("GET", path)
+        response = conn.getresponse()
+        body = response.read(8193)
+        if response.status != 200 or len(body) > 8192:
+            raise Failure("健康检查或更新接口响应异常")
+        return body
+
+    try:
+        conn.connect()
+        expiry = ssl.cert_time_to_seconds(conn.sock.getpeercert()["notAfter"])
+        days = int((expiry - time.time()) // 86400)
+        if days < 14:
+            raise Failure("证书有效期不足 14 天")
+        if get("/health") != b"NTLAB03_OK":
+            raise Failure("健康检查响应不符")
+        ms = round(1000 * (time.monotonic() - start))
+        if json.loads(get("/lab/v2/version")) != meta:
+            raise Failure("线上版本清单与内测分支不一致")
+        return f"公网健康检查通过（含证书握手 {ms} ms），证书剩余 {days} 天，更新清单和仓库加密包一致，版本码 {meta['code']}"
+    finally:
+        conn.close()
+
+
+def check():
+    try:
+        host = str(ipaddress.IPv4Address(os.environ["NTLAB_HOST"]))
+        meta = manifest(Path("lab"))
+    except Failure as exc:
+        return False, str(exc)
+    except Exception:
+        return False, "检查内测环境设置或仓库更新清单"
+    for attempt in range(3):
+        if attempt:
+            time.sleep(5 * attempt)
+        try:
+            return True, probe(host, meta) + f"（第 {attempt + 1} 次）"
+        except Failure as exc:
+            error = str(exc)
+        except ssl.SSLCertVerificationError:
+            return False, "证书有效期或主机校验失败"
+        except Exception:
+            error = "公网连接、TLS 或响应解析异常"
+    return False, error
+
+
+if __name__ == "__main__":
+    ok, message = check()
+    print(("::notice::" if ok else "::error::") + message)
+    if "GITHUB_STEP_SUMMARY" in os.environ:
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
+            print(message, file=out)
+    raise SystemExit(0 if ok else 1)
