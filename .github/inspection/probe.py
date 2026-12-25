@@ -35,11 +35,13 @@ def probe(host, meta, port=18443, pin=PIN):
     conn = http.client.HTTPSConnection(host, port, context=ctx, timeout=TIMEOUT)
 
     def get(path):
-        conn.request("GET", path)
+        conn.request("GET", path, headers={"X-NT-Inspect": "1"})
         response = conn.getresponse()
         body = response.read(8193)
         if response.status != 200 or len(body) > 8192:
             raise Failure("健康检查或更新接口响应异常")
+        if path == "/health" and response.getheader("X-NT-Inspection") != "ready":
+            raise Failure("服务端自动巡检未启动或采样已中断")
         return body
 
     try:
@@ -53,7 +55,7 @@ def probe(host, meta, port=18443, pin=PIN):
         ms = round(1000 * (time.monotonic() - start))
         if json.loads(get("/lab/v2/version")) != meta:
             raise Failure("线上版本清单与内测分支不一致")
-        return f"公网健康检查通过（含证书握手 {ms} ms），证书剩余 {days} 天，更新清单和仓库加密包一致，版本码 {meta['code']}"
+        return f"公网与服务端巡检心跳通过（含证书握手 {ms} ms），证书剩余 {days} 天，更新清单和仓库加密包一致，版本码 {meta['code']}"
     finally:
         conn.close()
 

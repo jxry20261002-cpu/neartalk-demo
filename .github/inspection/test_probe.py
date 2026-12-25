@@ -25,6 +25,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.send_response(200)
+        if self.headers.get("X-NT-Inspect") == "1" and getattr(self.server, "fresh", True):
+            self.send_header("X-NT-Inspection", "ready")
         self.end_headers()
         self.wfile.write(b"NTLAB03_OK" if self.path == "/health" else json.dumps(meta).encode())
 
@@ -46,9 +48,11 @@ with tempfile.TemporaryDirectory() as tmp, HTTPServer((host, 0), Handler) as ser
     port = server.server_port
     assert "通过" in probe.probe(host, meta, port, pin)
     for expected, cert, build, shift in [
+            ("采样", pin, meta, 0),
             ("指纹", "0" * 64, meta, 0),
             ("有效期", pin, meta, 20 * 86400),
             ("清单", pin, {}, 0)]:
+        server.fresh = expected != "采样"
         with patch("probe.time.time", return_value=probe.time.time() + shift):
             try:
                 probe.probe(host, build, port, cert)

@@ -61,6 +61,6 @@ function create(source=read){
    recent:compact(recent),daily:compact(daily)}
  }
  sample()
- return {sample,snapshot}
+ return {sample,snapshot,latest:()=>current}
 }
 module.exports={create,counters}

@@ -1,6 +1,16 @@
 'use strict'
 const os=require('node:os'),fs=require('node:fs'),crypto=require('node:crypto'),http=require('node:http')
 const {performance}=require('node:perf_hooks')
+const inspection=require('./inspection.cjs')
+function memory(){
+ const total=os.totalmem()
+ // Linux file caches can be reclaimed under pressure.
+ try{
+  const k=/^MemAvailable:\s+(\d+) kB/m.exec(fs.readFileSync('/proc/meminfo','utf8'))
+  if(k&&Number(k[1])*1024<=total)return percent(total-Number(k[1])*1024,total)
+ }catch{}
+ return percent(total-os.freemem(),total)
+}
 const {ONLINE_MS}=require('./nearby.cjs')
 const DAY=86400000,day=t=>new Date(t+28800000).toISOString().slice(0,10)
 const percent=(a,b)=>b?Math.round(1000*a/b)/10:null
@@ -31,12 +41,22 @@ function create(db,core,sockets,issue){
   for(const m of [vouchers,sessions])for(const [k,v] of m)if(v.until<=now)m.delete(k)
  }
  const network=require('./bandwidth.cjs').create()
+ const monitor=inspection.create(db)
+ function inspect(now){
+  monitor.inspect(now,()=>({mem:memory(),disk:diskUsage()?.pct,...inspection.capacity(one)}))
+ }
+ inspect(Date.now())
  function sample(){
   network.sample()
   const next=cpu(),delta=performance.eventLoopUtilization(elu)
   if(next.total>previous.total)cpuLoad=percent(next.total-previous.total-next.idle+previous.idle,next.total-previous.total)
   previous=next;elu=performance.eventLoopUtilization();loopLoad=Math.round(delta.utilization*1000)/10
-  maintain(Date.now())
+  monitor.observe(cpuLoad,loopLoad,network.latest())
+  const now=Date.now()
+  if(now-minute>=60000){
+   maintain(now)
+   inspect(now)
+  }
  }
  const timer=setInterval(sample,5000);timer.unref()
  function track(req,res){
@@ -48,19 +68,23 @@ function create(db,core,sockets,issue){
    if(!buckets.has(k))buckets.set(k,{requests:0,failed:0,limited:0,client:0,ms:0,downloads:0,bytes:0})
    const b=buckets.get(k),code=res.statusCode
    b.requests++;b.ms+=performance.now()-start
-   if(!res.writableFinished||code>=500)b.failed++
+   if(!res.writableFinished||code>=500){b.failed++;monitor.failure()}
    else if(code>=400){b.client++;if(code===429)b.limited++}
    else if(req.url.startsWith('/lab/v2/update/')){b.downloads++;b.bytes+=Number(res.getHeader('Content-Length'))||0}
   })
  }
- function system(now){
+ function diskUsage(){
   let disk=null
   try{const f=fs.statfsSync('db');disk={total:f.blocks*f.bsize,free:f.bavail*f.bsize,pct:percent(f.blocks-f.bavail,f.blocks)}}catch{}
+  return disk
+ }
+ function system(now){
+  const disk=diskUsage()
   const traffic={requests:0,failed:0,limited:0,client:0,ms:0,downloads:0,bytes:0}
   for(const [k,b] of buckets)if(k>Math.floor(now/60000)-60)for(const key in traffic)traffic[key]+=b[key]
   traffic.ms=traffic.requests?Math.round(traffic.ms/traffic.requests):null
   return {bandwidth:network.snapshot(),cpu:cpuLoad,loop:loopLoad,cores:os.cpus().length,load:os.loadavg()[0].toFixed(2),
-   ram:os.totalmem(),mem:percent(os.totalmem()-os.freemem(),os.totalmem()),rss:process.memoryUsage().rss,
+   ram:os.totalmem(),mem:memory(),rss:process.memoryUsage().rss,
    disk,uptime:Math.floor(process.uptime()),hostUptime:Math.floor(os.uptime()),node:process.version,traffic,
    db:one('PRAGMA page_count').page_count*one('PRAGMA page_size').page_size,
    wal:(()=>{try{return fs.statSync('db/devices.sqlite-wal').size}catch{return 0}})()}
@@ -100,18 +124,19 @@ function create(db,core,sockets,issue){
     UNION ALL SELECT 'social',id,0,target,ts,CASE kind WHEN 'post' THEN '动态 · ' ELSE '评论 · ' END||reason FROM social_reports WHERE status='pending'
     UNION ALL SELECT 'member',id,0,target,ts,reason FROM moderation WHERE status='pending'
     UNION ALL SELECT 'exit',uid,0,uid,opened,CASE WHEN status='pending' THEN '注销申请' ELSE '注销核验中' END FROM exit_requests WHERE status IN ('pending','review') ORDER BY ts`)
-  const storage=[['动态图片','social_media',64],['私聊图片','direct_media',96],['私聊语音','direct_voice',64]].map(([name,table,mb])=>({name,used:one('SELECT COALESCE(SUM(raw_bytes),0) n FROM '+table).n,cap:mb*1048576}))
-  const content=one(`SELECT (SELECT count(*) FROM social_posts WHERE hidden=0) posts,(SELECT count(*) FROM social_comments WHERE hidden=0) comments,(SELECT count(*) FROM social_likes) likes,(SELECT count(*) FROM follows) follows,(SELECT count(*) FROM peer_blocks) blocks`)
+  const {storage,users:slots,posts}=inspection.capacity(one)
+  const check=monitor.report(now)
+  const content=one(`SELECT ? posts,(SELECT count(*) FROM social_comments WHERE hidden=0) comments,(SELECT count(*) FROM social_likes) likes,(SELECT count(*) FROM follows) follows,(SELECT count(*) FROM peer_blocks) blocks`,posts)
   const stats=system(now),alerts=[]
-  const warn=(v,n,label)=>{if(v!=null&&v>=n)alerts.push(label+'已达 '+v+'%')}
-  warn(stats.disk?.pct,85,'磁盘使用率');warn(stats.cpu,85,'CPU 使用率');warn(stats.mem,90,'内存使用率')
-  for(const s of storage)warn(percent(s.used,s.cap),80,s.name+'空间使用率')
-  warn(percent(content.posts,1000),80,'动态容量使用率')
+  if(!check.ok)alerts.push('自动巡检中断，请检查服务及存储')
+  if(check.active.length)alerts.push('最近一次巡检 · '+check.active.join('、'))
+  const recent=check.history.filter(r=>r.last>now-DAY&&!check.active.includes(r.label))
+  if(recent.length)alerts.push('过去 24 小时曾触发 · '+recent.map(r=>r.label).join('、'))
   if(stats.traffic.failed)alerts.push('近一小时出现 '+stats.traffic.failed+' 次服务错误或中断')
   if(cases.some(c=>c.ts<now-DAY))alerts.push('有待办已超过 24 小时')
   const updated=users.filter(m=>m.build===meta.code).length
   return {now,start,version,meta:{code:meta.code,notes:meta.notes,size:meta.size,updated,prestage:!!meta.prestage},
-   members,groups,series,content,storage,stats,alerts,cases,retention:[retention(1),retention(7)],
+   members,groups,series,content,storage,slots,check,stats,alerts,cases,retention:[retention(1),retention(7)],
    passes:all('SELECT id,issued,expires,used,revoked FROM passes ORDER BY id DESC LIMIT 40'),
    events:all('SELECT ts,op,target,ref FROM events40 ORDER BY rowid DESC LIMIT 60')}
  }
@@ -202,6 +227,6 @@ function create(db,core,sockets,issue){
   listener.on('error',()=>console.warn('Loopback admin unavailable'))
   return listener.listen(port,'127.0.0.1')
  }
- return {start,track,action,stop(){clearInterval(timer);listener?.close()}}
+ return {start,track,action,ready:monitor.ready,stop(){clearInterval(timer);listener?.close()}}
 }
 module.exports=create

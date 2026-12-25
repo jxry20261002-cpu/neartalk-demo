@@ -4,6 +4,7 @@ umask 077
 node lab/nearby-test.cjs
 node lab/quota-test.cjs
 node lab/bandwidth-test.cjs
+node lab/inspection-test.cjs
 node lab/ops-test.cjs
 node lab/delta-test.cjs
 node lab/room-photo-test.cjs
@@ -26,7 +27,8 @@ start(){
   if curl --noproxy '*' -fs --max-time 1 --cacert cert.pem https://127.0.0.1:18443/health | grep -qx NTLAB03_OK; then break; fi
   sleep 0.15
  done
- curl --noproxy '*' -fsS --cacert cert.pem https://127.0.0.1:18443/health | grep -qx NTLAB03_OK
+ curl --noproxy '*' -fsS --max-time 3 -H 'X-NT-Inspect: 1' -D headers --cacert cert.pem https://127.0.0.1:18443/health | grep -qx NTLAB03_OK
+ grep -qi '^X-NT-Inspection: ready' headers
  curl --noproxy '*' -fsS --cacert cert.pem https://127.0.0.1:18443/lab/version | node -e 'const v=JSON.parse(require("fs").readFileSync(0));if(v.code!==+process.argv[1]||"body" in v)process.exit(1)' "$expected"
 }
 trap 'if [[ -n ${pid:-} ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" || true; fi; rm -rf -- "$tmp"' EXIT

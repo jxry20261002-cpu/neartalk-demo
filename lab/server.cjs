@@ -219,6 +219,8 @@ function service(db,release=require('./update.json')){
    const member=sessionFor(req)
    // Local rollout probes must stay independent of the public request budget.
    const health=req.method==='GET'&&req.url==='/health'
+   // Only disclose sampler freshness, never resource levels or incidents.
+   if(health&&req.headers['x-nt-inspect']==='1'&&ops.ready(Date.now()))res.setHeader('X-NT-Inspection','ready')
    if(health&&req.socket.remoteAddress==='127.0.0.1')return res.end('NTLAB03_OK')
    if(!member&&!allowVisitor(req)){
     res.setHeader('Retry-After','10');res.setHeader('Connection','close')
