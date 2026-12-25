@@ -1,7 +1,6 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
-trap 'echo "::error::Service test failed at line $LINENO"' ERR
 node lab/nearby-test.cjs
 node lab/quota-test.cjs
 node lab/bandwidth-test.cjs
