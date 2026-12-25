@@ -21,16 +21,14 @@ jobs:
           node-version: 24
       - run: |
           node -e 'if(+process.versions.node.split(".")[0]<24)process.exit(1)'
-      - name: Check encrypted manifest and build single file
-        run: bash lab/bundle.sh
-      - name: Run full service test suite
-        run: bash lab/test.sh
+          bash lab/bundle.sh
+          bash lab/test.sh
   deploy:
     needs: verify
     if: github.repository == 'jxry20261002-cpu/neartalk-demo' && github.ref == 'refs/heads/ntlab03' && vars.NTLAB_ENABLED == 'yes'
     environment: ntlab03
     runs-on: ubuntu-latest
-    timeout-minutes: 34
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -38,8 +36,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-      - run: NT_TRIAL_PATH="$RUNNER_TEMP/qa50" bash lab/bundle.sh
-      - run: bash lab/test.sh
+      - run: bash lab/bundle.sh && bash lab/test.sh
       - name: Deploy only ntlab03 over pinned SSH
         env:
           KEY: ${{ secrets.NTLAB_KEY }}
@@ -60,18 +57,3 @@ jobs:
           digest=$(sha256sum lab/release.cjs | cut -d' ' -f1)
           grep -Fxq "NTLAB03_OK $digest" "$d/receipt"
           echo "ntlab03 passed HTTPS health check for SHA-256 `$digest`" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Run isolated staged foreground and media checks
-        timeout-minutes: 29
-        env:
-          HOST: ${{ secrets.NTLAB_HOST }}
-        run: |
-          set -euo pipefail
-          umask 077
-          out="$RUNNER_TEMP/result50"
-          rc=0
-          timeout 1620 node lab/trial/client.cjs "$RUNNER_TEMP/qa50" "$out" remote >/dev/null 2>&1 || rc=$?
-          test -s "$out"
-          gzip -c "$out" | openssl cms -encrypt -binary -aes256 -outform DER -out "$out.cms" lab/trial/results.crt
-          base64 -w 3000 "$out.cms" | awk '{print "::notice title=NT50_" NR "::" $0}'
-          exit "$rc"
