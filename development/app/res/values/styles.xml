@@ -1,0 +1,6 @@
+<resources>
+  <style name="NearTalkTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:colorAccent">#303936</item>
+    <item name="android:windowBackground">#FBFBFA</item>
+  </style>
+</resources>

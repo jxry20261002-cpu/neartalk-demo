@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.neartalk.lab04" android:versionCode="84" android:versionName="0.9.52">
+<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+<uses-permission android:name="com.huawei.android.launcher.permission.CHANGE_BADGE"/>
+<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+<uses-permission android:name="android.permission.RECORD_AUDIO"/>
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+<queries><package android:name="com.huawei.android.launcher"/></queries>
+<application android:label="NearTalk 内测" android:icon="@drawable/icon" android:theme="@style/NearTalkTheme" android:allowBackup="false" android:usesCleartextTraffic="false">
+<provider android:name=".UpdateFileProvider" android:authorities="app.neartalk.lab04.update" android:exported="false" android:grantUriPermissions="true"/>
+<receiver android:name=".Main$TestDismissed" android:exported="false"/>
+<service android:name=".Main$ReceiverService" android:foregroundServiceType="specialUse" android:exported="false" android:stopWithTask="false">
+<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-visible opt-out private chat test connection without a push provider"/>
+</service>
+<activity android:name=".Main" android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout" android:launchMode="singleTop" android:exported="true" android:windowSoftInputMode="adjustResize">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+</activity></application></manifest>

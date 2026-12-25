@@ -1,0 +1,11 @@
+{
+  "name": "neartalk-development",
+  "private": true,
+  "scripts": {
+    "test": "bash check.sh"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "playwright": "1.62.1"
+  }
+}

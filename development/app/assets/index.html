@@ -1,0 +1,277 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fbfbfa"><title>NearTalk</title><link rel="stylesheet" href="leaflet.css"><style>
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font-family:system-ui,-apple-system,"PingFang SC",sans-serif}.app{max-width:520px;min-height:100dvh;margin:auto;background:white;padding-bottom:78px;box-shadow:0 0 30px #2428290c}header{height:66px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.brand{font-size:21px;font-weight:900;color:var(--brand);transform:skewX(-12deg);transform-origin:left bottom;width:max-content;padding-right:.18em}.sub{font-size:11px;color:var(--muted)}.page{display:none}.page.active{display:block}.head{padding:17px 18px 10px;display:flex;justify-content:space-between;align-items:center}.head h2{margin:0;font-size:19px}.card{margin:12px 16px;padding:15px;border:1px solid var(--line);border-radius:18px}.mapwrap{height:min(58vh,560px);min-height:380px;margin:0 12px;border-radius:21px;overflow:hidden;position:relative;background:var(--map-placeholder)}#map{height:100%;width:100%}.maptop{position:absolute;z-index:500;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}.chip,.zoom{pointer-events:auto;border:0;background:#ffffffed;border-radius:13px;padding:10px 12px;box-shadow:0 3px 12px #24282918;font-size:12px;color:var(--muted)}.zooms{position:absolute;z-index:500;right:12px;bottom:14px;display:grid;gap:8px}.zoom{width:40px;height:40px;font-size:20px;padding:0;color:var(--action)}.avatar,.pin{position:relative}.gender-mark{position:absolute;right:-4px;top:-4px;bottom:auto;width:19px;height:19px;border:2px solid white;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:900;line-height:1;background:#e85a9b;color:white;z-index:3;box-shadow:0 1px 3px #24282935}.gender-mark.male{background:#438fe8}.pin .gender-mark{right:-5px;top:-5px;bottom:auto;width:19px;height:19px;font-size:12px}.pin i{right:-2px;bottom:-2px;z-index:2}.pin{width:48px;height:48px;border-radius:50%;background:white;border:3px solid var(--green);box-shadow:0 3px 12px #24282935;display:grid;place-items:center;font-size:24px;position:relative}.pin.off{border-color:var(--marker-offline)}.pin i{position:absolute;width:11px;height:11px;right:-1px;bottom:0;border:2px solid white;border-radius:50%;background:var(--green)}.pin.off i{background:#aaa}.leaflet-div-icon{background:transparent;border:0}.ranges,.chips{display:flex;gap:8px;overflow:auto;padding:13px 16px 5px}.pill{white-space:nowrap;border:1px solid var(--line);background:white;color:var(--muted);border-radius:20px;padding:8px 13px;font-size:12px}.pill.sel{background:var(--accent-surface);border-color:var(--accent-pressed);color:var(--action);font-weight:700}.note{margin:9px 16px;padding:10px 12px;background:var(--page);border-radius:12px;color:var(--muted);font-size:11px;line-height:1.6}.person{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--control-surface)}.person:last-child{border:0}.avatar{width:47px;height:47px;border-radius:50%;background:var(--accent-pressed);display:grid;place-items:center;font-size:24px;flex:none}.info{flex:1}.name{font-size:14px;font-weight:750}.meta{font-size:11px;color:var(--muted);margin-top:4px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:5px}.dot.off{background:#aaa}.btn{border:0;background:var(--accent-surface);color:var(--action);border-radius:12px;padding:8px 12px;font-size:12px;font-weight:700}.nav{position:fixed;z-index:1000;bottom:0;left:50%;transform:translateX(-50%);width:min(520px,100%);height:70px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;background:#ffffffef;backdrop-filter:blur(16px);border-top:1px solid var(--line)}.nav button{border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;min-width:60px}.nav button b{font-size:21px;font-weight:500}.nav button.active{color:var(--action);font-weight:800}.tag{display:inline-block;background:var(--accent-surface);color:var(--action);border-radius:8px;padding:5px 8px;font-size:11px;margin:4px}.row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.settings{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);font-size:13px}.switch{accent-color:var(--action)}.overlay{display:none;position:fixed;inset:0;z-index:2000;background:#20252266;align-items:flex-end;justify-content:center}.overlay.show{display:flex}.sheet{width:min(520px,100%);background:white;border-radius:24px 24px 0 0;padding:20px 20px calc(22px + env(safe-area-inset-bottom));max-height:85dvh;overflow:auto}.sheettop{display:flex;justify-content:space-between;margin-bottom:15px}.close{border:0;background:var(--control-surface);border-radius:50%;width:32px;height:32px}.actions{display:flex;gap:8px;margin-top:17px}.action{flex:1;border:0;border-radius:12px;padding:12px;background:var(--accent-surface);color:var(--action);font-weight:700}.danger{background:#fff0f0;color:#c64d58}.field{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px;margin:9px 0}.primary{width:100%;border:0;background:var(--action);color:white;border-radius:12px;padding:12px;font-weight:700}.bubble{padding:10px 12px;border-radius:14px;background:var(--accent-surface);margin:8px 0;max-width:82%;font-size:13px}.mine{background:var(--action);color:white;margin-left:auto}.chatbox{height:38vh;overflow:auto;background:var(--page);padding:12px;border-radius:14px}.notice{font-size:11px;color:var(--muted);line-height:1.65;background:var(--page);border-radius:12px;padding:12px;margin-top:12px}.empty{padding:20px;text-align:center;color:var(--muted);font-size:13px}@media(min-width:700px){body{padding:22px 0}.app{border-radius:25px;overflow:hidden}.nav{bottom:22px;border-radius:0 0 25px 25px}.overlay{align-items:center}.sheet{border-radius:24px}}
+
+.legal-link{width:100%;font:inherit;font-size:13px;text-align:left;background:transparent;color:var(--ink);border:0;border-bottom:1px solid var(--line);cursor:pointer}.legal-link:last-child{border-bottom:0}.legal-link span{font-size:18px;color:var(--muted)}.legal-copy{font-size:14px;line-height:1.8;color:var(--ink);overflow-wrap:anywhere}.legal-copy h3{font-size:15px;margin:19px 0 5px;color:var(--ink)}.legal-copy p{margin:5px 0 12px}.legal-copy ul{padding-left:20px;margin:5px 0 12px}.legal-copy li{margin:5px 0}.legal-copy .notice{font-size:12px}.legal-agree{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.6;margin-top:16px}.legal-agree input{flex:none;margin-top:4px;accent-color:var(--action)}.primary:disabled{opacity:.45;cursor:not-allowed}.cancel-submit{background:#b73d4d}.legal-result{text-align:center;padding:22px 8px}.legal-result b{display:block;font-size:18px;margin:12px 0}.legal-result .notice{text-align:left}
+
+header{height:auto;min-height:66px;padding-block:10px;gap:8px}header .btn{flex:none}
+.mapwrap{min-height:0;height:clamp(220px,56vh,560px);height:clamp(220px,56dvh,560px)}
+@media(max-width:360px){header,.head{padding-inline:12px}.chip{padding:8px}.maptop{left:7px;right:7px}.brand{font-size:19px}}
+@media(max-height:500px){body{padding:0}.nav{height:54px;bottom:0}.app{padding-bottom:62px}header{min-height:48px;padding-block:6px}header .sub{display:none}.mapwrap{height:60vh;min-height:185px}.zooms{gap:4px;bottom:6px}.zoom{width:34px;height:34px}}
+.chatbox{margin-top:10px;height:clamp(130px,33dvh,360px)}#send-chat:disabled{opacity:.45}.postMedia img,.postMedia video{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:14px;margin-top:12px;background:var(--control-surface)}#postPreview>*{max-height:28vh}</style><link rel="stylesheet" href="nine.css"></head><body>
+
+<div id="mintStart" hidden aria-hidden="true">
+  <svg class="mint-arc" viewBox="0 0 390 120" preserveAspectRatio="none">
+    <path d="M-10 109Q177 5 400 88" fill="none" stroke="#ffffffaa"/>
+    <g fill="white"><circle cx="70" cy="52" r="3"/><circle cx="125" cy="84" r="2"/><circle cx="300" cy="51" r="3"/><circle cx="339" cy="26" r="2"/></g>
+  </svg>
+  <div class="mint-brand">
+    <svg viewBox="0 0 100 100"><rect width="100" height="100" rx="25" fill="#005368"/>
+      <path fill="white" d="M50 17 C72 17 87 31 87 50 C87 69 72 82 50 82 C43 82 37 81 31 78 L18 85 Q14 87 16 82 L21 71 Q13 62 13 50 C13 31 28 17 50 17Z"/><path fill="#005368" d="M34 63 V37 Q34 34 38 34 H42 Q45 34 45 39 C53 29 67 33 67 47 V63 Q67 66 64 66 H59 Q56 66 56 63 V49 C56 41 45 41 45 50 V63 Q45 66 42 66 H37 Q34 66 34 63Z"/>
+    </svg>
+    <div>NearTalk</div>
+  </div>
+  <p>每一次相遇　都始于一句<b>你好</b></p>
+</div>
+<script>
+(()=>{
+ const intro=document.getElementById('mintStart')
+ try{
+  if(sessionStorage.getItem('mintSeen')||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  sessionStorage.setItem('mintSeen','1')
+ }catch{return}
+ intro.hidden=false
+ const dismiss=()=>intro.remove()
+ intro.onclick=dismiss
+ setTimeout(dismiss,2500)
+})()
+</script>
+<div id="welcome"><div class="wrap">
+<div class="brand">Near<span>Talk</span></div><p class="meta">0.9.26　/　邀请制内测</p>
+<h1 id="title">欢迎回来</h1>
+<form id="access">
+<label class="field-label" for="account">用户名</label>
+<input class="field" id="account" maxlength="14" placeholder="用户名 · 2–14 位中英文、数字或下划线" autocomplete="username">
+<label class="field-label" for="pass">密码</label>
+<input class="field" id="pass" placeholder="输入账号密码" type="password" maxlength="80" autocomplete="current-password">
+<div id="extra" hidden>
+<div class="line"><div class="register-field"><label for="age">年龄（18+）</label><input class="field" type="number" id="age" inputmode="numeric"></div><div class="register-field"><label for="gender">性别</label><select class="field" id="gender"><option value="">性别保密</option><option>♀</option><option>♂</option></select></div><input type="hidden" id="face" value="🌸"></div>
+<label class="settings">在资料中显示年龄<input class="switch" type="checkbox" checked id="showage"></label>
+<label for="invite" class="meta">一次性邀请码（15 分钟内有效）</label>
+<input class="field" id="invite" type="password" inputmode="numeric" maxlength="10" placeholder="输入 10 位数字" autocomplete="off">
+<div id="hint" class="meta" role="status"></div>
+<details class="notice"><summary>查看内测与隐私说明</summary><p>仅限受邀成年人。成员可查看你的资料与在线状态；只有主动开启附近展示后，20 公里内的符合条件的成员才可见你的头像和大致片区。资料、消息和举报会保存在服务器，管理员可查看。请勿分享敏感信息或传播邀请码。</p></details>
+<label class="settings"><input type="checkbox" id="agree">我已满 18 周岁，已阅读并同意内测说明</label>
+</div>
+<button class="primary" id="submit" type="submit">登录</button></form>
+<div id="error" role="status"></div>
+<button class="btn" id="mode">首次使用 · 注册账号</button>
+
+</div></div>
+<div class="app" id="shell" hidden><header><div class="brand">Near<span>Talk</span></div><button class="btn" id="status" onclick="go('messages')">同步中</button><button type="button" class="account-settings-link" aria-label="设置" id="openAccountSettings">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 3-.6 2.4-2 .9-2.1-.9-2 3.4L5 10.5v3l-1.7 1.7 2 3.4 2.1-.9 2 .9.6 2.4h4l.6-2.4 2-.9 2.1.9 2-3.4-1.7-1.7v-3l1.7-1.7-2-3.4-2.1.9-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
+</button></header>
+<section class="page active" id="near"><div class="head"><div><h2>附近的人</h2><div class="sub" id="geoState">位置未分享</div></div><button class="btn" id="locate">⌖ 获取位置</button></div>
+<div class="mapwrap"><div id="mapStatus" class="settings" hidden><span id="tileState" role="status"></span><button id="tileRetry" class="btn" hidden>重试地图</button><button id="jumpToNearby" class="btn" hidden>看列表</button></div><div class="map-frame"><div id="map"></div><span class="mapKey" id="mapKey" hidden>头像为片区中心 · 约 1 公里网格</span><div id="empty"><b>正在准备地图</b><p>附近展示关闭时仅显示区域概览。</p></div></div></div>
+<div id="roads" hidden><button id="aroundMe" class="btn">我的区域</button><button id="aroundPeer" class="btn">对方参考片区</button><span id="street"></span></div>
+<div class="head nearby-list-head" id="nearbyList" tabindex="-1"><h3>附近列表</h3></div>
+<div class="line near-filters" id="nearFilters" hidden><select aria-label="筛选在线状态" id="nearOnline" class="field"><option value="all">全部状态</option><option value="online">仅在线</option></select><select aria-label="筛选性别" id="nearGender" class="field"><option value="all">不限性别</option><option value="♂">男</option><option value="♀">女</option></select></div><div class="card" id="people"></div>
+<div class="note">主动开启附近展示后，符合条件的 20 公里内成员可以看到你的头像和大致区域。进入后台不再定位，最后位置最多展示 15 分钟。灰圈是我的大致区域。头像标在对方约 1 公里网格中心，可放大查看周围道路。定位有误差，不能据此确定所在街道。关闭位置不影响聊天。</div>
+</section>
+<section class="page" id="discover"><div class="head"><div><h2>发现</h2></div><button class="btn accent-action" id="openPost">＋ 发布</button></div><div class="social-tabs"><button id="feedAll" class="btn selected" aria-pressed="true">全部动态</button><button id="feedFollowing" class="btn" aria-pressed="false">我的关注</button><button id="refreshFeed" class="btn">刷新</button></div><div id="feedStatus" role="status" hidden></div><div id="postFeed"></div><div class="head"><button id="moreFeed" class="btn" hidden>加载更多</button></div></section>
+<section class="page" id="messages"><div id="inbox"><div class="head"><div><h2>消息</h2><div class="sub" id="inboxHint">内测成员与会话</div></div><button class="btn" id="noticeShortcut">后台提醒</button></div>
+<label class="inbox-search"><span aria-hidden="true"></span><input id="chatSearch" type="search" autocomplete="off" placeholder="搜索联系人和会话" aria-label="搜索联系人和会话"></label>
+<div class="social-tabs"><button class="btn selected" id="chatAll">会话</button><button class="btn" id="chatContacts">联系人</button><button class="btn manage-chats" id="manageChats" hidden>管理</button></div><div id="conversations" class="card"></div></div>
+<div id="conversation" hidden><div class="head chat-head"><button class="btn chat-back" id="backChats" aria-label="返回消息列表">‹</button><button type="button" class="avatar person-profile" id="peerFace" aria-label="查看对方资料">💬</button><div class="info"><b id="peerName"></b><div class="meta" id="peerState"></div></div><button class="btn" id="chatMore" aria-label="聊天设置"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 3-.6 2.4-2 .9-2.1-.9-2 3.4L5 10.5v3l-1.7 1.7 2 3.4 2.1-.9 2 .9.6 2.4h4l.6-2.4 2-.9 2.1.9 2-3.4-1.7-1.7v-3l1.7-1.7-2-3.4-2.1.9-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<div class="chat-actions" id="chatActions" hidden><button class="btn" id="details">资料</button><button class="btn" id="block">拉黑</button><button class="btn" id="report">举报</button><button class="btn danger-chat" id="clearChat" hidden>清空聊天记录</button></div>
+<div class="history-bar"><button id="loadEarlier" class="btn" hidden>查看更早的消息</button></div>
+<div id="thread" aria-label="聊天记录"></div>
+<div id="chatComposer"><p id="voiceModeHint" class="meta" hidden>按住说话，松开发送，上滑取消。</p><div id="imageDraft" hidden class="draft"><img id="draftPreview" alt="待发送图片"><div><b>图片预览</b><small>将压缩后发送</small></div><button class="btn" id="cancelImage">取消</button></div>
+<div id="voiceOverlay" class="voice-overlay" hidden role="status" aria-live="polite"><div class="voice-record-card"><div class="voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><strong id="voiceStatus">准备录音</strong><span id="voiceElapsed">0:00</span><small id="voiceHint">松开发送 · 上滑取消</small></div></div><form id="compose" class="line"><button type="button" class="attach-btn mode-icon" id="voiceBtn" aria-label="切换语音输入"><span class="mic-icon" aria-hidden="true"></span><span class="keyboard-icon" aria-hidden="true"></span></button><input type="file" id="chatFile" accept="image/jpeg,image/png,image/webp" hidden><input class="field" maxlength="500" id="msg" placeholder="发一条消息…" autocomplete="off"><button type="button" id="holdVoice" hidden aria-label="按住说话，松开发送，上滑取消">按住说话</button><button type="button" class="attach-btn" id="emojiBtn" aria-label="表情">☺</button><button type="button" class="attach-btn" id="attachImage" aria-label="选择图片">＋</button><button class="primary" id="send-chat" hidden>发送</button></form>
+<div id="emojiList" hidden>
+ <div class="emoji-tools"><div id="emojiTabs"></div><button type="button" id="emojiErase" aria-label="删除上一个字符">⌫</button></div>
+ <div id="emojiGrid"></div>
+</div><div id="quotaExhausted" class="meta" hidden><span id="quotaReason">今日免费时长已用完，明日恢复。</span><button type="button" class="btn" onclick="go('me');$('myBenefits').focus()">查看权益</button></div></div></div></section>
+<section class="page" id="me">
+<div class="my-dashboard">
+  <div class="my-identity">
+    <button type="button" id="myProfile" aria-label="查看个人主页">
+      <span id="myFace" class="avatar"></span>
+      <span class="identity-name">
+        <b id="myName"></b><span aria-hidden="true">›</span><span id="myTier"></span>
+      </span>
+      <span id="profileBio" hidden></span>
+      <span class="my-stats" id="myStats" hidden><b id="myFollowing">—</b> 关注 <i></i> <b id="myFollowers">—</b> 粉丝</span>
+    </button>
+    <div class="interest-list" id="myTags" hidden></div>
+    <button type="button" id="editMyProfile" class="my-edit-button">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 3a2.9 2.9 0 0 1 4 4L8 20l-5 1 1-5ZM15 5l4 4M14 21h7"/></svg>编辑资料
+    </button>
+  </div>
+  <section id="myBenefits" class="my-benefits" aria-label="时长与会员" tabindex="-1">
+    <div id="freeQuota" class="quota-banner">
+      <svg class="quota-art" aria-hidden="true" viewBox="0 0 180 144">
+        <defs>
+          <radialGradient id="planet" cx="20%" cy="16%" r="86%">
+            <stop stop-color="#5575dd"/><stop offset=".68" stop-color="#192e78"/><stop offset="1" stop-color="#091749"/>
+          </radialGradient>
+          <clipPath id="globe"><circle cx="90" cy="74" r="47"/></clipPath>
+        </defs>
+        <g transform="rotate(-19 90 74)">
+          <ellipse cx="90" cy="74" rx="79" ry="15" stroke="#dafa54" stroke-width="4"/>
+          <circle cx="90" cy="74" r="47" fill="url(#planet)"/>
+          <g clip-path="url(#globe)">
+            <path fill="#102465" opacity=".67" d="M42 43Q69 56 98 42T146 42Q122 34 98 47T42 43"/>
+            <path fill="#0a1751" opacity=".52" d="M40 61Q70 68 99 55T146 52V86Q129 78 92 88T40 83Z"/>
+            <path fill="#4162bc" opacity=".46" d="M47 101Q75 93 99 102T136 99V107Q115 116 89 106T47 109Z"/>
+          </g>
+          <path d="M11 74A79 15 0 0 0 169 74" stroke="#dafa54" stroke-width="5"/>
+          <circle cx="153" cy="65" r="6.5" fill="#73f8c7"/>
+        </g>
+        <path fill="#fff" d="M28 21Q29 31 39 32Q29 33 28 43Q27 33 17 32Q27 31 28 21M151 96Q152 103 159 104Q152 105 151 112Q150 105 143 104Q150 103 151 96"/>
+      </svg>
+      <div class="quota-heading">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+        今日免费剩余 <small id="quotaState"></small>
+      </div>
+      <time class="my-countdown" id="freeRemaining">--:--</time>
+      <div class="my-quota-track" id="quotaProgress" role="progressbar" aria-label="今日免费时长剩余比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+      <p>每日 60 分钟 · 零点恢复</p>
+    </div>
+    <div id="activeMembership" class="quota-banner" hidden>
+      <svg class="quota-art" aria-hidden="true" viewBox="0 0 180 144" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="orbitTrail"><stop stop-color="#79ffd4" stop-opacity="0"/><stop offset=".55" stop-color="#ccfa47"/><stop offset="1" stop-color="#7cfac8"/></linearGradient>
+        </defs>
+        <path fill="url(#orbitTrail)" d="M0 111C68 12 178 15 166 65C154 112 54 64 0 157L30 157C68 77 163 115 176 67C185 15 68 9 0 111"/>
+        <path fill="#d7fa47" d="M26 146C115 122 94 27 175 -6H218C111 4 129 128 26 146"/>
+        <circle cx="73" cy="47" r="5" fill="#dafa49"/>
+      </svg>
+      <div class="quota-heading">会员剩余</div>
+      <span class="my-countdown" id="memberRemaining"></span>
+      <p id="vipExpiry"></p>
+    </div>
+    <div class="my-plan">
+      <div>
+        <h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 6 5 4 4-7 4 7 5-4-2 11H5zM6 20h12"/></svg><span id="vipStatus">月度会员</span></h3>
+        <p id="membershipOffer">¥5.9 / 30 天 · 方案预览</p>
+      </div>
+      <button type="button" id="openMembership" aria-label="查看会员权益">会员权益<span aria-hidden="true">›</span></button>
+    </div>
+  </section>
+  <div class="my-shortcuts">
+    <button type="button" class="my-shortcut" id="privacy" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      附近展示<span class="my-shortcut-status" id="myGeoStatus">已关闭</span><span class="geo-switch" aria-hidden="true"></span>
+    </button>
+    <details class="settings-group" id="notificationCard"><summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 10a6 6 0 0 1 12 0c0 4 2 5 2 6H4c0-1 2-2 2-6zm4 9a2 2 0 0 0 4 0"/></svg><span>消息提醒</span><span class="my-shortcut-status" id="myNoticeStatus">未开启</span></summary><div class="settings">锁屏及后台提醒<button type="button" class="btn" id="noticeToggle">开启</button></div><p class="meta" id="noticeStatus">未开启 · 内测提醒</p><div class="settings">系统通知设置<button class="btn" id="noticeSettings">查看</button></div><small>后台提醒为内测模式，运行时通知栏会显示状态。系统休眠或清理进程可能延迟或停止提醒，锁屏不扣前台时长。</small><label class="settings">消息提示音<input id="sound-enabled" class="switch" type="checkbox" checked onchange="setMessageSound(this.checked)"></label><div class="settings">NearTalk 专属提示音 G<button class="btn" onclick="playMessageSound(true)">试听</button></div></details>
+    <button type="button" id="openBlocks" class="my-shortcut" aria-expanded="false" aria-controls="blockList">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/></svg>
+      黑名单<span class="chevron" aria-hidden="true"></span>
+    </button>
+    <div id="blockList" hidden></div>
+    <button type="button" id="accountSecurity" class="my-shortcut">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 7 3v5c0 4-3.2 7.5-7 10-3.8-2.5-7-6-7-10V6zM9 12l2 2 4-4"/></svg>
+      账号与安全<span class="chevron" aria-hidden="true"></span>
+    </button>
+  </div>
+  <div class="my-shortcuts">
+    <details class="settings-group" id="reviewCard"><summary><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6m-6 4h6m-6 4h4"/></svg><span>内容审核</span></summary><div class="settings"><span>审核记录</span><button class="btn" id="reviewRefresh">刷新</button></div><p class="meta" id="reviewMode">文字规则检测已开启 · 图片审核暂未启用</p><div id="reviewList" class="meta">暂无图片审核记录</div></details>
+    <button type="button" class="my-shortcut" id="updateCheck">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 5v6h-6"/></svg><span>检查更新</span><span class="my-shortcut-status">0.9.26</span><span class="chevron" aria-hidden="true"></span>
+    </button>
+  </div>
+</div>
+</section>
+<nav class="nav" aria-label="主导航"><button class="active" data-id="near" aria-current="page" onclick="go('near')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>附近</button><button data-id="discover" onclick="go('discover')"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.2 5.8L8 16l2.2-5.8z"/></svg>发现</button><button data-id="messages" onclick="go('messages')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.9-3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h7"/></svg><span>消息<span id="unreadBadge" hidden></span></span></button><button data-id="me" onclick="go('me')"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1a4.5 4.5 0 0 1 4.5-4.5h5A4.5 4.5 0 0 1 19 19v1"/></svg>我的</button></nav></div><div id="toast" style="display:none;position:fixed;z-index:3000;bottom:85px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:10px 15px;border-radius:12px;font-size:12px"></div>
+<div class="overlay account-overlay" id="profileSettings" role="dialog" aria-modal="true" aria-labelledby="profileEditorTitle">
+  <div class="account-page">
+    <div class="account-page-header">
+      <button type="button" class="account-back" id="closeMyProfile" aria-label="返回我的">‹ 返回</button>
+      <h2 id="profileEditorTitle">编辑资料</h2>
+      <button type="button" class="account-save" id="save">保存</button>
+    </div>
+    <fieldset class="account-fields" id="profileFields">
+      <div class="editor-avatar">
+        <div id="draftProfileFace" class="avatar" aria-hidden="true"></div>
+        <div class="editor-avatar-actions">
+          <button type="button" class="btn" id="choosePhoto">从相册选头像</button>
+          <button type="button" class="btn" id="removePhoto" hidden>移除照片</button>
+        </div>
+        <input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      </div>
+      <p id="avatarReviewNote" class="meta">保存后头像将上传并展示给受邀测试者。</p>
+      <button type="button" class="settings nickname-setting" id="editNickname" hidden><span>昵称</span><span class="nickname-value"><span id="currentNickname"></span> ›</span></button>
+      <label class="editor-bio" for="bio">简介
+        <textarea class="field" id="bio" placeholder="一句话介绍自己" maxlength="36" rows="2"></textarea>
+      </label>
+      <section id="tagEditor" hidden>
+        <div class="tag-title">兴趣标签 <small id="tagCount"></small></div>
+        <div id="tagChoices" class="interest-list"></div>
+        <div class="tag-input"><input class="field" id="customTag" aria-label="自定义标签" placeholder="自定义标签，最多 8 个字" maxlength="16"><button class="btn" type="button" id="addTag">＋ 添加</button></div>
+        <div class="meta" id="tagHint" role="status"></div>
+      </section>
+      <label class="settings">显示年龄<input type="checkbox" id="visible" class="switch"></label>
+      <p id="profileSaveStatus" role="status" hidden></p>
+    </fieldset>
+  </div>
+</div>
+<div class="overlay account-overlay" id="membershipSheet" role="dialog" aria-modal="true" aria-labelledby="membershipTitle">
+  <div class="account-page">
+    <div class="account-page-header">
+      <button type="button" class="account-back" id="closeMembership" aria-label="返回我的">‹ 返回</button>
+      <h2 id="membershipTitle">会员权益</h2>
+    </div>
+    <div class="membership-detail">
+      <section class="membership-plan">
+        <span>月度会员 · 方案预览</span>
+        <div class="my-plan-price"><strong>¥5.9</strong><span> / 30 天</span></div>
+        <p>30 天内不限时畅聊</p>
+      </section>
+      <section class="membership-rules">
+        <h3>内测权益</h3>
+        <dl>
+          <div><dt>免费账号</dt><dd>每日 60 分钟，后台暂停计时，北京时间 00:00 恢复额度。</dd></div>
+          <div><dt>内测会员</dt><dd>会员有效期内不限使用时长。</dd></div>
+        </dl>
+        <p>内测期间由管理员开通，暂未开放付费。</p>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="overlay account-overlay" id="accountSettings" role="dialog" aria-modal="true" aria-labelledby="accountSettingsTitle">
+  <div class="account-page">
+    <div class="account-page-header">
+      <button type="button" class="account-back" id="closeAccountSettings" aria-label="返回我的">‹ 返回</button>
+      <h2 id="accountSettingsTitle">设置</h2>
+    </div>
+<details id="loginAccount" class="card settings-group"><summary>登录账号</summary><div class="settings"><span>退出当前账号</span><button id="exit" class="btn">退出登录</button></div><div id="publishTools" hidden><p class="meta">仅本次内测管理员发布测试包</p><div class="line"><input class="field" id="publishCode" inputmode="numeric" maxlength="10" placeholder="发布授权码"><button class="btn" id="publishRelease">发布测试版</button></div></div></details>
+
+<details class="card settings-group"><summary>关于 NearTalk 0.9.26 · 隐私说明</summary><p>限受邀成年人测试。账号资料、聊天文字、图片和举报保存至管理员清理。退出登录会撤销会话并停止分享。注销和删除数据请联系本轮组织者。举报记录保存在内测服务器，需管理员人工查看。内测文字经过服务器规则审核。图片审核暂未启用；如有不当内容请举报。管理员可查看举报与内测内容，请勿上传个人敏感信息。</p><p>主动开启附近展示后，前台每 3 分钟尝试更新。20 公里内同样开启展示、且与你没有拉黑关系的内测成员可以看到你的头像和约 1 公里网格中心。后台不采集，最后位置最多保留 15 分钟。地图由 OpenStreetMap 提供，会接收网络地址与浏览区域。</p></details>
+  </div>
+</div>
+<div class="overlay" id="panel"><div class="sheet"><div class="avatar" hidden id="panelFace"></div><h3 id="panelTitle"></h3><p id="panelText" style="white-space:pre-wrap"></p><button class="primary" id="yes">确定</button><button class="btn" style="margin-top:10px" onclick="hide('panel')">取消</button></div></div>
+<div class="overlay" id="chatImageSheet"><div class="sheet media-sheet"><div class="sheettop"><b>聊天图片</b><button class="btn" id="closeImage">关闭</button></div><img id="largeChatImage" alt="聊天图片"></div></div>
+<div class="overlay" id="reportSheet"><div class="sheet"><h3>举报用户</h3><p id="reportName"></p><label>举报原因<select class="field" id="reason"><option>骚扰</option><option>诈骗</option><option>不当内容</option><option>冒充他人</option><option>其他</option></select></label><textarea class="field" id="reportNote" maxlength="200" rows="3" placeholder="补充说明（选填，请勿填写隐私信息）"></textarea><button class="primary" id="submitReport">提交举报</button><button class="btn" style="margin-top:10px" onclick="hide('reportSheet')">取消</button></div></div>
+<script>
+let timer
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.display='block';clearTimeout(timer);timer=setTimeout(()=>t.style.display='none',2200)}
+const MESSAGE_SOUND_KEY='neartalk_message_sound_v1';
+let messageSoundEnabled=true,messageAudio;
+try{messageSoundEnabled=localStorage.getItem(MESSAGE_SOUND_KEY)!=='off'}catch(e){}
+document.getElementById('sound-enabled').checked=messageSoundEnabled;try{window.NativeNotice?.sound(messageSoundEnabled)}catch(e){}
+function setMessageSound(enabled){messageSoundEnabled=enabled;try{window.NativeNotice?.sound(enabled)}catch(e){};try{localStorage.setItem(MESSAGE_SOUND_KEY,enabled?'on':'off')}catch(e){}if(!enabled&&window.NativeTone)NativeTone.stop();if(!enabled&&messageAudio){messageAudio.pause();messageAudio.currentTime=0}toast(enabled?'消息提示音已开启':'消息提示音已关闭')}
+function playMessageSound(preview=false){if(!preview&&!messageSoundEnabled)return;try{if(window.NativeTone){NativeTone.ring(!!preview);return}}catch(e){}try{if(!messageAudio){messageAudio=new Audio('./NearTalk_G.wav');messageAudio.preload='none'}messageAudio.currentTime=0;messageAudio.play().catch(()=>{toast('提示音暂时无法播放，请在我的页面重新试听')})}catch(e){toast('提示音暂时无法播放')}}
+let foreground=true;
+function appForeground(on){const was=foreground;foreground=on;if(was!==on)window.ntForeground?.(on);if(!was&&on)window.nearResume?.()}
+document.addEventListener('visibilitychange',()=>window.ntVisibility?.())
+window.addEventListener('pagehide',()=>appForeground(false));
+window.addEventListener('pageshow',()=>appForeground(true));
+function hide(id){if(id==="composer")window.pausePosts?.();document.getElementById(id).classList.remove('show');window.syncAccountSurfaceAccess?.()}function outside(e,id){if(e.target.id===id)hide(id)}
+
+</script><div class="overlay" id="composer" onclick="outside(event,'composer')"><div class="sheet" role="dialog" aria-label="发布动态">
+<div class="sheettop" style="align-items:center"><button class="btn" onclick="hide('composer')">取消</button><b>发布动态</b><button id="postSubmit" class="primary" style="width:auto;padding:9px 19px" disabled>发布</button></div>
+<textarea id="postText" maxlength="500" placeholder="分享此刻的心情…" rows="4" style="font:inherit;width:100%;padding:12px;border:0;background:var(--page);border-radius:14px;resize:none"></textarea>
+<div id="postCount" class="meta" style="text-align:right">0/500</div>
+<div class="postMedia" id="postPreview"></div>
+<div class="actions"><button class="action" id="imageButton">＋ 图片</button><button class="action danger" id="removeMedia" hidden>移除</button></div>
+<input type="file" hidden id="imageInput" accept="image/jpeg,image/png,image/webp">
+<div class="notice" id="postReviewNote">文字必填，可选一张图片（自动压缩）。请勿分享敏感信息。</div></div></div>
+<template id="postTemplate"><article class="card"><div style="display:flex;align-items:center;gap:10px"><div class="avatar"></div><div class="info" style="min-width:0;overflow-wrap:anywhere"><b></b><div class="meta"></div></div><button class="btn">删除</button></div><p style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:15px;margin:12px 0 0"></p><div class="postMedia"></div></article></template>
+<div class="overlay" id="deletePost" onclick="outside(event,'deletePost')"><div class="sheet"><b>删除这条动态？</b><div class="actions"><button class="action" onclick="hide('deletePost')">取消</button><button class="action danger" id="confirmDeletePost">确认删除</button></div></div></div>
+<div class="overlay" id="profileSheet"><div class="sheet social-sheet"><div class="sheettop"><b>个人主页</b><button class="btn" onclick="hide('profileSheet')">关闭</button></div><div id="profileBody"></div><div class="line" id="profileActions"></div><h3 id="profilePostsTitle">TA 的动态</h3><div id="profilePosts"></div><button class="btn" id="profileMore" hidden>加载更多</button></div></div>
+<div class="overlay" id="messageMenu" onclick="outside(event,'messageMenu')" role="dialog" aria-modal="true" aria-labelledby="messageMenuTitle"><div class="sheet conversation-menu"><h3 id="messageMenuTitle">消息操作</h3><button type="button" id="menuRecall" class="conversation-option" hidden>撤回消息</button><button type="button" id="menuDeleteMessage" class="conversation-option danger" hidden>仅为我删除</button><button type="button" class="conversation-option cancel" onclick="hide('messageMenu')">取消</button></div></div>
+<div class="overlay" id="conversationMenu" onclick="outside(event,'conversationMenu')" role="dialog" aria-modal="true" aria-labelledby="conversationMenuName"><div class="sheet conversation-menu"><h3 id="conversationMenuName"></h3><button type="button" id="pinConversation" class="conversation-option">置顶会话</button><button type="button" id="conversationDelete" class="conversation-option danger">删除会话</button><button type="button" id="conversationCancel" class="conversation-option cancel">取消</button></div></div>
+<div class="overlay" id="nicknameSheet" role="dialog" aria-modal="true" aria-labelledby="nicknameTitle"><div class="nickname-page"><div class="nickname-header"><button type="button" id="nicknameCancel" class="nickname-back">‹ 返回</button><h2 id="nicknameTitle">修改昵称</h2><span aria-hidden="true"></span></div><form id="nicknameForm"><div class="nickname-old"><span>当前昵称</span><strong id="nicknameOld"></strong></div><label for="nicknameInput" class="nickname-label">新昵称</label><div class="nickname-field"><input id="nicknameInput" maxlength="32" placeholder="请输入新的昵称" autocomplete="off" enterkeyhint="done"><button type="button" id="nicknameClear" aria-label="清空新昵称" hidden>×</button></div><div class="nickname-meta"><span>2–16 个字符</span><span id="nicknameCount">0/16</span></div><div id="nicknameError" class="nickname-error" role="status" aria-live="polite"></div><button id="nicknameSave" type="submit" class="primary" disabled>保存昵称</button><p class="nickname-note">修改后，新的昵称将展示给其他用户，登录账号不变。</p></form></div></div>
+<div class="overlay" id="commentSheet"><div class="sheet social-sheet"><div class="sheettop"><b id="commentTitle">评论</b><button class="btn" onclick="hide('commentSheet')">关闭</button></div><div id="commentList"></div><form class="line" id="commentForm"><input class="field" id="commentText" maxlength="200" placeholder="写下你的想法…"><button class="primary" style="width:auto">发送</button></form></div></div>
+<div class="overlay" id="contentReport"><div class="sheet"><h3>举报内容</h3><select class="field" id="contentReason"><option>不当内容</option><option>骚扰</option><option>诈骗</option><option>冒充他人</option><option>其他</option></select><textarea class="field" id="contentNote" maxlength="200" rows="3" placeholder="可选：补充原因"></textarea><div class="line"><button class="btn" onclick="hide('contentReport')">取消</button><button class="primary" id="contentReportSubmit">提交举报</button></div></div></div>
+<script src="leaflet.js"></script><script src="nine.js"></script><script src="posts.js"></script></body></html>

@@ -1,0 +1,37 @@
+<div id="ntFull" hidden>
+ <div class="nt-top"><button id="ntBack" aria-label="返回">‹</button><div><strong id="ntTitle"></strong><small id="ntSub"></small></div><button id="roomHi">招呼</button></div>
+ <div id="ntTip" role="status" hidden></div>
+ <div id="ntRoom" hidden>
+  <div class="nt-guide"><strong>小N助手</strong>　所有受邀成员均可进入，无需定位。消息可能在发现页展示，请保护个人隐私。</div>
+  <div id="ntLog"></div>
+  <button type="button" class="btn" id="ntNext" hidden>本页标为已读，查看下一页</button>
+  <form id="ntCompose"><button type="button" id="ntSmile" aria-label="表情">☺︎</button><button hidden type="button" id="ntPhoto" aria-label="选择群聊图片"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="3" width="19" height="18" rx="5"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-5 3 3 5-6 5 6"/></svg></button><input class="field" id="ntText" maxlength="300" placeholder="说点什么…" autocomplete="off" required><button class="btn" id="ntSend">发送</button></form>
+  <div id="ntEmoji" hidden></div>
+  <div id="ntRoomLimit" class="nt-read-only" hidden>
+   <div><strong id="ntRoomReason"></strong><small>仍可收消息、发动态和评论</small></div>
+   <button class="btn" type="button" id="roomBenefits">查看权益</button>
+  </div>
+ </div>
+ <input hidden id="ntPhotoFile" type="file" accept="image/jpeg,image/png,image/webp">
+ <section hidden id="ntPhotoView" role="dialog" aria-modal="true" aria-labelledby="ntPhotoTitle">
+  <strong id="ntPhotoTitle"></strong>
+  <img id="ntPhotoImage" alt="群聊图片">
+  <small>所有受邀成员均可查看，最长保留 24 小时。请保护个人隐私。</small>
+  <div><button class="btn" id="ntPhotoClose">关闭</button><button class="primary" id="ntPhotoSend">发送图片</button></div>
+ </section>
+ <div id="ntAdmin" class="nt-body" hidden>
+  <button id="ntInvite" class="primary">生成成员邀请码</button>
+  <output id="ntCode"></output>
+  <small>仅限已核实的成年受邀者。单次使用，10 分钟有效，多码独立。可在运营中心撤销。</small>
+  <div id="ntCases"></div><div id="ntPeople"></div>
+ </div>
+ <form id="ntBind" class="nt-body" hidden>
+  <p>请记下登录账号 <strong id="ntLogin"></strong>。设置后，换手机或登录过期时可用账号和密码登录。</p>
+  <label>新密码<input type="password" autocomplete="new-password" class="field" id="ntPwd" minlength="10" maxlength="80" placeholder="至少 10 位，需同时有字母和数字" required></label>
+  <label>确认密码<input type="password" autocomplete="new-password" class="field" id="ntPwd2" required></label>
+  <label>年龄（默认隐藏）<input type="number" class="field" id="ntAge" min="18" max="110" required></label>
+  <label>性别<select class="field" id="ntGender"><option value="">保密</option><option>♂</option><option>♀</option></select></label>
+  <label><input type="checkbox" id="ntAdult" required> 我已年满 18 岁并同意内测说明</label>
+  <button class="primary">保存登录信息</button>
+ </form>
+</div>

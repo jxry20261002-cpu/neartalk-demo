@@ -1,0 +1,39 @@
+<div class="nt-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M16.7 13.7A5 5 0 1 1 10.3 7.3M12 12l7-7"/><circle cx="12" cy="12" r="1"/></svg>社交雷达<button id="ntDemoToggle" aria-pressed="false">模拟预览</button></div>
+<section id="ntRadar" aria-label="社交雷达">
+ <div id="ntWindow"><div id="ntField">
+  <svg class="nt-orbit" viewBox="0 0 400 400" aria-hidden="true">
+   <g stroke="#388f83" stroke-opacity=".25" fill="none">
+    <circle cx="200" cy="200" r="172" stroke-dasharray="2 5"/>
+    <circle cx="200" cy="200" r="144"/><circle cx="200" cy="200" r="112"/>
+    <circle cx="200" cy="200" r="80" fill="#fff" fill-opacity=".2"/>
+   </g>
+   <g fill="#50b7a0"><circle cx="69" cy="140" r="3"/><circle cx="263" cy="293" r="3"/><circle cx="327" cy="132" r="3"/><circle cx="188" cy="121" r="2"/></g>
+   <g fill="#52b6a1"><path id="ntSpark" d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10" transform="translate(65 293)"/><path d="M331 50q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11" fill="#fff"/></g>
+  </svg>
+  <div id="ntPulse"></div>
+  <div id="ntCenter" aria-label="我"><span id="ntSelf"></span><b>我</b></div>
+  <div id="ntDots"></div>
+  <div id="ntLabels" aria-hidden="true"></div>
+ </div></div>
+ <div class="nt-tools">
+  <div id="ntTotal"></div>
+  <div id="ntSizes" hidden role="group" aria-label="模拟人数"><button value="5">5人</button><button value="30">30人</button><button value="80">80人</button></div>
+  <button id="ntMore" hidden><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/></svg>换一批</button>
+ </div>
+ <div id="ntScale">
+  <fieldset id="ntRangeBox" aria-label="雷达范围，单位公里">
+   <button data-km="2" aria-pressed="false" aria-label="2 公里">2</button>
+   <button data-km="5" aria-pressed="false" aria-label="5 公里">5</button>
+   <button data-km="10" aria-pressed="false" aria-label="10 公里">10</button>
+   <button data-km="20" aria-pressed="true" aria-label="20 公里">20</button>
+  </fieldset>
+ <button id="ntHome" aria-label="回中"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>回中</button>
+ <div><button id="ntMinus" aria-label="缩小">−</button><button id="ntPlus" aria-label="放大">+</button></div>
+ </div>
+ <div id="ntContact" hidden>
+  <button id="ntBio"><span id="ntMini"></span><span><strong id="ntName"></strong><small id="ntDist"></small><span id="ntAbout"></span></span></button>
+  <button id="ntHello"><svg viewBox="0 0 24 24"><path d="M21 11a9 8 0 0 1-10 8l-6 2 1-4A9 8 0 1 1 21 11Z"/><path d="M9 11q3 4 6 0"/></svg><span>打招呼</span></button>
+ </div>
+ <div id="ntQuiet"><div><strong id="ntQuietTitle"></strong><span id="ntHint"></span></div><button id="ntTry"></button></div>
+</section>
+<div id="ntGuide">双指缩放 · 拖动查看 · 头像方向仅为示意</div>
