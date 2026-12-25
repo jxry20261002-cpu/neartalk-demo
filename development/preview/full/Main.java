@@ -202,7 +202,7 @@ public class Main extends android.app.Activity {
  android.content.SharedPreferences prefs;
  final ExecutorService worker=Executors.newSingleThreadExecutor();
  static final String HOST="__HOST__";
- private static final String PIN="__PIN__";
+ private static final String PIN="__PIN__",NEXT_PIN="__NEXT_PIN__";
  public void onCreate(android.os.Bundle state){
   super.onCreate(state);
   channels(this);target=getIntent().getIntExtra("conversation",-1);
@@ -236,7 +236,7 @@ public class Main extends android.app.Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.52");
+  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.53");
   web.addJavascriptInterface(new Geo(),"Geo");
   web.addJavascriptInterface(new VoiceBridge(),"NativeVoice");
   web.addJavascriptInterface(new NoticeBridge(),"NativeNotice");
@@ -286,7 +286,7 @@ public class Main extends android.app.Activity {
       byte[] bytes=MessageDigest.getInstance("SHA-256").digest(c[0].getEncoded());
       StringBuilder digest=new StringBuilder();
       for(byte b:bytes)digest.append(String.format(java.util.Locale.ROOT,"%02X",b&255));
-      if(!PIN.equals(digest.toString()))throw new CertificateException();
+      if(!NoticeState.acceptsPin(PIN,NEXT_PIN,digest.toString()))throw new CertificateException();
      }catch(Exception e){throw new CertificateException(e);}
     }
    };
@@ -377,7 +377,7 @@ public class Main extends android.app.Activity {
      .setPingInterval(18000).addListener(new WebSocketAdapter(){
      public void onTextMessage(WebSocket s,String msg){
       handler.post(()->{
-       if(s!=socket)return;
+       if(s!=socket||!session.equals(context.getSharedPreferences("device",0).getString("session",null)))return;
        failures=0;ready=true;
        try{
         JSONObject event=new JSONObject(msg);
@@ -555,7 +555,7 @@ public class Main extends android.app.Activity {
   int count=a.getInt("count_"+from,0)+1;
   a.edit().putLong("seq_"+from,seq).putInt("count_"+from,count)
    .putLong(visible==null?"background":"foreground",System.currentTimeMillis()).apply();
-  postUnread(c,from,count);
+  postUnread(c,from,count,true);
   badge(c);
  }
  // Snapshot follows the authenticated ready event and precedes live events.
@@ -583,23 +583,24 @@ public class Main extends android.app.Activity {
    int from=e.getKey();JSONObject row=e.getValue();
    long seq=row.getLong("seq"),prev=a.getLong("seq_"+from,0);
    int count=row.getInt("unread"),oldCount=a.getInt("count_"+from,0);
-   if(seq<prev)continue;
-   if(seq==prev){
-    // A conversation cleared locally while its read receipt is in flight
-    // must not be resurrected or ring again by an identical reconnect.
-    if(oldCount>0&&oldCount!=count)a.edit().putInt("count_"+from,count).apply();
+   int decision=NoticeState.reconcile(prev,oldCount,seq,count);
+   if(decision==NoticeState.IGNORE)continue;
+   if(decision==NoticeState.SILENT){
+    a.edit().putInt("count_"+from,count).apply();
+    for(android.service.notification.StatusBarNotification active:nm.getActiveNotifications())
+     if(active.getId()==500+from){postUnread(c,from,count,false);break;}
     continue;
    }
    a.edit().putLong("seq_"+from,seq).putInt("count_"+from,count)
     .putLong(visible==null?"background":"foreground",System.currentTimeMillis()).apply();
-   postUnread(c,from,count);
+   postUnread(c,from,count,true);
   }
   badge(c);
  }
- static void postUnread(Context c,int from,int count){
+ static void postUnread(Context c,int from,int count,boolean alert){
   if(!allowed(c))return;
   Notification n=new Notification.Builder(c,chatId(c)).setSmallIcon(icon(c))
-   .setOnlyAlertOnce(false).setContentTitle("NearTalk").setContentText((from==0?"附近热聊·长清 01厅":from==LILAC?"附近热聊·长清 02厅":"私聊")+" · "+count+" 条未读")
+   .setOnlyAlertOnce(!alert).setContentTitle("NearTalk").setContentText((from==0?"附近热聊·长清 01厅":from==LILAC?"附近热聊·长清 02厅":"私聊")+" · "+count+" 条未读")
    .setNumber(count).setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE)
    .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open(c,from)).build();
   c.getSystemService(NotificationManager.class).notify(500+from,n);
@@ -610,11 +611,13 @@ public class Main extends android.app.Activity {
    if(visible!=this||from<0||(from>200&&from!=LILAC))return;
    SharedPreferences a=stats(this);
    long latest=a.getLong("seq_"+from,0);
-   if(seq<latest||a.getInt("count_"+from,0)==0)return;
+   if(seq<=0||seq<latest)return;
+   if(seq>latest)a.edit().putLong("seq_"+from,seq).apply();
+   if(a.getInt("count_"+from,0)==0)return;
    a.edit().remove("count_"+from).apply();badge(this);
    // Let a foreground notification ring; never cancel newer arrivals.
    handler.postDelayed(()->{
-    if(a.getLong("seq_"+from,0)==latest&&a.getInt("count_"+from,0)==0)
+    if(a.getLong("seq_"+from,0)==seq&&a.getInt("count_"+from,0)==0)
      getSystemService(NotificationManager.class).cancel(500+from);
    },2200);
   });
@@ -724,6 +727,8 @@ public class Main extends android.app.Activity {
  @JavascriptInterface public synchronized int takeTarget(){int t=target;target=-1;return t;}
  @JavascriptInterface public void listen(){runOnUiThread(this::enable);}
  @JavascriptInterface public boolean connected(){return stream.ready;}
+ @JavascriptInterface public String loadDraft(String peer){return DraftVault.access(this,peer,null);}
+ @JavascriptInterface public void saveDraft(String peer,String value){if(value!=null)DraftVault.access(this,peer,value);}
  @JavascriptInterface public boolean paired(){return prefs.contains("session");}
  public class NoticeBridge {
   @JavascriptInterface public boolean enabled(){return backgroundEnabled();}
@@ -772,6 +777,7 @@ public class Main extends android.app.Activity {
      if(login){
       String session=new JSONObject(result).getString("session");
       if(!session.matches("[a-f0-9]{64}"))throw new IOException();
+      DraftVault.clear(this);
       prefs.edit().putString("session",session).commit();
       runOnUiThread(()->{stream.stop();resetAlerts(this);if(visible==this)enable();});
       result="{\"ok\":true}";
@@ -779,6 +785,7 @@ public class Main extends android.app.Activity {
     }
     if(!login&&(status==401||status==423||op.equals("logout")&&status==200)){
      prefs.edit().remove("session").commit();
+     DraftVault.clear(this);
      runOnUiThread(()->{stream.stop();stopService(new Intent(this,ReceiverService.class));resetAlerts(this);});
     }
    }catch(SSLException ex){result="495";}catch(java.net.SocketException|EOFException ex){result="598";}catch(Exception e){result="503";}finally{if(conn!=null)conn.disconnect();}
@@ -814,4 +821,3 @@ public class Main extends android.app.Activity {
   }}
  protected void onDestroy(){if(visible==this)visible=null;if(receiver==null&&visible==null)stream.stop();cancelArea();postLookup.shutdownNow();worker.shutdown();if(web!=null)web.destroy();super.onDestroy();}
 }
-

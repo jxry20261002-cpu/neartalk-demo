@@ -19,7 +19,7 @@ edit('index.html',[
  ['每日 60 分钟 · 零点恢复','前台累计 60 分钟 · 零点恢复'],
  ['每日 60 分钟，后台暂停计时，北京时间 00:00 恢复额度。','每天累计前台使用 60 分钟，浏览和停留也计时。切到后台或锁屏暂停，北京时间 00:00 重置。'],
  ['<div><dt>内测会员</dt><dd>会员有效期内不限使用时长。</dd></div>', '<div><dt>用完后</dt><dd>暂停发送私信、群消息和打招呼。仍可接收和阅读消息、浏览附近、发动态、点赞和评论。</dd></div><div><dt>内测会员</dt><dd>有效期内不限时畅聊。会员到期后，恢复当天剩余的免费时长。</dd></div>'],
- [/0\.9\.26/g,'0.9.52'],['15 分钟内有效','10 分钟内有效'],['输入 10 位数字','输入 8 位数字'],['maxlength="10" placeholder="输入 8 位','maxlength="8" placeholder="输入 8 位'],
+ [/0\.9\.26/g,'0.9.53'],['15 分钟内有效','10 分钟内有效'],['输入 10 位数字','输入 8 位数字'],['maxlength="10" placeholder="输入 8 位','maxlength="8" placeholder="输入 8 位'],
  ['<h1 id="title">', '<button type="button" id="welcomeUpdate" class="btn">检查内测更新</button><h1 id="title">'],['搜索联系人和会话','搜索昵称或 NT 号'],['<div id="conversations"', '<button id="roomInbox" class="nt-entry">附近群聊 01 <span id="roomUnread"></span><i>›</i></button><div id="conversations"'],
  ['<summary>登录账号</summary>','<summary>登录账号</summary><p id="ntAccount" class="meta"></p>'],
  ['<span id="profileBio"', '<span class="nt-number" id="ntNumber"></span><span id="profileBio"'],
@@ -31,6 +31,28 @@ edit('index.html',[
  [/function playMessageSound\(preview=false\).*?\n/,'function playMessageSound(preview=false){if(preview)window.Lab?.alertAction(1)}\n']
 ])
 edit('nine.js',[
+ ["function openChat(id){",`function cachePrivateDraft(peer,value){
+  if(!peer)return
+  chatState(peer).draft=value
+  window.Lab?.saveDraft?.('d'+peer,value)
+ }
+ let pendingDraft
+ function flushComposer(){
+  clearTimeout(pendingDraft)
+  if(selected)cachePrivateDraft(selected,$('msg').value)
+ }
+ $('msg').addEventListener('input',()=>{
+  clearTimeout(pendingDraft)
+  pendingDraft=setTimeout(flushComposer,240)
+ })
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushComposer()})
+ window.addEventListener('pagehide',flushComposer)
+ function openChat(id){`],
+ [/if\(selected\)chatState\(selected\)\.draft=\$\('msg'\)\.value/g,"flushComposer()"],
+ ["$('msg').value=chatState(id).draft","$('msg').value=chatState(id).draft||window.Lab?.loadDraft?.('d'+id)||''"],
+ ["if(st){st.outbox.clear();st.draft=''}","if(st){st.outbox.clear();st.draft=''};window.Lab?.saveDraft?.('d'+peer,'')"],
+ ["$('msg').value='';st.draft='';paintComposer()", "$('msg').value='';cachePrivateDraft(peer,'');paintComposer()"],
+ ["input.setRangeText(em,start,end,'end')","input.setRangeText(em,start,end,'end');input.dispatchEvent(new Event('input'))"],
  ['sec<=16?Math.max(1,Math.ceil(sec))','sec<=31?Math.min(30,Math.max(1,Math.ceil(sec)))'],
  ['seconds=Math.min(15,Math.floor((Date.now()-','seconds=Math.min(30,Math.floor(((h.ended||Date.now())-'],
  ["toast(hints[e]||'发送失败，点击重试')","toast(e===422&&item.kind==='voice'?'今日已发送 30 条语音，明天再试':hints[e]||'发送失败，点击重试')"],

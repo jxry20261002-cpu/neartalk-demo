@@ -19,7 +19,7 @@ node preview/full/tests/splash.cjs "$assets"
 node preview/full/check.cjs "$assets" "$service/lab/release.cjs"
 echo '::endgroup::'
 echo '::group::Offline delivery and duplicate suppression'
-NT_RECOVERY_ONLY=1 node preview/full/check.cjs "$assets" "$service/lab/release.cjs" | tee "$work/recovery"
+NT_REQUIRE_UNREAD=1 NT_RECOVERY_ONLY=1 node preview/full/check.cjs "$assets" "$service/lab/release.cjs" | tee "$work/recovery"
 if grep -q 'OBSERVED reconnect: .* = [012] of 3' "$work/recovery"; then
   echo '::warning::断线后同步结果完整，但 1.2 秒内后台补发事件不足三条，待核实真机提醒'
   if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo 'reminders=review' >> "$GITHUB_OUTPUT"; fi
