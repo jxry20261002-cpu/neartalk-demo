@@ -2,7 +2,9 @@
   "name": "neartalk-development",
   "private": true,
   "scripts": {
-    "test": "bash check.sh"
+    "test": "bash check.sh",
+    "design:check": "node design/check.cjs && bash design/render.sh",
+    "design:fix": "node design/check.cjs --fix && npm run design:check"
   },
   "devDependencies": {
     "eslint": "10.17.0",

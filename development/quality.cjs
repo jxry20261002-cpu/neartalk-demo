@@ -13,7 +13,7 @@ async function run(){
  const lint=new ESLint({overrideConfigFile:true,overrideConfig:{rules}})
  let count=0,errors=0
  const lab=path.join(process.env.NT_SERVICE||'../service','lab')
- const files=fs.globSync(['app/assets/*.js','preview/**/*.js','preview/**/*.cjs','*.cjs'])
+ const files=fs.globSync(['app/assets/*.js','preview/**/*.js','preview/**/*.cjs','design/*.cjs','*.cjs'])
  for(const name of fs.readdirSync(lab))if(name.endsWith('.cjs')&&name!=='release.cjs')files.push(path.join(lab,name))
  for(const file of files.sort()){
   const [result]=await lint.lintText(fs.readFileSync(file,'utf8'),{filePath:path.basename(file)})

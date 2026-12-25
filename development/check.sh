@@ -25,3 +25,7 @@ if grep -q 'OBSERVED reconnect: .* = [012] of 3' "$work/recovery"; then
   if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo 'reminders=review' >> "$GITHUB_OUTPUT"; fi
 fi
 echo '::endgroup::'
+echo '::group::Design tokens and screenshots from packaged assets'
+node design/check.cjs
+bash design/render.sh "$assets"
+echo '::endgroup::'

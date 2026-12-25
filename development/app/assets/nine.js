@@ -726,7 +726,16 @@ function render(d){
  let nativeAnnounced=false
  if(foreground&&!document.hidden){
   try{nativeAnnounced=NativeNotice.displayed(d.latestIncoming||0)}catch{}
-  if((lastIncoming!==null&&d.latestIncoming>lastIncoming)||(first&&unread>0)){toast(first?'有 '+unread+' 条未读消息':'收到新消息');if(!nativeAnnounced)playMessageSound()}
+  if((lastIncoming!==null&&d.latestIncoming>lastIncoming)||(first&&unread>0)){
+    const notice=document.getElementById('nearNotice')
+    if(notice&&document.querySelector('#shell.nt-wide #near.active')&&innerHeight>500){
+      notice.hidden=false
+      notice.textContent=first?Math.min(unread,99)+(unread>99?'+':'')+' 条未读':'收到新消息'
+      clearTimeout(notice.dismissTimer)
+      notice.dismissTimer=setTimeout(()=>{notice.hidden=true;notice.textContent=''},2200)
+    }else toast(first?'有 '+unread+' 条未读消息':'收到新消息')
+    if(!nativeAnnounced)playMessageSound()
+  }
  }
  lastIncoming=Math.max(lastIncoming||0,d.latestIncoming)
  renderChat();renderBlocks();updateQuotaUI();geoLabel();renderMap();mapPerson(d);ntNotifyStatus();ntOpenNotification();window.socialVisibilityChanged?.()

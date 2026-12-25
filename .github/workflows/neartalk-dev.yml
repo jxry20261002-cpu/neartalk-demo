@@ -4,6 +4,10 @@ on:
     branches: [main, 'dev/**', 'codex/**', ntlab03]
     paths:
       - 'development/**'
+      - 'DESIGN.md'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - '.agents/skills/neartalk-design/**'
       - 'lab/**'
       - '.github/workflows/neartalk-dev.yml'
       - '.github/dependabot.yml'
@@ -54,7 +58,7 @@ jobs:
       - name: 静态代码检查
         id: quality
         working-directory: development
-        run: node quality.cjs
+        run: node quality.cjs && node design/check.cjs
       - name: 服务端构建与隔离回归
         id: lab
         working-directory: service
@@ -63,6 +67,13 @@ jobs:
         id: android
         working-directory: development
         run: npm test
+      - name: 记录截图检查结果
+        if: always()
+        working-directory: development
+        run: |
+          if [ -f build/visual/report.json ]; then
+            node -e "const {report,failures}=require('./build/visual/report.json'); console.log('界面截图 ' + report.length + ' 张，布局异常 ' + failures.length + ' 项。')" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: 依赖风险检查
         id: audit
         if: always() && !cancelled()
