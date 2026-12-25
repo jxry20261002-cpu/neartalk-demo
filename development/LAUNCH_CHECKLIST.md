@@ -1,40 +1,35 @@
-# NearTalk launch hardening (0.9.52 lab baseline)
- 
-This change is a development candidate, not a production release. Do not merge the
-ntlab03 service change without explicit authorization: that branch deploys to
-the lab. Preserve package/signing identity and existing data. The existing
-lab app offers optional unread snapshot recovery over the authenticated WSS
-connection (X-NearTalk-Unread: 1); the service sends ready, then an unread
-metadata frame, and then live events. Older clients keep their original
-protocol. An older service remains usable but cannot recover background alerts.
- 
-## Acceptance
-- [ ] Isolated server CI and Android build, including the new unread snapshot
-      tests. The server-side regression must cover both rooms, private
-      isolation, block/delete/read/expiry, reconnect and send retries.
-- [ ] Two real phones: lock one, disconnect it, send private and both room
-      messages, reconnect using a different mobile network, compare unread,
-      notifications, sounds and badges; repeat the reconnect, acknowledge a
-      conversation, then reconnect again. No duplicate alert for a previously
-      seen sequence. Verify Huawei and Samsung separately, including system
-      notification permission and disabled background receiving.
-- [ ] Render and inspect all pages at 320 / 360 / 390 / 430 dp; short height,
-      large font, keyboard and TalkBack. Keep the current radar and colours
-      pending product-owner approval; do not automatically restore older UI.
- 
-## Launch blockers not solved by this patch
-- Lab limits: 200 accounts, 768 connections, 100 authenticated requests/second,
-  200 delta baselines, full peer-list queries. Target 5,000 simultaneous users
-  requires separate capacity architecture, paginated / spatially scoped
-  discovery, bounded per-user cache, realistic HTTP/WSS load tests and measured
-  budgets. Do not simply raise caps or remove rate-limiting.
-- Image moderation is off. Decide between integrating an approved moderation
-  service, an operational human review queue with SLA, or pausing new uploads
-  until moderation is available. Preserve existing pictures.
-- Account exit currently opens an operator-review ticket. Decide treatment of
-  shared conversations, user-owned content, safety evidence and backups, then
-  implement verified erasure/anonymization, session revocation, audit trail,
-  and completion feedback. No automatic real-account deletion in this patch.
-- Publication identity, production registration, privacy and terms, store
-  distribution/signing, backup restoration, monitoring and rollout remain
-  separate release gates.
+# NearTalk 0.9.52 联调与上线验收
+
+本分支仅用于集成验证。Android 客户端取自 [PR #9](https://github.com/jxry20261002-cpu/neartalk-demo/pull/9) 的 c428487，服务端 lab 取自 [PR #8](https://github.com/jxry20261002-cpu/neartalk-demo/pull/8) 的 31faff3。两端共用的 server 目录完全相同。正式变更仍从各自 PR 审查，本分支不直接合并到发布分支。
+
+## 已整合的功能
+
+- 断网重连后，在已认证的连接上同步各会话未读数和最新消息编号。只传元数据。私聊和两个大厅分别核对，按消息编号去重。保留旧客户端连接方式。
+- 私聊通知直接查找接收方连接。群聊仍检查拉黑、账号状态和大厅权限。
+- 沿用当前深绿界面、四栏导航、距离雷达和在线状态点。仅主动开启后展示距离档位。保留年龄隐藏、举报、拉黑和消息操作。
+- 每日前台累计 60 分钟，后台暂停，北京时间零点重置。时长耗尽后仍可阅读、发布动态和评论。会员仍由内测管理员开通。
+
+## 联调方法
+
+按 development/README.md 准备 Node 24、Android SDK、Java 和 Chrome。在干净检出目录执行以下命令。
+
+```sh
+cd development
+npm ci --ignore-scripts --no-audit --no-fund
+npm test
+```
+
+测试会复制本分支的 lab 和 server 到临时目录，运行独立数据库、回环 TLS、服务端回归、Android 未签名构建、移动视口与断线重连测试。工作流前置步骤仍检查原 ntlab03，配套验证以 Android 步骤中 Paired lab service and client checks 和后续重连断言为准。缺少未读恢复能力、旧快照被误用、重复补发或未读数不匹配均应失败。
+
+## 正式上线前待验收
+
+| 项目 | 验收条件 |
+| --- | --- |
+| 通知 | 三星和华为分别锁屏、断网、私聊及两厅各发消息、切网重连。核对角标、铃声、点击跳转、已读清零、再次重连不重复提醒，以及关闭后台提醒后的表现。 |
+| 界面 | 320、360、390、430 dp 下检查四栏、聊天和设置，覆盖大字、软键盘、短屏、拒绝定位、断网及空数据。雷达方向随机，不能暗示真实方向。 |
+| 容量 | 当前内测限制为 200 个账号、768 条连接、每秒 100 次受限请求和 200 份增量缓存。先拆分附近、联系人、会话查询并分页，限制缓存与群聊广播开销。在独立环境分 500、1000、5000 在线压测，记录延迟、错误率、数据库等待、内存及带宽。尚无 5000 在线达标结论。 |
+| 图片 | 当前未启用审核。待确定服务商或人工审核流程，覆盖头像、动态、私聊及群聊，验证审核失败、超时、重试和申诉。 |
+| 注销 | 已有申请、撤销和人工核验。待明确对方聊天记录、举报证据和备份保留规则，补齐撤销会话、清理资料、处理反馈和审计。 |
+| 发布 | 确认正式主体、协议、隐私说明、注册方式、包名和签名。先做备份恢复演练、覆盖安装和小范围验证，再按授权分批发布。 |
+
+联调通过不代表生产发布。当前不改变注册上限、图片策略、数据删除规则或付费方式。合并 ntlab03 可能触发部署，需另行确认。

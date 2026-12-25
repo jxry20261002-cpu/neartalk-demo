@@ -52,9 +52,12 @@ module.exports=async({ca,tokens,proc})=>{
   const done=once(socket,'close')
   socket.terminate();await done
   for(let i=0;i<3;i++)await deliver(i,'离线消息'+i)
+  snapshots.length=0
   const supportsRecovery=await connect('127.0.0.3')
+  if(process.env.NT_REQUIRE_UNREAD==='1')assert(supportsRecovery,'paired service did not advertise unread recovery')
   await wait(1200)
   if(supportsRecovery){
+   assert.equal(snapshots.length,1,'expected one fresh unread snapshot')
    const rows=snapshots.at(-1)
    assert(rows,'server advertised recovery without a snapshot')
    assert.deepEqual([1,0,-1].map(peer=>rows.find(r=>r.peer===peer)?.unread||0),before.map(n=>n+1))

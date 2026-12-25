@@ -6,6 +6,17 @@ service=$(realpath "${NT_SERVICE:-../service}")
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 export TMPDIR=$work
+# Dedicated paired integration branch only. Run in a disposable copy.
+service="$work/paired"
+mkdir "$service"
+cp -R ../lab ../server "$service/"
+export NT_SERVICE="$service"
+export NT_REQUIRE_UNREAD=1
+echo '::group::Paired lab service and client checks'
+(cd "$service" && GITHUB_SHA=31faff3b2dc0e5ae4554ca68ab0f725377a610e4 bash lab/bundle.sh && bash lab/test.sh)
+node quality.cjs
+npm audit --prefix "$service/lab" --audit-level=high
+echo '::endgroup::'
 export NODE_PATH="$service/lab/node_modules${NODE_PATH:+:$NODE_PATH}" NT_SQLITE_44=1
 export CHROME_BIN=${CHROME_BIN:-$(command -v google-chrome || command -v chromium)}
 test -x "$CHROME_BIN"
