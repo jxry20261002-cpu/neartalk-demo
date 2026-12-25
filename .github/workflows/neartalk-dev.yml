@@ -1,0 +1,121 @@
+name: NearTalk 开发验证
+on:
+  push:
+    branches: [main, 'dev/**', 'codex/**', ntlab03]
+    paths:
+      - 'development/**'
+      - 'lab/**'
+      - '.github/workflows/neartalk-dev.yml'
+      - '.github/dependabot.yml'
+  pull_request:
+    branches: [main, ntlab03]
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: dev-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'jxry20261002-cpu/neartalk-demo'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    permissions:
+      contents: read
+    outputs:
+      reminders: ${{ steps.android.outputs.reminders }}
+    steps:
+      - name: 客户端代码
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ (github.base_ref == 'ntlab03' || github.ref == 'refs/heads/ntlab03') && 'main' || github.sha }}
+          persist-credentials: false
+      - name: 服务端代码（仅隔离测试）
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: service
+          ref: ${{ (github.base_ref == 'ntlab03' || github.ref == 'refs/heads/ntlab03') && github.sha || 'ntlab03' }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: 准备工具及固定依赖
+        run: |
+          set -euo pipefail
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/d8" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+          npm ci --prefix development --ignore-scripts --no-audit --no-fund
+          echo "客户端 $(git rev-parse --short HEAD) · 内测服务 $(git -C service rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - name: 静态代码检查
+        id: quality
+        working-directory: development
+        run: node quality.cjs
+      - name: 服务端构建与隔离回归
+        id: lab
+        working-directory: service
+        run: bash lab/bundle.sh && bash lab/test.sh
+      - name: Android 编译、断点续传、多尺寸 UI 和消息重连
+        id: android
+        working-directory: development
+        run: npm test
+      - name: 依赖风险检查
+        id: audit
+        if: always() && !cancelled()
+        run: |
+          npm audit --prefix development --audit-level=high
+          npm audit --prefix service/lab --audit-level=high
+      - name: 生成开发报告
+        if: always()
+        run: |
+          {
+            echo '## NearTalk 开发验证'
+            echo '|项目|结果|'
+            echo '|---|---|'
+            echo '|静态检查|${{ steps.quality.outcome }}|'
+            echo '|隔离服务|${{ steps.lab.outcome }}|'
+            echo '|Android 构建及交互|${{ steps.android.outcome }}|'
+            echo '|依赖检查|${{ steps.audit.outcome }}|'
+            echo
+            echo '未签名临时包，未上传。模拟 Android 桥接和独立数据库，未连接测试服，未验证真机系统通知。'
+            if [[ "${{ steps.android.outputs.reminders }}" == review ]]; then
+              echo '建议复核断线重连后的后台提醒。消息已同步，观察期内实时补发不足。'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+  track:
+    needs: verify
+    if: >-
+      always() && !cancelled() && github.repository == 'jxry20261002-cpu/neartalk-demo' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      (needs.verify.result == 'failure' || needs.verify.outputs.reminders == 'review')
+    permissions:
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    concurrency: neartalk-dev-issues
+    steps:
+      - name: 记录未解决的问题（只写类别和公开运行链接）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.verify.result }}
+          REMINDERS: ${{ needs.verify.outputs.reminders }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/issues"
+          gh api --paginate "$endpoint?state=open&per_page=100" --jq '.[] | select(.user.login=="github-actions[bot]" and (has("pull_request")|not)) | .title' > current
+          record() {
+            if grep -Fxq "$1" current; then return; fi
+            gh api -X POST "$endpoint" -f "title=$1" -f "body=$2
+
+          [查看隔离测试]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)" --jq '.html_url'
+          }
+          if [[ "$RESULT" == failure ]]; then
+            record '开发验证未通过 · 需排查' '请按失败步骤定位原因，复测通过后人工关闭。'
+          fi
+          if [[ "$REMINDERS" == review ]]; then
+            record '断线重连后的后台消息提醒 · 待真机验证' '隔离测试已找回消息，但 1.2 秒内收到的补发事件少于预期。请核对两台手机锁屏和切网后的未读、铃声与角标。'
+          fi
