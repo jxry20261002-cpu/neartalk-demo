@@ -105,6 +105,8 @@ function rpc(t,op,props={},expected=200,path='/full'){
  assert.deepEqual(preview.roomPreview,{id:1,text:'欢迎到来'})
  assert.equal(preview.roomUnread,1)
  assert.equal((await rpc(b,'sync')).roomUnread,1)
+ // Keep this sequential feature suite below the unmodified 100 requests/s lab cap.
+ await new Promise(resolve=>setTimeout(resolve,1050))
  const lilac={roomId:2,campus:true}
  const both={campus:true,roomPreview:true}
  await rpc(b,'room',{roomId:3},400)
