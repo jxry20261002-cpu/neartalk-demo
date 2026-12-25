@@ -183,7 +183,7 @@ function mount(host,bridge,close,demo=false){
  }
  function members(){
   const rows=data.members.filter(m=>(fmtId(m.id)+m.name).toLowerCase().includes(query.toLowerCase())&&(!filter||[false,m.online,m.vip,m.suspended,m.used>=3600000][filter]))
-  return (rows.length>200?'<p class="sub">显示前 200 位，可按昵称或编号查找其他成员。</p>':'')+table(['成员','当前状态','实时连接','今日免费已用','会员至','版本','管理'],rows.slice(0,200).map(m=>['<b>'+esc(m.name)+'</b><br><small>'+fmtId(m.id)+'</small>',m.suspended?tag('暂停','warn'):m.online?tag('在线'):tag('离线','gray'),m.connected?'已连接':'—',Math.floor(m.used/60000)+' 分钟',m.vip?date(m.expiry):'—',m.build===85?'0.9.53':m.build===84?'0.9.52':m.build===83?'0.9.51':m.build===82?'0.9.50':m.build===77?'0.9.45':m.build===76?'0.9.44':m.build===75?'0.9.43':m.build===74?'0.9.42':m.build===73?'0.9.41':m.build===72?'0.9.40':m.build===70?'双群旧版':'未知',m.id===1?'管理员':btn('管理','user',m.id)]))
+  return (rows.length>200?'<p class="sub">显示前 200 位，可按昵称或编号查找其他成员。</p>':'')+table(['成员','当前状态','实时连接','今日免费已用','会员至','版本','管理'],rows.slice(0,200).map(m=>['<b>'+esc(m.name)+'</b><br><small>'+fmtId(m.id)+'</small>',m.suspended?tag('暂停','warn'):m.online?tag('在线'):tag('离线','gray'),m.connected?'已连接':'—',Math.floor(m.used/60000)+' 分钟',m.vip?date(m.expiry):'—',m.build===86?'0.9.54':m.build===85?'0.9.53':m.build===84?'0.9.52':m.build===83?'0.9.51':m.build===82?'0.9.50':m.build===77?'0.9.45':m.build===76?'0.9.44':m.build===75?'0.9.43':m.build===74?'0.9.42':m.build===73?'0.9.41':m.build===72?'0.9.40':m.build===70?'双群旧版':'未知',m.id===1?'管理员':btn('管理','user',m.id)]))
  }
  const versionLabel=()=>esc(data.version)
  function content(){

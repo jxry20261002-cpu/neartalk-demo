@@ -19,7 +19,7 @@ edit('index.html',[
  ['每日 60 分钟 · 零点恢复','前台累计 60 分钟 · 零点恢复'],
  ['每日 60 分钟，后台暂停计时，北京时间 00:00 恢复额度。','每天累计前台使用 60 分钟，浏览和停留也计时。切到后台或锁屏暂停，北京时间 00:00 重置。'],
  ['<div><dt>内测会员</dt><dd>会员有效期内不限使用时长。</dd></div>', '<div><dt>用完后</dt><dd>暂停发送私信、群消息和打招呼。仍可接收和阅读消息、浏览附近、发动态、点赞和评论。</dd></div><div><dt>内测会员</dt><dd>有效期内不限时畅聊。会员到期后，恢复当天剩余的免费时长。</dd></div>'],
- [/0\.9\.26/g,'0.9.53'],['15 分钟内有效','10 分钟内有效'],['输入 10 位数字','输入 8 位数字'],['maxlength="10" placeholder="输入 8 位','maxlength="8" placeholder="输入 8 位'],
+ [/0\.9\.26/g,'0.9.54'],['15 分钟内有效','10 分钟内有效'],['输入 10 位数字','输入 8 位数字'],['maxlength="10" placeholder="输入 8 位','maxlength="8" placeholder="输入 8 位'],
  ['<h1 id="title">', '<button type="button" id="welcomeUpdate" class="btn">检查内测更新</button><h1 id="title">'],['搜索联系人和会话','搜索昵称或 NT 号'],['<div id="conversations"', '<button id="roomInbox" class="nt-entry">附近群聊 01 <span id="roomUnread"></span><i>›</i></button><div id="conversations"'],
  ['<summary>登录账号</summary>','<summary>登录账号</summary><p id="ntAccount" class="meta"></p>'],
  ['<span id="profileBio"', '<span class="nt-number" id="ntNumber"></span><span id="profileBio"'],
