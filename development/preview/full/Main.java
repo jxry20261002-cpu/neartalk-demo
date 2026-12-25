@@ -373,7 +373,7 @@ public class Main extends android.app.Activity {
    String session=context.getSharedPreferences("device",0).getString("session",null);
    if(session==null)return;
    try{
-    socket=client.createSocket("wss://"+HOST+":18443/events").addHeader("X-NearTalk-Rooms","2").addHeader("Authorization","Bearer "+session)
+    socket=client.createSocket("wss://"+HOST+":18443/events").addHeader("X-NearTalk-Rooms","2").addHeader("X-NearTalk-Unread","1").addHeader("Authorization","Bearer "+session)
      .setPingInterval(18000).addListener(new WebSocketAdapter(){
      public void onTextMessage(WebSocket s,String msg){
       handler.post(()->{
@@ -382,6 +382,7 @@ public class Main extends android.app.Activity {
        try{
         JSONObject event=new JSONObject(msg);
         if("message".equals(event.getString("type")))received(context,event.getJSONObject("msg"));
+        else if("unread".equals(event.getString("type")))recoverUnread(context,event.getJSONArray("rows"));
        }catch(Exception ignored){record(context,"alertError");}
        if(visible!=null)visible.web.evaluateJavascript("window.streamEvent&&streamEvent(JSON.parse("+JSONObject.quote(msg)+"))",null);
       });
@@ -554,13 +555,55 @@ public class Main extends android.app.Activity {
   int count=a.getInt("count_"+from,0)+1;
   a.edit().putLong("seq_"+from,seq).putInt("count_"+from,count)
    .putLong(visible==null?"background":"foreground",System.currentTimeMillis()).apply();
+  postUnread(c,from,count);
+  badge(c);
+ }
+ // Snapshot follows the authenticated ready event and precedes live events.
+ // Parse and validate the whole frame before changing any local notification state.
+ static void recoverUnread(Context c,org.json.JSONArray rows)throws org.json.JSONException{
+  if(rows.length()>202)throw new org.json.JSONException("Too many conversations");
+  java.util.Map<Integer,JSONObject> incoming=new java.util.HashMap<>();
+  for(int i=0;i<rows.length();i++){
+   JSONObject row=rows.getJSONObject(i);
+   int peer=row.getInt("peer"),from=peer==-1?LILAC:peer;
+   long seq=row.getLong("seq");int count=row.getInt("unread");
+   if(peer< -1||peer>200||seq<=0||count<=0||incoming.put(from,row)!=null)
+    throw new org.json.JSONException("Invalid unread snapshot");
+  }
+  SharedPreferences a=stats(c);
+  NotificationManager nm=c.getSystemService(NotificationManager.class);
+  for(String key:a.getAll().keySet()){
+   if(!key.startsWith("count_"))continue;
+   int from=Integer.parseInt(key.substring(6));
+   if(!incoming.containsKey(from)){
+    a.edit().remove(key).apply();nm.cancel(500+from);
+   }
+  }
+  for(java.util.Map.Entry<Integer,JSONObject> e:incoming.entrySet()){
+   int from=e.getKey();JSONObject row=e.getValue();
+   long seq=row.getLong("seq"),prev=a.getLong("seq_"+from,0);
+   int count=row.getInt("unread"),oldCount=a.getInt("count_"+from,0);
+   if(seq<prev)continue;
+   if(seq==prev){
+    // A conversation cleared locally while its read receipt is in flight
+    // must not be resurrected or ring again by an identical reconnect.
+    if(oldCount>0&&oldCount!=count)a.edit().putInt("count_"+from,count).apply();
+    continue;
+   }
+   a.edit().putLong("seq_"+from,seq).putInt("count_"+from,count)
+    .putLong(visible==null?"background":"foreground",System.currentTimeMillis()).apply();
+   postUnread(c,from,count);
+  }
+  badge(c);
+ }
+ static void postUnread(Context c,int from,int count){
   if(!allowed(c))return;
   Notification n=new Notification.Builder(c,chatId(c)).setSmallIcon(icon(c))
    .setOnlyAlertOnce(false).setContentTitle("NearTalk").setContentText((from==0?"附近热聊·长清 01厅":from==LILAC?"附近热聊·长清 02厅":"私聊")+" · "+count+" 条未读")
    .setNumber(count).setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE)
    .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open(c,from)).build();
   c.getSystemService(NotificationManager.class).notify(500+from,n);
-  record(c,"posted");badge(c);
+  record(c,"posted");
  }
  @JavascriptInterface public void viewed(int from,long seq){
   runOnUiThread(()->{
@@ -771,3 +814,4 @@ public class Main extends android.app.Activity {
   }}
  protected void onDestroy(){if(visible==this)visible=null;if(receiver==null&&visible==null)stream.stop();cancelArea();postLookup.shutdownNow();worker.shutdown();if(web!=null)web.destroy();super.onDestroy();}
 }
+

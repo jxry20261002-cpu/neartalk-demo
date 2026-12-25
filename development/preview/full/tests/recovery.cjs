@@ -29,13 +29,13 @@ module.exports=async({ca,tokens,proc})=>{
   }
  }
  let socket
- const events=[]
+ const events=[],snapshots=[]
  async function connect(localAddress){
   socket=new WebSocket('wss://127.0.0.1:18443/events',{ca,localAddress,handshakeTimeout:4000,
-   headers:{Authorization:'Bearer '+tokens[1],'X-NearTalk-Rooms':'2'}})
-  socket.on('message',raw=>{const e=JSON.parse(raw);if(e.type==='message')events.push(e.msg)})
+   headers:{Authorization:'Bearer '+tokens[1],'X-NearTalk-Rooms':'2','X-NearTalk-Unread':'1'}})
+  socket.on('message',raw=>{const e=JSON.parse(raw);if(e.type==='message')events.push(e.msg);if(e.type==='unread')snapshots.push(e.rows)})
   const [ready]=await once(socket,'message',{signal:AbortSignal.timeout(5000)})
-  assert.equal(JSON.parse(ready).type,'ready')
+  const r=JSON.parse(ready);assert.equal(r.type,'ready');return r.unread===true
  }
  async function deliver(roomId,text){
   const op=['send','room','room2'][roomId],clientId=randomBytes(16).toString('hex')
@@ -52,9 +52,20 @@ module.exports=async({ca,tokens,proc})=>{
   const done=once(socket,'close')
   socket.terminate();await done
   for(let i=0;i<3;i++)await deliver(i,'离线消息'+i)
-  await connect('127.0.0.3')
+  const supportsRecovery=await connect('127.0.0.3')
   await wait(1200)
-  console.log('OBSERVED reconnect: background message events in 1200 ms =',events.length,'of 3')
+  if(supportsRecovery){
+   const rows=snapshots.at(-1)
+   assert(rows,'server advertised recovery without a snapshot')
+   assert.deepEqual([1,0,-1].map(peer=>rows.find(r=>r.peer===peer)?.unread||0),before.map(n=>n+1))
+   assert.equal(events.length,0,'recovery must not replay live message events')
+   console.log('PASS reconnect snapshot restores unread counts for 3/3 conversations')
+   const closed=once(socket,'close');socket.terminate();await closed
+   const prior=snapshots.length
+   assert(await connect('127.0.0.2'));await wait(200)
+   assert.equal(snapshots.length,prior+1)
+   assert.deepEqual(snapshots.at(-1),rows,'repeated reconnect returns same watermarks')
+  }else console.log('OBSERVED reconnect: background message events in 1200 ms =',events.length,'of 3')
   const state=await call(2,'sync',{target:1})
   assert.deepEqual(count(state),before.map(n=>n+1))
   assert.equal(state.messages.filter(m=>m.body==='离线消息0').length,1)
@@ -71,3 +82,4 @@ module.exports=async({ca,tokens,proc})=>{
   console.log('PASS online event routing, 3/3, no duplicate delivery despite retries')
  }finally{socket?.terminate()}
 }
+
