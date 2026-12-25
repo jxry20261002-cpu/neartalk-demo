@@ -9,10 +9,11 @@ const rand=()=>c.randomBytes(16).toString('hex')
 const invite=String(c.randomInt(10000000,100000000))
 db.prepare('INSERT INTO invites VALUES(?,1,?)').run(c.createHash('sha256').update(invite).digest('hex'),Date.now()+60000)
 function rpc(t,op,props={},expected=200,path='/full'){
+ const line=new Error().stack.split('\n')[2].match(/full-test.cjs:(\d+)/)?.[1]
  return new Promise((ok,bad)=>{
   const req=https.request({host:'127.0.0.1',port:18443,method:'POST',path,ca,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}},res=>{
    let body='';res.setEncoding('utf8');res.on('data',b=>body+=b);res.on('end',()=>{
-    if(res.statusCode!==expected)return bad(Error(op+' '+(props.command||'')+' status '+res.statusCode+' expected '+expected))
+    if(res.statusCode!==expected)return bad(Error('line '+line+' '+op+' '+(props.command||'')+' status '+res.statusCode+' expected '+expected))
     ok(JSON.parse(body))
    })
   });req.on('error',bad);req.end(JSON.stringify({version:12,nicknameAware:true,op,...props}))
@@ -193,4 +194,5 @@ function rpc(t,op,props={},expected=200,path='/full'){
  assert.equal((await rpc(again,'room')).messages.at(-1).text,'会员群聊')
  console.log('PASS full lab accounts, nearby, social, direct, recall, room, moderation, blocks, shared quota, membership and re-login')
  db.close()
-})().catch(e=>{console.error(e);process.exitCode=1})
+})().catch(e=>{const diag=e.message.match(/^line [0-9]+ [a-z0-9 ]+status [0-9]+ expected [0-9]+$/i)?.[0]||e.stack.match(/full-test.cjs:[0-9]+/)?.[0]||'unknown'
+ console.error('::error::Full service check '+diag);process.exitCode=1})
