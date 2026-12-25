@@ -1,40 +1,13 @@
-# NearTalk launch hardening (0.9.52 lab baseline)
- 
-This change is a development candidate, not a production release. Do not merge the
-ntlab03 service change without explicit authorization: that branch deploys to
-the lab. Preserve package/signing identity and existing data. The existing
-lab app offers optional unread snapshot recovery over the authenticated WSS
-connection (X-NearTalk-Unread: 1); the service sends ready, then an unread
-metadata frame, and then live events. Older clients keep their original
-protocol. An older service remains usable but cannot recover background alerts.
- 
-## Acceptance
-- [ ] Isolated server CI and Android build, including the new unread snapshot
-      tests. The server-side regression must cover both rooms, private
-      isolation, block/delete/read/expiry, reconnect and send retries.
-- [ ] Two real phones: lock one, disconnect it, send private and both room
-      messages, reconnect using a different mobile network, compare unread,
-      notifications, sounds and badges; repeat the reconnect, acknowledge a
-      conversation, then reconnect again. No duplicate alert for a previously
-      seen sequence. Verify Huawei and Samsung separately, including system
-      notification permission and disabled background receiving.
-- [ ] Render and inspect all pages at 320 / 360 / 390 / 430 dp; short height,
-      large font, keyboard and TalkBack. Keep the current radar and colours
-      pending product-owner approval; do not automatically restore older UI.
- 
-## Launch blockers not solved by this patch
-- Lab limits: 200 accounts, 768 connections, 100 authenticated requests/second,
-  200 delta baselines, full peer-list queries. Target 5,000 simultaneous users
-  requires separate capacity architecture, paginated / spatially scoped
-  discovery, bounded per-user cache, realistic HTTP/WSS load tests and measured
-  budgets. Do not simply raise caps or remove rate-limiting.
-- Image moderation is off. Decide between integrating an approved moderation
-  service, an operational human review queue with SLA, or pausing new uploads
-  until moderation is available. Preserve existing pictures.
-- Account exit currently opens an operator-review ticket. Decide treatment of
-  shared conversations, user-owned content, safety evidence and backups, then
-  implement verified erasure/anonymization, session revocation, audit trail,
-  and completion feedback. No automatic real-account deletion in this patch.
-- Publication identity, production registration, privacy and terms, store
-  distribution/signing, backup restoration, monitoring and rollout remain
-  separate release gates.
+# NearTalk 0.9.53 内测验收
+
+Android 版本码 85，包名 app.neartalk.lab04。使用原测试签名和更新通道，无新增权限。未变更正式环境。
+
+- [x] [云端联合验证](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51821357113) 通过，服务端仅对主动请求恢复的客户端下发未读会话、数量和序号，未读快照不含消息正文。
+- [x] 本地三轮断网、切换回环地址、找回私聊和两个厅的未读、重复重连及在线重试。另测 84 与 85 混合会话和 30 秒语音。
+- [x] 校验签名、更新分块和模拟页面重载。文字草稿使用 Android Keystore，绑定会话及对话，退出登录清理，读取时拒绝超过七天的草稿。未保存图片、语音或私聊发件箱。
+- [ ] 三星和华为分别测试锁屏切网，另一台发送私聊和两个群的消息。恢复后核对数字及声音，重复切网不得重复响铃。只读一个会话时其他会话的提醒应保留。系统强制停止不属于此保证。
+- [ ] 真机系统回收后重新打开草稿，验证没有串号、串群。不要用真实隐私信息做验收。
+- [ ] 证书切换前提供经独立渠道核验的新证书指纹，构建含双指纹的升级包。本版仅使用原证书。切换后校验 HTTPS、WSS、更新通道及旧版覆盖率。
+- [ ] 正式放量前另验账号编号边界、数据库迁移与还原、图片治理、账号注销闭环、实名和合规资质。
+
+回退服务保留已有账号和数据库。旧版服务无法补发未读快照，且不支持版本码 85 的群图。已安装用户不得通过降级或清数据处理，需保留兼容服务并提高版本码修复。
