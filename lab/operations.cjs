@@ -168,7 +168,7 @@ function create(db,core,sockets,issue){
   const host='127.0.0.1:'+req.socket.localPort
   if(req.headers.host!==host)return finish(403,{})
   if(req.method==='GET'&&req.url==='/')return finish(200,require('./console.html'),'text/html')
-  if(req.method==='GET'&&req.url==='/console.js')return finish(200,require('./console.js.txt'),'text/javascript')
+  if(req.method==='GET'&&req.url==='/console.js')return finish(200,require('node:zlib').brotliDecompressSync(require('./trial/console.br')).toString(),'text/javascript')
   if(req.method!=='POST'||req.url!=='/api'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')return finish(403,{})
   let raw=''
   req.on('error',()=>res.destroy())

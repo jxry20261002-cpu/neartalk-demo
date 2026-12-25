@@ -107,4 +107,4 @@ function createReview(db,cfg,overlayFile){
  const isBanned=jpg=>!!get('SELECT 1 FROM review_banned_images WHERE digest=?',hash(jpg))
  return {rejectText,queue,own,cancel,cancelAvatar,expire,decide,rules,isBanned,summary:matcher.summary}
 }
-module.exports={createReview}
+module.exports={createReview,defaults}
