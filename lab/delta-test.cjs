@@ -18,7 +18,7 @@ const sync=(args={})=>{
 }
 assert(call(3,'sync',{delta:1,build:76}).cursor)
 assert(call(3,'pulse',{build:76}).pulse)
-for(const build of [82,83,84,85]){
+for(const build of [82,83,84,85,86]){
  const upgraded=call(3,"sync",{delta:1,build})
  assert(upgraded.cursor)
  assert(call(3,"pulse",{build}).pulse)
