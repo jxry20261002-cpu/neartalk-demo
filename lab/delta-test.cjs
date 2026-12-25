@@ -18,6 +18,10 @@ const sync=(args={})=>{
 }
 assert(call(3,'sync',{delta:1,build:76}).cursor)
 assert(call(3,'pulse',{build:76}).pulse)
+const upgraded=call(3,"sync",{delta:1,build:82})
+assert(upgraded.cursor)
+assert(call(3,"pulse",{build:82}).pulse)
+assert.equal(call(3,"sync",{delta:1,build:82,cursor:upgraded.cursor}).base,upgraded.cursor)
 const first=sync()
 assert.equal(first.peers.length,2)
 assert.equal(first.base,undefined)
