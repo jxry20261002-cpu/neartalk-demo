@@ -18,7 +18,7 @@ module.exports=async({ca,tokens,proc})=>{
     })
    req.setTimeout(4000,()=>req.destroy(Error('request timeout')))
    req.on('error',no)
-   req.end(JSON.stringify({version:12,op,campus:true,roomPreview:true,build:84,...args}))
+   req.end(JSON.stringify({version:12,op,campus:true,roomPreview:true,build:85,...args}))
   })
  }
  for(let i=0;i<60;i++){
@@ -85,4 +85,3 @@ module.exports=async({ca,tokens,proc})=>{
   console.log('PASS online event routing, 3/3, no duplicate delivery despite retries')
  }finally{socket?.terminate()}
 }
-

@@ -6,6 +6,34 @@ let roomId=1,adminRoom=1
 const drafts=new Map(),attempts=new Map()
 let backlog=false
 const draftKey=()=>data.me.id+':'+roomId
+let draftTimer
+function storeRoomDraft(){
+ clearTimeout(draftTimer)
+ if(screen!=='ntRoom'||!data)return
+ const key=draftKey(),value=$('ntText').value,attempt=attempts.get(key)
+ drafts.set(key,value)
+ const clientId=attempt?.text===value.trim()?attempt.clientId:undefined
+ window.Lab?.saveDraft?.('r'+roomId,value?JSON.stringify({value,clientId}):'')
+}
+function restoreRoomDraft(){
+ const key=draftKey()
+ if(!drafts.has(key)){
+  try{
+   const {value,clientId}=JSON.parse(window.Lab?.loadDraft?.('r'+roomId)||'{}')
+   if(typeof value==='string'&&value.length<=300){
+    drafts.set(key,value)
+    if(/^[a-f0-9]{32}$/.test(clientId))attempts.set(key,{text:value.trim(),clientId})
+   }
+  }catch{}
+ }
+ $('ntText').value=drafts.get(key)||''
+}
+$('ntText').addEventListener('input',()=>{
+ clearTimeout(draftTimer)
+ draftTimer=setTimeout(storeRoomDraft,240)
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)storeRoomDraft()})
+window.addEventListener('pagehide',storeRoomDraft)
 let waitingAction=null,roomMuted=false,roomOnline=null
 let pendingTip=0,streamReady=!!window.Lab?.connected?.(),timer=0
 $('welcomeUpdate').onclick=()=>Lab.checkUpdate()
@@ -90,7 +118,7 @@ function photoMessage(item,m){
 function close(){
  closePhoto()
  if(!screen)return false
- if(screen==='ntRoom'&&data)drafts.set(draftKey(),$('ntText').value)
+ storeRoomDraft()
  window.ntCampus?.overlay(false)
  generation++;screen='';overlay.hidden=true;$('shell').inert=false
  $('ntBind').reset();$('ntCode').textContent='';$('ntEmoji').hidden=true
@@ -109,7 +137,7 @@ function open(which,title,sub=''){
  show('ntTitle',title);show('ntSub',sub)
  $('ntCode').textContent='';$('ntBind').reset()
  if(which==='ntRoom'){
-  $('ntText').value=drafts.get(draftKey())||''
+  restoreRoomDraft()
   backlog=false;$('ntNext').hidden=true;previous='';readSeq=ackSeq=0;log.replaceChildren()
   roomMuted=false;roomOnline=null;updateQuotaUI()
   el(log,'small','正在同步群聊…');room()
@@ -261,6 +289,7 @@ function room(command,extra={}){
   if(command==='send'&&!r.muted){
    if(attempts.get(draftKey())?.clientId===extra.clientId)attempts.delete(draftKey())
    if($('ntText').value.trim()===extra.text)$('ntText').value=''
+   storeRoomDraft()
   }
   if(command==='report')tip('已提交给管理员')
   roomMuted=!!r.muted;roomOnline=r.online
@@ -300,13 +329,15 @@ $('ntCompose').onsubmit=e=>{
   localStorage.setItem('campus.notice.'+key,'1')
  }
  if(attempts.get(key)?.text!==text)attempts.set(key,{text,clientId:nonce()})
+ storeRoomDraft()
  room('send',attempts.get(key))
 }
-$('roomHi').onclick=()=>{$('ntText').value='你好 👋';$('ntText').focus()}
+$('roomHi').onclick=()=>{$('ntText').value='你好 👋';storeRoomDraft();$('ntText').focus()}
 $('ntSmile').onclick=()=>{
  const box=$('ntEmoji');box.hidden=!box.hidden
  if(!box.childElementCount)for(const symbol of allEmoji)el(box,'button',symbol,()=>{
   if($('ntText').value.length+symbol.length<=300)$('ntText').value+=symbol
+  storeRoomDraft()
  })
 }
 function manage(command,args={}){

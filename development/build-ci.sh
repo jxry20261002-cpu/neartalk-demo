@@ -15,13 +15,13 @@ else
   curl -fsSL --retry 3 --max-time 60 https://repo.maven.apache.org/maven2/com/neovisionaries/nv-websocket-client/2.14/nv-websocket-client-2.14.jar -o "$out/nv.jar"
 fi
 echo "eed0fb6f5ef5db17d087039f1e829cfe827363b2863265258a96f0ed323313b7  $out/nv.jar" | sha256sum -c
-cp preview/multi/{UpdateBridge,UpdateFileProvider,BlockUpdate}.java preview/full/Main.java "$out/src/"
+cp preview/multi/{UpdateBridge,UpdateFileProvider,BlockUpdate}.java preview/full/{Main,NoticeState,DraftVault}.java "$out/src/"
 cp preview/full/AndroidManifest.xml "$out/"
 cp -r app/res/{drawable,values} "$out/res/"
 cp app/assets/{index.html,nine.css,nine.js,posts.js} preview/full/Apache-2.0.txt "$out/assets/"
 echo 'nv-websocket-client 2.14, Copyright Takahiko Kawasaki, Apache License 2.0' > "$out/assets/NOTICE.txt"
 node preview/full/assemble.cjs "$out/assets"
-sed -i "s/__HOST__/127.0.0.1/;s/__PIN__/$(printf '%064d' 0)/" "$out/src/Main.java"
+sed -i "s/__NEXT_PIN__//;s/__HOST__/127.0.0.1/;s/__PIN__/$(printf '%064d' 0)/" "$out/src/Main.java"
 openssl rand 32 > "$out/assets/lab-update.bin"
 node preview/radar/stage.cjs "$out"
 for f in "$out"/assets/*.js; do node --check "$f"; done
@@ -36,4 +36,6 @@ grep -E "^package: name='app.neartalk.lab04' versionCode='[0-9]+' versionName='[
 unzip -q "$out/verify.apk" 'assets/*' -d "$out/apk"
 diff -qr "$out/assets" "$out/apk/assets"
 javac -encoding UTF-8 -d "$out/check" preview/multi/BlockUpdate.java preview/full/tests/BlockTest.java
+javac -encoding UTF-8 -d "$out/check" preview/full/NoticeState.java preview/full/tests/NoticeTest.java
+java -cp "$out/check" app.neartalk.lab04.NoticeTest
 node transfer.cjs "$out"

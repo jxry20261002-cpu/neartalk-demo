@@ -603,7 +603,7 @@ function admin(id,x,peer){
 // One short-lived acknowledgement per authenticated member. Cache only IDs
 // and digests, never messages, coordinates, photos or bearer tokens.
 const baselines=new Map()
-const hasRoomPhotos=build=>build===83||build===84
+const hasRoomPhotos=build=>build===83||build===84||build===85
 const hasDelta=build=>build===75||build===76||build===82||hasRoomPhotos(build)
 function syncPeers(x,id,session,out,now){
  const previous=baselines.get(id)
@@ -714,14 +714,14 @@ function unreadSnapshot(id,campus,now=Date.now()){
  const rows=all(`SELECT d.sender AS peer,MAX(d.id) AS seq,COUNT(*) AS unread
   FROM direct d JOIN members m ON m.id=d.sender
   LEFT JOIN read_marks r ON r.owner=d.recipient AND r.peer=d.sender
-  WHERE d.recipient=:viewer AND d.id>COALESCE(r.last,0) AND ${peerVisible}
+  WHERE d.recipient=:viewer AND d.recalled=0 AND d.id>COALESCE(r.last,0) AND ${peerVisible}
   AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=d.sender AND suspended=1)
   AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:viewer AND target=d.sender) OR (target=:viewer AND owner=d.sender))
   GROUP BY d.sender ORDER BY d.sender`,{viewer:id})
  for(const peer of campus?[0,-1]:[0]){
   const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
   const row=get(`SELECT MAX(r.seq) AS seq,COUNT(*) AS unread FROM msgs r
-   JOIN members m ON m.id=r.id WHERE r.peer=? AND r.id<>? AND r.seq>? AND r.time>?
+   JOIN members m ON m.id=r.id WHERE r.peer=? AND r.id<>? AND r.seq>? AND r.time>? AND r.text<>'已由管理员撤回'
    AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1)
    AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id))`,peer,id,cursor,now-86400000,id,id)
   if(row.unread)rows.push({peer,...row})
