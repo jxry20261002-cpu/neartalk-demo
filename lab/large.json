@@ -1,1 +1,1 @@
-{"format":2,"code":84,"abi":"arm64-v8a","size":201902,"wire":201930,"sha256":"dc760b1d77e7b084a8b13e70bf41ab40386357d457805c6f533b357a6f26ffba","digest":"ef861711711931788de356f5e1115606d854e618ae5bfbb20830d53780c4d3d0","notes":"内测 0.9.52 · 私聊中点顶部头像可查看资料、动态和关注对方，返回时保留草稿。启动页延长至 2.5 秒，轻点可跳过。"}
+{"format":2,"code":85,"abi":"arm64-v8a","size":201902,"wire":201930,"sha256":"7fcf1b45cb05ac32cdbf38a83638c4f9e6517fe5204ae1a1b96b56d51e875803","digest":"efb06eb4c04eb6deef50fc57abf7913ed2684e797947a0c1dd7a3c6a4a59a8c8","notes":"内测 0.9.53 · 修复切网后私聊与两厅未读提醒，校准角标并减少重复提醒，增加本机加密文字草稿。"}
