@@ -603,7 +603,7 @@ function admin(id,x,peer){
 // One short-lived acknowledgement per authenticated member. Cache only IDs
 // and digests, never messages, coordinates, photos or bearer tokens.
 const baselines=new Map()
-const hasDelta=build=>build===75||build===76||build===82
+const hasDelta=build=>build===75||build===76||build===82||build===83
 function syncPeers(x,id,session,out,now){
  const previous=baselines.get(id)
  baselines.delete(id)
@@ -715,37 +715,68 @@ function roomWindow(id,now,limit,peer){
 }
 function room(id,x,peer){
  const now=Date.now(),q=quota(id,now,true)
+ if(x.command==='image'){
+  if(!Number.isSafeInteger(x.seq))return 400
+  const media=get('SELECT r.id,m.jpeg FROM room_media m JOIN msgs r ON r.seq=m.seq WHERE r.seq=? AND r.peer=? AND r.time>? AND m.ts>?',x.seq,peer,now-86400000,now-86400000)
+  if(!media||!visibleMember(id,media.id))return 404
+  return {roomId:1-peer,seq:x.seq,jpeg:Buffer.from(media.jpeg).toString('base64')}
+ }
  markActive(id,now)
  roomPresence.set(id,{peer,at:now})
  if(x.command==='report'){
   if(!Number.isSafeInteger(x.seq))return 400
-  const msg=get('SELECT * FROM msgs WHERE seq=? AND peer=? AND id<>?',x.seq,peer,id)
+  const msg=get('SELECT * FROM msgs WHERE seq=? AND peer=? AND id<>? AND time>?',x.seq,peer,id,now-86400000)
   if(!msg||!visibleMember(id,msg.id))return 403
   run('UPDATE msgs SET report=1 WHERE seq=?',x.seq);notify({type:'refresh'},1)
  }
  let muted=(get(peer===0?'SELECT mute FROM users WHERE id=?':'SELECT mute FROM lilac_state WHERE uid=?',id)?.mute||0)>now
- let duplicate=false
- if(x.command==='send'&&x.clientId!=null){
-  if(typeof x.clientId!=='string'||!/^[a-f0-9]{32}$/.test(x.clientId)||typeof x.text!=='string')return 400
-  const prior=get('SELECT * FROM group_sends WHERE uid=? AND nonce=?',id,x.clientId)
-  if(prior&&(prior.peer!==peer||prior.digest!==hash(x.text.trim())))return 409
-  duplicate=!!prior
+ const photo=x.command==='photo',sending=photo||x.command==='send'
+ if(!photo&&x.jpeg!==undefined)return 400
+ let duplicate=false,bytes=null,digest,text,photoSeq
+ if(sending){
+  if(photo){
+   if(manualImages||x.build!==83)return 426
+   if(x.text!==undefined||!x.clientId)return 400
+   bytes=jpegBytes(x.jpeg)
+   if(!bytes||bytes.length>80000)return 400
+   text='[图片]'
+   digest='jpg:'+hash(bytes)
+  }else{
+   if(typeof x.text!=='string'||!x.text.trim()||x.text.length>300)return 400
+   text=x.text.trim();digest=hash(text)
+  }
+  if(x.clientId!=null){
+   if(typeof x.clientId!=='string'||!/^[a-f0-9]{32}$/.test(x.clientId))return 400
+   const prior=get('SELECT * FROM group_sends WHERE uid=? AND nonce=?',id,x.clientId)
+   if(prior&&(prior.peer!==peer||prior.digest!==digest))return 409
+   duplicate=!!prior
+   if(photo&&prior)photoSeq=prior.seq
+  }
  }
- if(x.command==='send'&&!duplicate){
+ if(sending&&!duplicate){
   if(!q.vip&&!q.left)return 402
   if(muted)return 403
-  if(typeof x.text!=='string'||!x.text.trim()||x.text.length>300)return 400
-  const text=x.text.trim()
-  if(review.rejectText(id,'chat',text,now)||/刷单返利|加微|代开发票/.test(text))return 451
+  if(photo){
+   if(review.isBanned(bytes))return 451
+   const midnight=Math.floor((now+28800000)/86400000)*86400000-28800000
+   if(get("SELECT COUNT(*) n FROM group_sends WHERE uid=? AND ts>=? AND digest LIKE 'jpg:%'",id,midnight).n>=20)return 422
+   if(get('SELECT COALESCE(SUM(raw_bytes),0) n FROM room_media').n+bytes.length>96*1024*1024)return 507
+  }else if(review.rejectText(id,'chat',text,now)||/刷单返利|加微|代开发票/.test(text))return 451
   if(now-(last.get(id)||0)<400)return 429
-  if(get('SELECT count(*) n FROM msgs WHERE id=? AND peer=? AND text=? AND time>?',id,peer,text,now-10000).n>=2){
+  const repeat=photo?get('SELECT count(*) n FROM group_sends WHERE uid=? AND peer=? AND digest=? AND ts>?',id,peer,digest,now-10000)
+   :get('SELECT count(*) n FROM msgs WHERE id=? AND peer=? AND text=? AND time>?',id,peer,text,now-10000)
+  if(repeat.n>=2){
    muteRoom(id,peer,now+600000);muted=true
   }else{
    let seq
    db.exec('BEGIN IMMEDIATE')
    try{
     seq=run('INSERT INTO msgs(id,peer,text,time) VALUES(?,?,?,?)',id,peer,text,now).lastInsertRowid
-    if(x.clientId)run('INSERT INTO group_sends VALUES(?,?,?,?,?,?)',id,x.clientId,peer,hash(text),seq,now)
+    if(photo){
+     run('INSERT INTO room_media VALUES(?,?,?,?)',seq,bytes,bytes.length,now)
+     photoSeq=seq
+    }
+    if(x.clientId)run('INSERT INTO group_sends VALUES(?,?,?,?,?,?)',id,x.clientId,peer,digest,seq,now)
     db.exec('COMMIT')
    }catch(e){db.exec('ROLLBACK');throw e}
    last.set(id,now)
@@ -762,7 +793,13 @@ function room(id,x,peer){
  const first=x.paged===true?all(`SELECT seq,id,text,time FROM msgs r WHERE peer=? AND seq>? AND time>? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1) AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id)) ORDER BY seq LIMIT 51`,peer,cursor,now-86400000,id,id):[]
  const more=first.length>50
  const messages=(more?first.slice(0,50):roomWindow(id,now,50,peer).reverse()).map(m=>({...m,name:displayName(member(m.id))}))
- return {messages,more,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
+ if(x.build===83){
+  for(const m of messages)if(m.text==='[图片]'){
+   const row=get('SELECT raw_bytes FROM room_media WHERE seq=? AND ts>?',m.seq,now-86400000)
+   if(row)m.imageBytes=row.raw_bytes
+  }
+ }
+ return {roomPhotos:x.build===83&&!manualImages,photoSeq,messages,more,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
 }
 return {admin,seen,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review}
 }

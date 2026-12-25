@@ -22,6 +22,7 @@ function create(db,core,sockets,issue){
  function maintain(now){
   if(now-minute<60000)return
   minute=now
+  run('DELETE FROM room_media WHERE ts<=?',now-DAY)
   run('DELETE FROM group_sends WHERE ts<?',now-DAY)
   run('DELETE FROM group_cases WHERE closed IS NOT NULL AND closed<?',now-30*DAY)
   run('DELETE FROM activity WHERE day<?',day(now-90*DAY))
@@ -135,7 +136,7 @@ function create(db,core,sockets,issue){
   }
   if(op==='details'){
    let d
-   if(kind==='group')d=one("SELECT target,excerpt body FROM group_cases WHERE seq=? AND closed IS NULL",id)
+   if(kind==='group')d=one("SELECT g.target,g.excerpt body,m.jpeg media,CASE WHEN m.jpeg IS NOT NULL THEN 'image' END kind FROM group_cases g LEFT JOIN room_media m ON m.seq=g.seq AND m.ts>? WHERE g.seq=? AND g.closed IS NULL",now-DAY,id)
    if(kind==='member')d=one("SELECT m.target,m.note,e.kind,e.body,e.media FROM moderation m LEFT JOIN case_media e ON e.case_id=m.id WHERE m.id=? AND m.status='pending'",id)
    if(kind==='social')d=one(`SELECT s.target,s.note,CASE WHEN s.kind='post' THEN p.body ELSE c.body END body,sm.jpeg media,'image' kind FROM social_reports s LEFT JOIN social_posts p ON s.kind='post' AND p.id=s.content_id LEFT JOIN social_media sm ON sm.post=p.id LEFT JOIN social_comments c ON s.kind='comment' AND c.id=s.content_id WHERE s.id=? AND s.status='pending'`,id)
    if(!d)return 404

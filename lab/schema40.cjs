@@ -8,6 +8,12 @@ module.exports=db=>{
  CREATE TABLE IF NOT EXISTS case_media(case_id INTEGER PRIMARY KEY,mid INTEGER,kind TEXT,body TEXT,media BLOB);
  CREATE TABLE IF NOT EXISTS exit_requests(uid INTEGER PRIMARY KEY,opened INTEGER,status TEXT,updated INTEGER);
  CREATE TABLE IF NOT EXISTS group_sends(uid INTEGER,nonce TEXT,peer INTEGER,digest TEXT,seq INTEGER,ts INTEGER,PRIMARY KEY(uid,nonce));
+ CREATE TABLE IF NOT EXISTS room_media(seq INTEGER PRIMARY KEY,jpeg BLOB NOT NULL,raw_bytes INTEGER NOT NULL,ts INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS expire_room_media ON room_media(ts);
+ CREATE TRIGGER IF NOT EXISTS clear_room_media AFTER DELETE ON msgs WHEN OLD.peer IN (0,-1)
+ BEGIN DELETE FROM room_media WHERE seq=OLD.seq; END;
+ CREATE TRIGGER IF NOT EXISTS recall_room_media AFTER UPDATE OF text ON msgs WHEN NEW.peer IN (0,-1) AND NEW.text<>OLD.text
+ BEGIN DELETE FROM room_media WHERE seq=NEW.seq; END;
  CREATE INDEX IF NOT EXISTS expire_sends ON group_sends(ts);
  CREATE TABLE IF NOT EXISTS joins(uid INTEGER PRIMARY KEY,ts INTEGER);
  CREATE TABLE IF NOT EXISTS activity(uid INTEGER,day TEXT,stamp INTEGER,build INTEGER,PRIMARY KEY(uid,day));
