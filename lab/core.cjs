@@ -603,7 +603,8 @@ function admin(id,x,peer){
 // One short-lived acknowledgement per authenticated member. Cache only IDs
 // and digests, never messages, coordinates, photos or bearer tokens.
 const baselines=new Map()
-const hasDelta=build=>build===75||build===76||build===82||build===83
+const hasRoomPhotos=build=>build===83||build===84
+const hasDelta=build=>build===75||build===76||build===82||hasRoomPhotos(build)
 function syncPeers(x,id,session,out,now){
  const previous=baselines.get(id)
  baselines.delete(id)
@@ -735,7 +736,7 @@ function room(id,x,peer){
  let duplicate=false,bytes=null,digest,text,photoSeq
  if(sending){
   if(photo){
-   if(manualImages||x.build!==83)return 426
+   if(manualImages||!hasRoomPhotos(x.build))return 426
    if(x.text!==undefined||!x.clientId)return 400
    bytes=jpegBytes(x.jpeg)
    if(!bytes||bytes.length>80000)return 400
@@ -793,13 +794,13 @@ function room(id,x,peer){
  const first=x.paged===true?all(`SELECT seq,id,text,time FROM msgs r WHERE peer=? AND seq>? AND time>? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1) AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id)) ORDER BY seq LIMIT 51`,peer,cursor,now-86400000,id,id):[]
  const more=first.length>50
  const messages=(more?first.slice(0,50):roomWindow(id,now,50,peer).reverse()).map(m=>({...m,name:displayName(member(m.id))}))
- if(x.build===83){
+ if(hasRoomPhotos(x.build)){
   for(const m of messages)if(m.text==='[图片]'){
    const row=get('SELECT raw_bytes FROM room_media WHERE seq=? AND ts>?',m.seq,now-86400000)
    if(row)m.imageBytes=row.raw_bytes
   }
  }
- return {roomPhotos:x.build===83&&!manualImages,photoSeq,messages,more,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
+ return {roomPhotos:hasRoomPhotos(x.build)&&!manualImages,photoSeq,messages,more,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
 }
 return {admin,seen,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review}
 }

@@ -34,12 +34,12 @@ const secret='private synthetic message'
 const mid=call(3,'send',{kind:'text',target:2,text:secret,clientId:rand()}).ack.id
 assert.equal(call(1,'report',{target:3,reason:'骚扰',note:'',reportMid:mid}),404)
 assert(call(2,'report',{target:3,reason:'骚扰',note:'',reportMid:mid}).me)
-call(3,'sync',{build:83})
+call(3,'sync',{build:84})
 const data=snapshot()
 assert(!JSON.stringify(data).includes(secret)&&!JSON.stringify(data).includes(tokens[1]))
 assert.equal(data.series.at(-1).rose,61)
-assert.equal(data.members.find(m=>m.id===3).build,83)
-assert.equal(data.meta.updated,Number(data.meta.code===83))
+assert.equal(data.members.find(m=>m.id===3).build,84)
+assert.equal(data.meta.updated,Number(data.meta.code===84))
 assert.equal(data.series.at(-1).active,2)
 assert.equal(data.cases.length,1)
 const incident={id:data.cases[0].id,kind:'member'}
