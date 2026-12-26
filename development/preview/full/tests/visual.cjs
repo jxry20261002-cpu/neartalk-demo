@@ -126,8 +126,15 @@ module.exports=async({page,tokens,errors})=>{
  }
  await p.evaluate(()=>demoBack())
  await tab('me')
- for(const [width,height] of [[320,640],[390,844]]){
+ for(const [width,height] of [[320,640],[390,720],[390,844]]){
   await size(width,height);await snap('me')
+  assert(await p.evaluate(()=>{
+   const name=$('myName'),previous=name.textContent
+   name.textContent='长昵称与会员标识同时出现'
+   const gap=$('editMyProfile').getBoundingClientRect().left-$('myTier').getBoundingClientRect().right
+   name.textContent=previous
+   return gap>=6
+  }),'long name overlaps edit button')
   // A tap between the identity and the right edge must not open the sheet.
   const row=await p.locator('#myProfile').boundingBox()
   await p.touchscreen.tap(row.x+row.width-6,row.y+row.height-8)

@@ -154,7 +154,8 @@
  linear-gradient(158deg,#dffaf3,#f7fcf3 23%,#f5f8f7 50%)
 }
 #myProfile #myFace{grid-row:1/3;box-shadow:0 0 0 3px white,0 5px 12px #24554416}
-#myProfile .identity-name{align-self:end}
+/* Leave the edit label, icon, padding and an eight-pixel gap outside the name. */
+#myProfile .identity-name{align-self:end;font-size:var(--text-label);padding-right:calc(4 * var(--text-label) + var(--size-touch) + var(--space-8))}
 #myProfile #myName{font-size:var(--text-title)}
 #myProfile #ntNumber{grid-column:2;align-self:start;color:#415f58;font-size:var(--text-label)}
 #myProfile #profileBio,#myProfile #myStats{grid-column:1/-1;padding-right:0;margin-top:var(--space-8);font-size:var(--text-small)}
@@ -174,7 +175,10 @@
  #ntRangeBox button[aria-pressed=false]:after{content:none}
  #ntRadar #ntRangeBox [aria-pressed=true]{flex:1.5}
  #myProfile #myName{font-size:var(--text-heading)}
+}
+@media(max-width:380px),(max-height:720px){
  #me .my-edit-button{padding-inline:var(--space-10)}
+ #myProfile .identity-name{padding-right:calc(4 * var(--text-label) + var(--size-mini))}
 }
 #messages .inbox-search{background:#eaf4f1}
 #chatSearch{background:transparent}
