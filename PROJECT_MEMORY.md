@@ -23,19 +23,21 @@
 - **视觉**采用正体 NearTalk 字标、松绿色操作、白底绿色气泡图标。启动语为「世界很大，我们很近」，冷启动约 2.5 秒，支持跳过。0.9.60 候选版的常驻通知和聊天通知统一采用新版气泡标识，状态栏小图采用单色气泡、镂空字母和圆点，通知大图复用桌面图标。改动以设计规范和实际触控体验验收。
 - **容量**万人同时在线是架构目标。曾在隔离实验中评估 PostgreSQL 和 Redis，不能据此宣称已迁移或已通过万人压测。报告需区分在线、前台活跃、消息频率、媒体占比、持续时间和公网带宽。
 
-## 0.9.60 四轮优化候选，尚未部署或分发
+## 四轮优化后端已部署，手机端仍为 0.9.56
 
 | 继续开发的入口 | 固定提交 | 基线 |
 |---|---|---|
-| [Android 客户端](https://github.com/jxry20261002-cpu/neartalk-demo/tree/candidate/0.9.60-client/development) | [c5d6b3c](https://github.com/jxry20261002-cpu/neartalk-demo/commit/c5d6b3c21aed0b37dc3dade9113e864f9c38b2b6) | main 4e04c9f6 |
-| [兼容服务端](https://github.com/jxry20261002-cpu/neartalk-demo/tree/candidate/0.9.60-service/lab) | [91d309c](https://github.com/jxry20261002-cpu/neartalk-demo/commit/91d309c72225a59acae253b893b2ecc302d19849) | ntlab03 2025a984 |
+| [0.9.60 候选客户端，未分发](https://github.com/jxry20261002-cpu/neartalk-demo/tree/candidate/0.9.60-client/development) | [c5d6b3c](https://github.com/jxry20261002-cpu/neartalk-demo/commit/c5d6b3c21aed0b37dc3dade9113e864f9c38b2b6) | main 4e04c9f6 |
+| [内测服务端](https://github.com/jxry20261002-cpu/neartalk-demo/tree/ntlab03/lab) | [91d309c](https://github.com/jxry20261002-cpu/neartalk-demo/commit/91d309c72225a59acae253b893b2ecc302d19849) | ntlab03 2025a984 |
 
-本次同步在 main 只更新项目记忆。自动进度页读取 main 及 ntlab03，候选代码请从上表的两个分支配套检出。隔离测试覆盖混版文字与语音、重连未读、模拟数据库升级与还原、37 张界面截图。200 条本机连接短测与 500 个模拟账号测试均不能推算公网容量。
+ntlab03 已从 2025a984 快进到 91d309c。[后端部署](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51898766749)、[0.9.56 联合验证](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51898766746) 和 [部署后完整巡检](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51898920641) 均通过。main 的 Android 源码和更新清单保持版本码 88，未分发 92。
 
-- 同一候选版本码 92 汇总通知图标和四轮优化。内测更新清单仍为 88。先验证兼容服务，再安排原签名双机验收。核对 [四轮验收清单](https://github.com/jxry20261002-cpu/neartalk-demo/blob/c5d6b3c21aed0b37dc3dade9113e864f9c38b2b6/development/LAUNCH_CHECKLIST.md) 的未完成项。原服务对 92 的增量和群图能力识别失败。向 ntlab03 推送 lab 变更会触发内测部署流程，需另行取得部署授权。
-- 失败私聊文字与输入草稿分开保存，沿用 Android Keystore 和七天期限。回到会话先核对原消息编号，结果未明由本人重试。图片、语音不加入跨重启待发存储。
+- 切换前已归档原后端，按原有部署流程在服务器上先备份程序、停服复制数据库，再切换并进行 HTTPS 健康检查。回执摘要与隔离回归构建一致。备份还原演练只使用模拟数据，未读取或恢复真实用户库。
+- 部署后公网证书、服务心跳和 88 更新清单正常。巡检时证书剩余 27 天，需尽快安排 88 客户端的证书信任迁移和轮换。旧版隔离测试覆盖保留登录及私聊、双厅群图、增量同步、断线未读、语音和 32 张界面截图。200 条本机连接短测和 500 个模拟账号测试均不能推算公网容量。
+- 下一步在华为 Mate60、三星 S23 上用已安装的 0.9.56 验证登录、收发、锁屏、切网与角标。0.9.60 的通知图标、待发文字和界面变化仍需原签名手机包及单独的分发授权。见 [四轮验收清单](https://github.com/jxry20261002-cpu/neartalk-demo/blob/c5d6b3c21aed0b37dc3dade9113e864f9c38b2b6/development/LAUNCH_CHECKLIST.md)。后续向 ntlab03 推送 lab 变更会触发部署，需另行授权。
+- 0.9.60 候选客户端将失败私聊文字与输入草稿分开保存，沿用 Android Keystore 和七天期限。回到会话先核对原消息编号，结果未明由本人重试。图片、语音不加入跨重启待发存储。
 - 服务保留协议 12。新版声明增量和群图能力。配置 NT_MEMBER_LIMIT 只调整新账号的编号上限，默认 200，可调至 500。旧版后台未读快照仅包含其支持的编号。验证旧端迁移和实际容量前保持默认值。
-- 候选策略为群消息展示 24 小时、定时分批清理。隐藏动态的图片从维护首次观察到隐藏时起至少保留七天，待审举报优先。注销经过申请、人工核验、本人最终确认后失效并匿名化，保留编号、必要审计和历史通信。上线前需复核留存条款、处理时限和回滚方案。
+- 新后端采用群消息展示 24 小时、定时分批清理的策略。隐藏动态的图片从维护首次观察到隐藏时起至少保留七天，待审举报优先。注销经过申请、人工核验、本人最终确认后失效并匿名化，保留编号、必要审计和历史通信。放量前需复核留存条款、处理时限和回滚方案。
 
 ## 重要沿革
 
