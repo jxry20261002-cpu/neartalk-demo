@@ -1,1 +1,1 @@
-{"format":2,"code":95,"abi":"arm64-v8a","size":210086,"wire":210114,"sha256":"5381ca5c354c2d07e997a53aea51be93c7fba1a455e6f753160233ca52af836c","digest":"a55d4794b03dcfbc69ba2fbfe487edef207cfec584e76adb89fadc55ce6705f8","notes":"内测 0.9.63 · 发布动态可手填地点，无需定位。附近雷达保持不变。"}
+{"format":2,"code":96,"abi":"arm64-v8a","size":214182,"wire":214210,"sha256":"f85667b67544c934c47ec43e63bd1bef298f257541010c7700bcb74486a76bf2","digest":"9b384edc26d54f290e6e3ee32dbbb9af4d6afc497f20ff895a549c7381eb3974","notes":"内测 0.9.64 · 优化菜单收起、图片预览和返回操作，保护聊天、评论与动态草稿。"}
