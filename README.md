@@ -9,7 +9,7 @@
 | 分支 | 最新提交 | 隔离开发验证 | 内测部署任务 |
 |---|---|---|---|
 | main | [`21add301`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/21add30185225b3f82bcdb2e210dd88745472ade) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51974273847) | 不适用 |
-| ntlab03 | [`1d8383e3`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/1d8383e32f88e8489f165f0701ef1d6c4db9f587) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51974055127) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51974055117) |
+| ntlab03 | [`59fce428`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/59fce42857920c8a6a801a02ec31b500ff4766a3) | [进行中](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51984806243) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51984806193) |
 
 ## main 最近变更
 
@@ -28,6 +28,7 @@
 
 | 提交日期 | 代码差异 | 涉及范围 |
 |---|---|---|
+| 2026-12-27 | [`59fce428`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/59fce42857920c8a6a801a02ec31b500ff4766a3) | 内测服务 |
 | 2026-12-27 | [`1d8383e3`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/1d8383e32f88e8489f165f0701ef1d6c4db9f587) | 更新包 |
 | 2026-12-26 | [`d191bebc`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/d191bebc634551e6f679a035eff435ffd3838a7d) | 更新包 |
 | 2026-12-26 | [`a2b5936f`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/a2b5936f28c0ffce87611bd21fb1d6cf4c2761e9) | 更新包 |
@@ -35,4 +36,3 @@
 | 2026-12-26 | [`22c8975b`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/22c8975bce0016878fd249550d2b19277c790bfa) | 更新包 |
 | 2026-12-26 | [`3c0a34d4`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/3c0a34d44766fd065c1623cbac4b382c71641b08) | 其他、内测服务、自动化 |
 | 2026-12-26 | [`6257cbad`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/6257cbad834af9665db045ccdb336fe13cf6a71e) | 更新包 |
-| 2026-12-26 | [`91d309c7`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/91d309c72225a59acae253b893b2ecc302d19849) | 内测服务 |
