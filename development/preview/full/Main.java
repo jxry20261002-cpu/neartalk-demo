@@ -239,7 +239,7 @@ public class Main extends android.app.Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.57");
+  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.60");
   web.addJavascriptInterface(new Geo(),"Geo");
   web.addJavascriptInterface(new VoiceBridge(),"NativeVoice");
   web.addJavascriptInterface(new NoticeBridge(),"NativeNotice");
@@ -392,7 +392,7 @@ public class Main extends android.app.Activity {
    String session=context.getSharedPreferences("device",0).getString("session",null);
    if(session==null)return;
    try{
-    socket=client.createSocket("wss://"+HOST+":18443/events").addHeader("X-NearTalk-Rooms","2").addHeader("X-NearTalk-Unread","1").addHeader("Authorization","Bearer "+session)
+    socket=client.createSocket("wss://"+HOST+":18443/events").addHeader("X-NearTalk-Rooms","2").addHeader("X-NearTalk-Unread","1").addHeader("X-NearTalk-MaxPeer","500").addHeader("Authorization","Bearer "+session)
      .setPingInterval(18000).addListener(new WebSocketAdapter(){
      public void onTextMessage(WebSocket s,String msg){
       handler.post(()->{
@@ -589,13 +589,13 @@ public class Main extends android.app.Activity {
  // Snapshot follows the authenticated ready event and precedes live events.
  // Parse and validate the whole frame before changing any local notification state.
  static void recoverUnread(Context c,org.json.JSONArray rows)throws org.json.JSONException{
-  if(rows.length()>202)throw new org.json.JSONException("Too many conversations");
+  if(rows.length()>502)throw new org.json.JSONException("Too many conversations");
   java.util.Map<Integer,JSONObject> incoming=new java.util.HashMap<>();
   for(int i=0;i<rows.length();i++){
    JSONObject row=rows.getJSONObject(i);
    int peer=row.getInt("peer"),from=peer==-1?LILAC:peer;
    long seq=row.getLong("seq");int count=row.getInt("unread");
-   if(peer< -1||peer>200||seq<=0||count<=0||incoming.put(from,row)!=null)
+   if(peer< -1||peer>500||seq<=0||count<=0||incoming.put(from,row)!=null)
     throw new org.json.JSONException("Invalid unread snapshot");
   }
   SharedPreferences a=stats(c);
@@ -636,7 +636,7 @@ public class Main extends android.app.Activity {
  }
  @JavascriptInterface public void viewed(int from,long seq){
   runOnUiThread(()->{
-   if(visible!=this||from<0||(from>200&&from!=LILAC))return;
+   if(visible!=this||from<0||(from>500&&from!=LILAC))return;
    SharedPreferences a=stats(this);
    long latest=a.getLong("seq_"+from,0);
    if(seq<=0||seq<latest)return;

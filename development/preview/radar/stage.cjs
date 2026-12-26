@@ -72,7 +72,7 @@ $('chatSearch').oninput=()=>{
  ['function bindConversationMenu(row,peer){','function bindConversationMenu(row,peer,onOpen=()=>openConversationMenu(peer)){'],
  ['suppressUntil=Date.now()+1200;openConversationMenu(peer)','suppressUntil=Date.now()+1200;onOpen()'],
  ['+(d.roomUnread||0)','+(window.ntCampus?.unread(d)??d.roomUnread??0)'],
- ['areas:true',"campus:true,build:89,search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.()"],
+ ['areas:true',"campus:true,build:92,features:'delta1-room1',search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.()"],
  ["$('roomInbox').hidden=contactsMode||!!$('chatSearch').value.trim();","const hasRoom=window.ntCampus?.filter(contactsMode,$('chatSearch').value.trim());"],
  ["if(!peers.length){\n  const note=","if(!peers.length&&!hasRoom){\n  const note="],
  ['if(peer===0){window.openRoom?.();return}', 'if(peer===0||peer===1000001){window.openRoom?.(peer===0?1:2);return}'],
@@ -109,7 +109,7 @@ edit('assets/nine.js',[
  ["507:'内测图片存储额度已满'", "507:'存储空间或动态容量已满，请联系管理员'"],
  ["正在停止展示…","停止展示待服务器确认"],
  ["正在关闭","等待服务器确认"],
- ["0.9.15","0.9.57"]
+ ["0.9.15","0.9.60"]
 ])
 fs.appendFileSync(path.join(out,'assets/full.js'),'\n'+read('../ops/console.js')+'\n'+read('../ops/mobile.js'))
 fs.appendFileSync(path.join(out,'assets/full.css'),'\n#ntOps{position:fixed;inset:0;overflow:auto;z-index:6000;background:#f4f7f7}\n#toast{pointer-events:none!important}\n#ntNext{margin:4px auto;padding:10px}\n')

@@ -360,7 +360,7 @@ function manage(command,args={}){
    decide(card,'完成处理','done',opts)
   }
   if(window.ntCampus)el(people,'small','禁言仅限当前群。会员、暂停账号和动态举报适用于整个账号。')
-  el(people,'h3','内测成员 · '+r.people.length+' / 200')
+  el(people,'h3','内测成员 · '+r.people.length+' / '+(r.memberLimit||200))
   for(const m of r.people){
    const card=el(people,'article',''),opts={uid:m.id}
    el(card,'div',m.name+' · NT'+(100000+m.id)+(m.vip?' · 会员':''))

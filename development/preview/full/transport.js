@@ -51,8 +51,8 @@ async function rpc(op,args={},code=''){
   ntBaseline={cursor:r.cursor,uid:r.me.id,rows,selected:r.selected,messages:r.messages}
  }
  // An event arriving during an older RPC still needs a follow-up read.
- if(r.scale){
-  ntNextRead=performance.now()+20000+Math.random()*5000
+ if(r.scale||r.capabilities?.idlePulse){
+  ntNextRead=performance.now()+(r.scale?20000:8000)+Math.random()*1000
   ntNextPulse=performance.now()+4000
  }
  ntPulseDue=!!ntBaseline&&ntRoomRevision===startRevision
@@ -61,7 +61,7 @@ async function rpc(op,args={},code=''){
 async function ntTick(){
  if(!foreground||document.hidden||pending||requesting)return
  if(!ntPulseDue||!ntBaseline||!window.ntStreamReady?.()||selected||window.fullOpen?.())return sync()
- if(data?.scale){
+ if(data?.scale||data?.capabilities?.idlePulse){
   if(performance.now()>=ntNextRead)return sync()
   if(performance.now()<ntNextPulse)return
   ntNextPulse=performance.now()+4000

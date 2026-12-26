@@ -43,5 +43,5 @@ module.exports=async({browser,ca,errors,tokens,page})=>{
  await upgraded.waitForSelector('#thread :text("新端回复")')
  await replay(upgraded)
  assert.deepEqual(errors,[])
- console.log('PASS mixed 88/89 sessions, text, full 30s AAC playback before and after simulated UI upgrade')
+ console.log('PASS mixed 88/92 sessions, text, full 30s AAC playback before and after simulated UI upgrade')
 }

@@ -1375,7 +1375,7 @@ let photoEdit,mapFocus=null,hideTimer,geoEpoch=0
 const pins=new Map()
 function remember(p){
  if(!p)return
- if(!p.rev)photos.delete(p.id)
+ if(!p.rev||!p.jpeg&&photos.get(p.id)?.rev!==p.rev)photos.delete(p.id)
  else if(p.jpeg)photos.set(p.id,{rev:p.rev,src:'data:image/jpeg;base64,'+p.jpeg})
 }
 function paintFace(el,p,override){
