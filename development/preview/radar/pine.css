@@ -60,6 +60,8 @@
  background:#10b192;border-radius:var(--radius-xs)
 }
 #shell #refreshFeed{font-size:var(--text-label)}
+#shell #refreshFeed,#shell #chatAll{min-width:var(--size-touch);min-height:var(--size-touch)}
+#shell #ntDemoToggle{min-height:var(--size-touch)}
 
 /* Radar remains a distance-only projection. Pinch, pan and step controls share one zoom state. */
 #shell.nt-wide{
@@ -93,7 +95,13 @@
 #ntRadar #ntRangeBox button{font-size:var(--text-label);height:100%;letter-spacing:-.03em}
 #ntRadar #ntRangeBox [aria-pressed=true]{background:var(--pine);box-shadow:none;flex:1}
 #ntRangeBox button:after{content:"km";font:600 var(--text-nav) system-ui}
-#ntRadar #ntScale>div button{width:var(--size-dense)}
+#ntRadar #ntScale>div button{width:var(--size-touch);height:var(--size-touch)}
+#ntRadar #ntScale #ntRangeBox{padding:0}
+#ntRadar #ntScale #ntRangeBox button{min-width:0}
+@media(max-width:370px){
+ #ntRadar #ntScale{padding-inline:var(--space-6);gap:var(--space-4)}
+ #ntRadar #ntScale #ntRangeBox [aria-pressed=true]{flex:1.3}
+}
 #ntRadar #ntHome{width:var(--size-touch);color:var(--pine)}
 .nt-wide #ntContact,.nt-wide #ntQuiet{
  background:#fff;box-shadow:0 8px 24px #375c6310;border-radius:var(--radius-panel);
@@ -121,10 +129,10 @@
 #deck .campus-title{gap:var(--space-6)}
 #deck .campus-copy{font:400 var(--text-caption)/1.4 system-ui;margin:var(--space-2) 0 var(--space-6);max-width:58%}
 #deck .enter{order:-1;padding:var(--space-8) var(--space-12)}
-#roomLaunch #pages{position:static;transform:none;flex-direction:row;justify-content:center;height:var(--size-icon-lg)}
-#pages button{width:var(--size-mini);height:var(--size-icon-lg)}
+#roomLaunch #pages{position:static;transform:none;flex-direction:row;justify-content:center;height:var(--size-touch)}
+#pages button{width:var(--size-touch);height:var(--size-touch)}
 #pages button[aria-current=true]:after{height:var(--space-6);width:var(--space-16);background:var(--mint)}
-#roomLaunch #ntRotate{bottom:0;right:0;height:var(--size-compact);width:var(--size-tool);color:var(--muted)}
+#roomLaunch #ntRotate{bottom:0;right:0;height:var(--size-touch);width:var(--size-touch);color:var(--muted)}
 #postFeed .social-post{border-color:var(--hair)}
 #postFeed .post-author{font-size:var(--text-body);font-weight:700}
 #postFeed .post-actions{justify-content:flex-end;gap:var(--space-20)}

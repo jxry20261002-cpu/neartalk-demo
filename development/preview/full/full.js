@@ -405,7 +405,7 @@ window.streamEvent=event=>{
   // their next scheduled foreground read instead of polling per event.
   ntRoomChanged()
   if(screen==='ntRoom'&&peer===(roomId===2?-1:0))queueRead(70)
- }else queueRead(70)
+ }else{ntRoomChanged();queueRead(70)}
 }
 window.addEventListener('pageshow',diagnostic)
 const oldStatus=window.ntNotifyStatus

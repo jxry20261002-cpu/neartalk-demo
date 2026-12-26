@@ -76,8 +76,6 @@ edit('nine.js',[
  ['const unread=d.peers.reduce((v,p)=>v+p.unread,0)', 'const unread=d.peers.reduce((v,p)=>v+p.unread,0)+(d.roomUnread||0)'],
  ["if(activeTab==='me')window.refreshMyStats?.()", "window.updateFull?.(d);if(activeTab==='me')window.refreshMyStats?.()"],
  ["$('exit').onclick=()=>ask", "$('exit').onclick=()=>!data.me.bound?toast('请先回到我的，设置登录密码'):ask"],
- ["try{await rpc('logout')}finally{location.reload()}","try{await rpc('logout');location.reload()}catch{toast('未能退出，请重试')}"],
- ["if((e===401||e===423)&&data)", "if(e===401&&data)"],
  ["$('submit').disabled=true\nsync().finally", "$('submit').disabled=true\nsetTimeout(()=>sync().finally"],
  ["$('submit').disabled=false})\n", "$('submit').disabled=false}),0)\n"]
 ])

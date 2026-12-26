@@ -407,8 +407,16 @@ function messageNode(m,st,peer,showTime=true){
   const b=document.createElement('button');b.type='button';b.className='voice-play';b.setAttribute('aria-label',sec?'播放 '+sec+' 秒语音':'播放语音');b.style.minWidth=sec?Math.min(210,92+sec*7)+'px':'108px'
   const glyph=document.createElement('span');glyph.className='voice-glyph';glyph.textContent='◖)))';glyph.setAttribute('aria-hidden','true')
   const time=document.createElement('span');time.className='voice-length';time.textContent=sec?sec+'″':'语音'
+  if(!src&&st.failedMedia.has(m.id)){
+   time.textContent='点击重试'
+   b.setAttribute('aria-label','语音加载失败，点击重试')
+  }
   b.append(glyph,time);b.classList.toggle('playing',voicePlaying===key);voiceButtons.set(key,b)
-  b.onclick=async()=>{if(src)return playVoice(key,src);const url=await fetchVoice(peer,m.id);if(url&&selected===peer&&foreground&&!document.hidden&&$('messages').classList.contains('active')&&chatState(peer).items.get(m.id)?.kind==='voice')playVoice(key,url)}
+  b.onclick=async()=>{if(src)return playVoice(key,src)
+   b.disabled=true;time.textContent='加载中…'
+   let url
+   try{url=await fetchVoice(peer,m.id)}finally{b.disabled=false;time.textContent=st.failedMedia.has(m.id)?'点击重试':'语音'}
+   if(url&&selected===peer&&foreground&&!document.hidden&&$('messages').classList.contains('active')&&chatState(peer).items.get(m.id)?.kind==='voice')playVoice(key,url)}
   bubble.append(b)
  }else if(m.kind==='image'){
   const src=m.src||chatImages.get(m.id)?.src
@@ -545,8 +553,8 @@ async function fetchImage(peer,id,open=false){
 async function fetchVoice(peer,id,quiet=false){
  if(requesting||pending){if(!quiet)toast('正在同步，请稍候');return null}
  requesting=true
- try{await waitIdle();const r=await rpc('voice',{target:peer,messageId:id});if(r.messageId!==id||typeof r.audio!=='string'||r.audio.length>135000||! /^[A-Za-z0-9+/]+=*$/.test(r.audio))throw 503;const src='data:audio/mp4;base64,'+r.audio;if(chatState(peer).items.get(id)?.kind!=='voice')return null;rememberedPhoto(id,peer,src);return src}
- catch(e){chatState(peer).failedMedia.add(id);if(!quiet)toast('语音无法加载');return null}finally{requesting=false;if(selected===peer)renderChat()}
+ try{await waitIdle();const r=await rpc('voice',{target:peer,messageId:id});if(r.messageId!==id||typeof r.audio!=='string'||r.audio.length>135000||! /^[A-Za-z0-9+/]+=*$/.test(r.audio))throw 503;const src='data:audio/mp4;base64,'+r.audio;if(chatState(peer).items.get(id)?.kind!=='voice')return null;chatState(peer).failedMedia.delete(id);rememberedPhoto(id,peer,src);return src}
+ catch(e){chatState(peer).failedMedia.add(id);if(!quiet)toast(e===404?'语音已不可用':'语音加载失败，点击重试');return null}finally{requesting=false;if(selected===peer)renderChat()}
 }
 setInterval(()=>{
  if(!selected||pending||requesting||!foreground||document.hidden||!$('messages').classList.contains('active')||!atBottom())return
@@ -795,7 +803,10 @@ async function sync(op='sync',args={}){
  catch(e){
  if((e===401||e===423)&&data){location.reload();return false}
  const msg=hints[e]||'连接异常，请重试'
- if(!data)show('error',e===401?'':msg)
+ if(!data){
+  const status=window.Lab?.takeSessionExit?.()
+  show('error',status===423?hints[423]:status===401?'登录已失效，请重新登录。若未在其他设备登录，请检查账号安全。':e===401?'':msg)
+ }
  else if(![429,402,451,426].includes(e)){
   $('status').classList.add('disconnected')
   show('status','连接异常')
@@ -873,7 +884,8 @@ $('compose').onsubmit=async e=>{
  const item={clientId:nonce(),kind:imageDraft?'image':'text',src:imageDraft||undefined,text:imageDraft?undefined:text,ts:Date.now(),state:'queued'}
  st.outbox.set(item.clientId,item)
  if(item.kind==='text'&&!persistPending(peer,st)){
-  toast('暂时无法保存待发文字，请保持应用开启')
+  st.outbox.delete(item.clientId)
+  return toast('待发文字保存失败，内容已留在输入框，请重试')
  }
  if(imageDraft)clearDraft();else{$('msg').value='';st.draft='';paintComposer()}
  forceBottom=true;renderChat();await pumpOutbox()
@@ -1294,7 +1306,10 @@ $('submitReport').onclick=async()=>{
 $('block').onclick=()=>{const p=activePeer();if(p)ask('拉黑 '+p.name,'拉黑后双方无法聊天或查看彼此的资料。',()=>sync('block',{target:p.id}),'确定')}
 $('exit').onclick=()=>ask('退出登录？','退出后会停止本次会话及附近展示。',async()=>{
  if(pending)return toast('同步中，请稍后再试')
- try{await rpc('logout')}finally{location.reload()}
+ try{await rpc('logout');location.reload()}catch(e){
+  if(e===401||e===423)return location.reload()
+  toast('尚未确认退出，请检查网络后重试')
+ }
 },'退出登录')
 window.ntForeground=on=>{
  if(!data)return

@@ -2,7 +2,7 @@
 
 改界面之前阅读 [设计规范](../DESIGN.md) 和 [项目 Skill](../.agents/skills/neartalk-design/SKILL.md)。依赖就绪后运行 `npm run design:check`，或用 `npm run design:fix` 先做等值替换。完整测试会再次从 APK 解包渲染，截图和报告保存在本机 `development/build/visual/`。
 
-这里是 0.9.60 的内测客户端构建源码和自动化测试。仓库根目录的旧客户端保留作参考。后续修改内测客户端时，请更新本目录并在拉取请求中检查验证报告。工作流只能看到已推送的改动，不能自动读取其他工作区或私有分支。
+这里是 0.9.60（版本码 92，未发布）的内测客户端构建源码和自动化测试。仓库根目录的旧客户端保留作参考。后续修改内测客户端时，请更新本目录并在拉取请求中检查验证报告。工作流只能看到已推送的改动，不能自动读取其他工作区或私有分支。
 
 [打开开发验证](https://github.com/jxry20261002-cpu/neartalk-demo/actions/workflows/neartalk-dev.yml) 可手动选择 main 运行。北京时间每天 03 时 23 分执行一次。向 main、dev/**、codex/** 提交开发变更或向 main 提交拉取请求也会触发检查。服务使用 ntlab03 的同一份代码和临时数据库。服务端分支的验证工作流从 main 取客户端。两份工作流需同步维护。
 
@@ -29,3 +29,18 @@ npm audit --audit-level=high
 ```
 
 GitHub 定时任务可能排队延迟。公开仓库长期无活动时需检查定时任务是否仍启用。
+
+### 候选版补充验证
+
+使用上面生成的回环 APK 解包资源。在独立的测试环境中依次运行，每个进程需要独占本机 18443 端口。设置 ASSETS 为本版解包后的 assets 目录，PREVIOUS 为版本码 88 的 assets 目录，VOICE 为合成的 30 秒 AAC/M4A 语音样本。
+
+```bash
+export NODE_PATH="$NT_SERVICE/lab/node_modules" NT_SQLITE_44=1
+NT_EXTRA_RECOVERY=1 node preview/full/check.cjs "$ASSETS" "$NT_SERVICE/lab/release.cjs"
+for n in 20 50 100 200; do
+  NT_LOCAL_ONLINE="$n" node preview/full/check.cjs "$ASSETS" "$NT_SERVICE/lab/release.cjs"
+done
+NT_PREVIOUS_ASSETS="$PREVIOUS" NT_VOICE_FIXTURE="$VOICE" node preview/full/check.cjs "$ASSETS" "$NT_SERVICE/lab/release.cjs"
+```
+
+在线测试使用临时 SQLite 和 WSS 连接，先按每秒约 40 次做一轮同步，再做一轮心跳。断开其中一个会话、发送一条文字并重连。它只覆盖短时本机负载。详见验收清单。

@@ -766,6 +766,11 @@ public class Main extends android.app.Activity {
  }
  @JavascriptInterface public String loadDraft(String peer){return DraftVault.access(this,peer,null);}
  @JavascriptInterface public void saveDraft(String peer,String value){if(value!=null)DraftVault.access(this,peer,value);}
+ @JavascriptInterface public int takeSessionExit(){
+  int status=prefs.getInt("sessionExit",0);
+  if(status!=0)prefs.edit().remove("sessionExit").apply();
+  return status;
+ }
  @JavascriptInterface public boolean paired(){return prefs.contains("session");}
  public class NoticeBridge {
   @JavascriptInterface public boolean enabled(){return backgroundEnabled();}
@@ -816,13 +821,13 @@ public class Main extends android.app.Activity {
       String session=new JSONObject(result).getString("session");
       if(!session.matches("[a-f0-9]{64}"))throw new IOException();
       DraftVault.clear(this);
-      prefs.edit().putString("session",session).commit();
+      prefs.edit().remove("sessionExit").putString("session",session).commit();
       runOnUiThread(()->{stream.stop();resetAlerts(this);if(visible==this)enable();});
       result="{\"ok\":true}";
      }
     }
     if(!login&&(status==401||status==423||(op.equals("logout")||op.equals("confirmExit"))&&status==200)){
-     prefs.edit().remove("session").commit();
+     prefs.edit().remove("session").putInt("sessionExit",status).commit();
      DraftVault.clear(this);
      runOnUiThread(()->{stream.stop();stopService(new Intent(this,ReceiverService.class));resetAlerts(this);});
     }

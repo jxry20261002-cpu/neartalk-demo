@@ -14,6 +14,12 @@ module.exports=async({page,tokens,db,out,report})=>{
  }
  await p.setViewportSize({width:320,height:380})
  await inbox()
+ await p.waitForFunction(()=>!pending&&!requesting)
+ await p.evaluate(()=>{Lab.savePending=()=>false})
+ await p.fill('#msg','本地保存失败时不丢失')
+ await p.tap('#send-chat')
+ assert.equal(await p.inputValue('#msg'),'本地保存失败时不丢失')
+ await p.evaluate(()=>{delete Lab.savePending})
  await p.fill('#msg','网络中断后保留')
  await p.waitForFunction(()=>!pending&&!requesting)
  await p.evaluate(()=>{
@@ -44,6 +50,9 @@ module.exports=async({page,tokens,db,out,report})=>{
  const insert=db.prepare('INSERT INTO social_comments(post,author,body,ts,nonce) VALUES(?,?,?,?,?)')
  for(let i=1;i<=41;i++)insert.run(post,1,'评论 '+i,Date.now(),'demo'+i)
  await p.tap('.nav [data-id="discover"]')
+ for(const selector of ['#pages button','#refreshFeed']){
+  assert(await p.locator(selector).evaluateAll(nodes=>nodes.length>0&&nodes.every(n=>n.offsetHeight>=48&&n.offsetWidth>=48)),selector)
+ }
  await p.tap('#postFeed .post-comment')
  await p.waitForSelector('.earlier-comments')
  assert.equal(await p.locator('.comment-row').count(),40)
@@ -61,5 +70,13 @@ module.exports=async({page,tokens,db,out,report})=>{
  await p.waitForSelector('#toast',{state:'hidden'})
  await snap('cache')
  await p.close()
+ const guest=await page('',320)
+ await guest.waitForFunction(()=>!pending&&!$('submit').disabled)
+ await guest.evaluate(()=>{Lab.takeSessionExit=()=>401;return sync()})
+ assert.match(await guest.innerText('#error'),/请重新登录/)
+ await guest.evaluate(()=>{Lab.takeSessionExit=()=>423;return sync()})
+ assert.match(await guest.innerText('#error'),/管理员暂停/)
+ await guest.close()
+ console.log('PASS 48px feed controls, local save failure, expired session and suspension notices')
  console.log('PASS failed text recovery + original nonce, separate draft, notification permission, 41 comments')
 }
