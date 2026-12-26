@@ -1,0 +1,62 @@
+name: NearTalk 项目记忆
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ['NearTalk 开发验证', 'NearTalk test server']
+    branches: [main, ntlab03]
+    types: [completed]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: neartalk-project-memory
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: >-
+      github.repository == 'jxry20261002-cpu/neartalk-demo' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event != 'pull_request'))
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          fetch-depth: 24
+      - name: 只执行主分支脚本，仅读取内测分支的 Git 对象
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=24 origin refs/heads/ntlab03:refs/remotes/origin/ntlab03
+          python3 -B scripts/test_project_memory.py
+          python3 -B scripts/project_memory.py > "$RUNNER_TEMP/progress.md"
+          cat "$RUNNER_TEMP/progress.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: 仅快进更新独立的记录分支
+        run: |
+          set -euo pipefail
+          branch=refs/heads/project-memory
+          parent=()
+          previous=$(git ls-remote origin "$branch")
+          if [[ -n "$previous" ]]; then
+            git fetch --no-tags --depth=1 origin "$branch"
+            old=$(git rev-parse FETCH_HEAD)
+            [[ $(git ls-tree --name-only "$old") == README.md ]]
+            parent=(-p "$old")
+          fi
+          blob=$(git hash-object -w "$RUNNER_TEMP/progress.md")
+          tree=$(printf '100644 blob %s\tREADME.md\n' "$blob" | git mktree)
+          if [[ -n "$previous" && "$tree" == "$(git rev-parse "$old^{tree}")" ]]; then
+            echo '无需重复写入'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m '更新 NearTalk 开发进度')
+          git push origin "$commit:$branch"

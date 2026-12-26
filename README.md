@@ -1,15 +1,19 @@
 # NearTalk
 
-面向中国大陆及新加坡的成年人附近社交应用。当前仅为约定人员内测，非正式上线。使用 Android WebView + Java 原生桥接与 Node.js 24 / SQLite 后端。
+面向成年人的附近社交应用，当前处于 Android 邀请内测阶段。
 
-**交接基线：0.9.24，versionCode 36。** 已完成 APK 签名、逻辑与接口测试及 OTA 文件；是否已经发布到用户实际服务器，以真实服务器及手机版本为准。0.9.25 UI 仅有已确认设计图，未实现。
+**接手项目先看 [项目记忆](PROJECT_MEMORY.md) 和 [最新开发进度](https://github.com/jxry20261002-cpu/neartalk-demo/tree/project-memory)。** 开发前读 [AGENTS.md](AGENTS.md)，以 [development](development/README.md) 为内测客户端入口，以 [版本验收清单](development/LAUNCH_CHECKLIST.md) 区分自动验证和待测真机项目。
+
+## 历史资料 · 0.9.24
+
+以下为早期交接快照。0.9.25 计划和旧构建命令仅供追溯。
 
 - [交接文档](docs/HANDOFF.md)
 - [后续开发计划](docs/ROADMAP.md)
 - [附近页三方案（选择 B）](docs/design/01-nearby-options.png)
 - [B 方案四个核心页面](docs/design/02-selected-B-four-pages.png)
 
-## 开发入口
+### 旧版开发入口
 
 | 路径 | 用途 |
 | --- | --- |

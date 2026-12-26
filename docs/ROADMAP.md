@@ -1,3 +1,5 @@
+> 历史交接快照，以下任务已过期。请从 [项目记忆](../PROJECT_MEMORY.md) 和 [当前验收记录](../development/LAUNCH_CHECKLIST.md) 接手。
+
 # 后续研发计划
 
 ## P0：0.9.25 — B 极简白 UI 改版（下一任务）

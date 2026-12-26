@@ -1,3 +1,5 @@
+> 历史交接快照，以下任务已过期。请从 [项目记忆](../PROJECT_MEMORY.md) 和 [当前验收记录](../development/LAUNCH_CHECKLIST.md) 接手。
+
 # NearTalk — 开发交接（2026-12-23）
 
 ## 一、当前完成情况
