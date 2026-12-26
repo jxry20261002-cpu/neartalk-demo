@@ -68,3 +68,15 @@
 #thread .message-meta.failed button,.earlier-comments{min-height:var(--size-touch);min-width:var(--size-touch);font-size:var(--text-small);padding:var(--space-8)}
 #thread .message-meta.failed button:last-child{color:var(--muted);background:var(--control-surface)}
 .earlier-comments{display:block;margin:auto;color:var(--action)}
+
+/* The whole rounded location row owns the keyboard focus indicator. */
+#areaOptions:focus-within{background:var(--accent-surface);box-shadow:inset 0 0 0 2px var(--action)}
+#areaOptions #areaManual:focus{outline:none;box-shadow:none}
+#commentSheet .sheet{display:flex;flex-direction:column;max-height:90dvh;overflow:hidden}
+#commentSheet .sheettop,#commentForm{flex:none}
+#commentList{min-height:0;overflow:auto;overscroll-behavior:contain}
+#commentList .feed-empty{background:none;margin:0;padding:var(--space-12) 0;font-size:var(--text-caption)}
+.comment-context{padding:var(--space-12);border-radius:var(--radius-control);background:var(--control-surface);font-size:var(--text-body)}
+.comment-context strong,.comment-context span{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;-webkit-line-clamp:1}
+.comment-context span{margin-top:var(--space-4);-webkit-line-clamp:2}
+@media(max-height:420px){.comment-context{padding:var(--space-8)}.comment-context span{-webkit-line-clamp:1}}

@@ -18,10 +18,11 @@
  <div class="nt-tools">
   <div id="ntTotal" role="status"></div>
   <div id="ntSizes" hidden role="group" aria-label="模拟人数"><button value="5">5人</button><button value="30">30人</button><button value="80">80人</button></div>
-  <button id="ntMore" hidden><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/></svg>换一批</button>
+  <button id="ntMore" hidden><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/></svg>下一个</button>
  </div>
  <div id="ntScale">
   <fieldset id="ntRangeBox" aria-label="雷达范围，单位公里">
+   <button data-km="1" aria-pressed="false" aria-label="1 公里">1</button>
    <button data-km="2" aria-pressed="false" aria-label="2 公里">2</button>
    <button data-km="5" aria-pressed="false" aria-label="5 公里">5</button>
    <button data-km="10" aria-pressed="false" aria-label="10 公里">10</button>
@@ -36,4 +37,4 @@
  </div>
  <div id="ntQuiet"><div><strong id="ntQuietTitle"></strong><span id="ntHint"></span></div><button id="ntTry"></button></div>
 </section>
-<div id="ntGuide">双指缩放 · 拖动查看 · 头像方向仅为示意</div>
+<div id="ntGuide">上北下南 · 头像自动避让 · 方位看资料卡</div>

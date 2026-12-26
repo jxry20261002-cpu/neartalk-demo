@@ -179,3 +179,11 @@
   font-size:var(--text-caption);
   font-weight:600;
 }
+
+#ntRadar .nt-dot{box-shadow:0 0 0 2px white,0 2px 5px #14483e36}
+#ntRadar .nt-dot:before,#ntRadar .nt-dot[aria-pressed=true]:before{inset:-2px;padding:var(--space-2)}
+#ntRadar .nt-dot[aria-pressed=true]{box-shadow:0 0 0 3px white,0 0 0 5px var(--action)}
+#ntRadar .nt-dot.cluster{background:var(--action);color:white;font-variant-numeric:tabular-nums}
+#ntRadar .cluster:before,#ntRadar .cluster:after{display:none}
+#ntRadar #ntRangeBox [aria-pressed=true]{flex:2}
+#ntListCount{white-space:nowrap}

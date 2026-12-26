@@ -1,6 +1,6 @@
-// Presentation only. No location requests, bearings or peer grid coordinates.
-let ntPicked=null, ntStart=0, ntPhase=Math.random()*360, ntLayoutKey=''
-const ntOldPref=()=>pref().replace('nt36geo-consent.','nt9geo-consent.')
+// Presentation only. Only coarse bands and optional 8-way sectors.
+let ntPicked=null, ntStart=0, ntPhase=0, ntLayoutKey=''
+const ntOldPref=()=>pref().replace('nt97geo-consent.','nt36geo-consent.')
 const ntRing=gender=>gender==='♂'?'blue':gender==='♀'?'pink':'neutral'
 const ntRadius=()=>ntFilter
 let ntExpiry,ntExpired=false
@@ -16,12 +16,10 @@ function ntRefreshRadar(){
 const ntChoices=$('ntRangeBox').querySelectorAll('button')
 for(const choice of ntChoices)choice.onclick=()=>ntZoomTo(ntScales[choice.dataset.km])
 $('ntMore').onclick=()=>{
- const peers=nearbyPeople(data)
- const shown=new Set([...$('ntDots').children].map(b=>Number(b.dataset.id)))
- const next=peers.findIndex((p,i)=>!shown.has(peers[(ntStart+i)%peers.length].id))
- ntStart=(ntStart+Math.max(1,next))%Math.max(1,peers.length)
- ntPhase=(ntPhase+113)%360
- ntPicked=peers[ntStart]?.id;ntRadarDraw()
+ const peers=ntPeers()
+ if(!peers.length)return
+ ntPicked=peers[(peers.findIndex(p=>p.id===ntPicked)+1)%peers.length].id
+ ntRadarDraw()
 }
 function ntPeers(){
  return ntDemo||geoSharing()&&data.cell&&!ntExpired?nearbyPeople(data):[]
@@ -32,35 +30,69 @@ function ntContactById(id,action){
 }
 $('ntBio').onclick=()=>ntContactById(ntPicked,showPeer)
 $('ntHello').onclick=()=>ntContactById(ntPicked,openChat)
+const ntDirections=['北','东北','东','东南','南','西南','西','西北']
+function ntDistance(p){
+ const direction=ntDirections[p.sector]
+ return (direction?direction+' · ':'')+'约 '+p.range+' 公里内'
+}
+// Allocate staggered seats on concentric circles, in CSS pixels before
+// inverse scaling. IDs are stable tie breakers, including for coincident cells.
 function ntPositions(peers){
- const slots=[], start=ntStart%Math.max(1,peers.length)
- // Interleave bands so a crowded inner circle cannot crowd out distant peers.
- const bands=new Map()
- for(let i=0;i<peers.length;i++){
-  const p=peers[(start+i)%peers.length], r=p.range<=2?20:p.range<=5?28:p.range<=10?36:43
-  if(!bands.has(r))bands.set(r,[])
-  bands.get(r).push(p)
- }
- for(let row=0;row<peers.length&&slots.length<9;row++)for(const [r,group] of bands){
-  if(slots.length>=9)break
-  const p=group[row]
-  if(!p)continue
-  // Only the distance band matters. Keep 17% of the canvas between touch targets.
-  const base=ntPhase-53+slots.length*137.5
-  for(let step=0;step<36;step++){
-   const a=(base+step*50)*Math.PI/180,x=50+r*Math.cos(a),y=50+r*Math.sin(a)
-   if((y>63&&y<75&&Math.abs(x-50)<10))continue
-   if(slots.some(q=>Math.hypot(q.x-x,q.y-y)<17))continue
-   slots.push({p,x,y});break
+ if(!peers.length)return []
+ const n=peers.length,w=ntField.clientWidth||300,plane=w*ntZoom
+ const maxSize=n<=10?48:n<=20?40:n<=30?34:n<=50?30:n<=100?26:24
+ let size=n>30?Math.max(30,maxSize):Math.min(maxSize,Math.floor(w*.17)),seats=[],inner,outer
+ for(;size>=8;size--){
+  seats=[]
+  inner=.075*w+size/2+12
+  outer=plane*.475-size/2-4
+  const pitch=size+(size<=24?6:10),rows=1+Math.floor((outer-inner)/pitch)
+  if(rows<1)continue
+  for(let j=0;j<rows;j++){
+   const r=rows===1?outer:inner+j*(outer-inner)/(rows-1)
+   const cap=Math.floor(Math.PI/Math.asin(pitch/(2*r)))
+   for(let i=0;i<cap;i++){
+    const a=(i+(j%2)*.5)*2*Math.PI/cap
+    seats.push({a,r,x:50+100*r*Math.sin(a)/plane,y:50-100*r*Math.cos(a)/plane})
+   }
   }
+  if(seats.length>=Math.min(n,30)||(n>30&&seats.length))break
  }
- return slots
+ if(!seats.length)return []
+ size=Math.max(8,size)
+ const levels=[1,2,5,10,20].filter(d=>d<=ntRadius())
+ const allocated=[]
+ for(const p of peers){
+  const direction=Number.isInteger(p.sector)?p.sector*Math.PI/4:p.id*2.399963
+  const idx=levels.findIndex(d=>p.range<=d)
+  const radius=inner+(Math.max(inner,Math.min(outer,w*.43-size/2))-inner)*(levels.length===1 ? .5:idx/(levels.length-1))
+  let best=Infinity,target
+  for(const q of seats){
+   const angle=1-Math.cos(q.a-direction)
+   if(n>30&&angle>.18&&!q.p)continue
+   const score=(q.r-radius)**2+angle*(q.r+radius)**2*.55+(q.p?(size+10)**2*(1+q.members.length*.25):0)
+   if(score<best){best=score;target=q}
+  }
+  if(!target)target=seats[0]
+  if(!target.p){
+   target.p=p;target.members=[];target.size=size;allocated.push(target)
+  }
+  target.members.push(p)
+  if(n<=30&&seats.length>1)seats.splice(seats.indexOf(target),1)
+ }
+ return allocated
+}
+let ntGroup=null
+function ntApplyGroup(){
+ if(!ntGroup)return
+ const current=ntPeers()
+ for(const [i,node] of Array.from($('people').children).entries())node.hidden=!ntGroup.has(current[i]?.id)
 }
 // Keep the selected name at screen scale. Drop the chip if all sides are occupied.
 function ntPlaceName(){
  const label=$('ntPickedName'),dot=$('ntDots').querySelector('[aria-pressed=true]')
  label.hidden=true
- if(!dot||!ntWindow.clientWidth)return
+ if(!dot||dot.classList.contains('cluster')||!ntWindow.clientWidth)return
  const frame=ntWindow.getBoundingClientRect(),box=dot.getBoundingClientRect()
  const cx=(box.left+box.right)/2,cy=(box.top+box.bottom)/2
  if(cx<frame.left||cx>frame.right||cy<frame.top||cy>frame.bottom)return
@@ -81,21 +113,32 @@ function ntRadarDraw(){
  const peers=ntPeers(),sharing=!!ntDemo||geoSharing(),waiting=!ntDemo&&sharing&&!data.cell
  $('ntCenter').dataset.ring=ntRing(data.me.gender)
  paintFace($('ntSelf'),data.me)
- const key=JSON.stringify([ntStart,ntPhase,ntRadius(),peers.map(p=>[p.id,p.name,p.range,p.rev,photos.has(p.id),p.online,p.gender])])
+ const key=JSON.stringify([ntStart,ntPhase,ntRadius(),ntField.clientWidth,Math.round(ntZoom*10),peers.map(p=>[p.id,p.name,p.range,p.sector,p.rev,photos.has(p.id),p.online,p.gender])])
  if(ntLayoutKey!==key){
   ntLayoutKey=key
   const slots=ntPositions(peers)
   ntRingLabels(slots)
   $('ntLabels').hidden=slots.length>0
-  if(!slots.some(q=>q.p.id===ntPicked))ntPicked=slots[0]?.p.id??null
-  $('ntMore').hidden=slots.length===peers.length
-  $('ntDots').replaceChildren(...slots.map(({p,x,y})=>{
+  if(!peers.some(q=>q.id===ntPicked))ntPicked=slots[0]?.p.id??null
+  $('ntMore').hidden=peers.length<2
+  $('ntDots').replaceChildren(...slots.map(({p,x,y,size,members})=>{
    const btn=document.createElement('button')
    btn.type='button';btn.className='nt-dot';btn.dataset.id=p.id;btn.dataset.ring=ntRing(p.gender)
-   btn.setAttribute('aria-label',p.name+'，约 '+p.range+' 公里内，'+(p.online?'在线':'离线'))
-   btn.style.left=x+'%';btn.style.top=y+'%'
+   btn.setAttribute('aria-label',p.name+'，'+ntDistance(p)+'，'+(p.online?'在线':'离线'))
+   btn.memberIds=new Set(members.map(q=>q.id))
+   btn.dataset.count=members.length;btn.style.width=size+'px';btn.style.fontSize=Math.round(size*.44)+'px';btn.style.left=x+'%';btn.style.top=y+'%'
    btn.style.setProperty('--hue',[166,203,38,18,87][Math.abs(p.id)%5])
    btn.classList.toggle('live',!!p.online)
+   if(members.length>1){
+    btn.textContent=members.length;btn.style.fontSize=members.length>=100?"var(--text-badge)":"var(--text-caption)";btn.classList.add('cluster')
+    btn.setAttribute('aria-label','查看这组 '+members.length+' 人')
+    btn.onclick=()=>{
+     ntGroup=btn.memberIds
+     ntApplyGroup();ntSheet(true)
+     show('ntListCount','本组 '+members.length+' 人 · 收起返回')
+    }
+    return btn
+   }
    paintFace(btn,p,p.portrait)
    btn.onclick=()=>{
     const id=p.id
@@ -107,13 +150,14 @@ function ntRadarDraw(){
   }))
  }
  for(const btn of $('ntDots').children){
-  const pressed=String(ntPicked)===btn.dataset.id
+  const pressed=btn.memberIds.has(ntPicked)
   if(btn.getAttribute('aria-pressed')!==String(pressed)){
    btn.setAttribute('aria-pressed',pressed)
    if(pressed)requestAnimationFrame(ntPlaceName)
   }
  }
- show('ntListCount',sharing&&!waiting&&(ntDemo||!ntExpired)?(ntDemo?'模拟 · ':'')+peers.length+' 人':'')
+ ntApplyGroup()
+ show('ntListCount',ntGroup?'本组 '+peers.filter(p=>ntGroup.has(p.id)).length+' 人 · 收起返回':sharing&&!waiting&&(ntDemo||!ntExpired)?(ntDemo?'模拟 · ':'')+peers.length+' 人 · 在线 '+peers.filter(p=>p.online).length+' 人':'')
  const p=peers.find(p=>p.id===ntPicked)
  if(p)show('ntPickedName',p.name)
  else $('ntPickedName').hidden=true
@@ -123,7 +167,7 @@ function ntRadarDraw(){
  if(p){
   $('ntMini').dataset.ring=ntRing(p.gender)
   paintFace($('ntMini'),p,p.portrait)
-  show('ntName',p.name);show('ntDist','约 '+p.range+' 公里内')
+  show('ntName',p.name);show('ntDist',ntDistance(p))
   show('ntAbout',p.bio||(p.online?'在线 · 点头像查看资料':'暂未在线 · 可以留言'))
   $('ntBio').setAttribute('aria-label','查看 '+p.name+' 的资料')
   return
@@ -131,7 +175,7 @@ function ntRadarDraw(){
  const filtered=!!ntDemo||data.peers.some(q=>q.range)
  const [title,hint,cta,action]=!sharing?
   (localStorage.getItem(ntOldPref())==='on'?
-    ['请重新确认附近展示','离线后，距离档位最多展示 1 小时','查看说明',toggleGeo]:
+    ['请重新确认附近展示','新增大致方位，离线后最多展示 1 小时','查看说明',toggleGeo]:
     ['看看谁在附近','开启后，附近成员也能看到你的距离档位','开启展示',toggleGeo]):
   !ntDemo&&ntExpired?['正在恢复连接','暂时收不到附近成员的信息','重试',()=>{if(!pending&&!requesting)void sync()}]:
   waiting?['等待大致位置','请检查定位开关和应用权限','重新定位',()=>{if(!locating)locateForSharing()}]:
@@ -143,8 +187,8 @@ function ntRadarDraw(){
 
 // Gestures transform a local display plane. The displayed bands are the server's
 // coarse distance buckets; panning never changes the user's search location.
-const ntScales={20:1,10:1.19,5:1.53,2:2.12}
-const ntLevels=[20,10,5,2],ntWindow=$('ntWindow'),ntField=$('ntField')
+const ntScales={20:1,10:1.19,5:1.53,2:2.12,1:2.8}
+const ntLevels=[20,10,5,2,1],ntWindow=$('ntWindow'),ntField=$('ntField')
 let ntZoom=1,ntX=0,ntY=0,ntFrameView=0
 function ntRenderView(){
  ntFrameView=0
@@ -155,13 +199,14 @@ function ntRenderView(){
  ntField.style.transform='translate3d('+ntX+'px,'+ntY+'px,0) scale('+ntZoom+')'
  ntField.style.setProperty('--reverse',1/ntZoom)
  $('ntMinus').disabled=ntZoom<=1
- $('ntPlus').disabled=ntZoom>=ntScales[2]
+ $('ntPlus').disabled=ntZoom>=ntScales[1]
+ if(data&&activeTab==='near')ntRadarDraw()
  ntPlaceName()
 }
 function ntChange(z,x,y){
- ntZoom=Math.max(1,Math.min(ntScales[2],z))
+ ntZoom=Math.max(1,Math.min(ntScales[1],z))
  ntX=x;ntY=y
- const level=ntZoom>=1.84?2:ntZoom>=1.37?5:ntZoom>=1.11?10:20
+ const level=ntZoom>=2.45?1:ntZoom>=1.84?2:ntZoom>=1.37?5:ntZoom>=1.11?10:20
  if(ntFilter!==level){
   ntFilter=level;ntStart=0
   for(const choice of ntChoices)choice.setAttribute('aria-pressed',String(+choice.dataset.km===level))
@@ -173,14 +218,14 @@ let ntFilter=20
 function ntZoomTo(z){ntChange(z,0,0)}
 function ntStep(dir){
  const i=ntLevels.indexOf(ntRadius())
- ntZoomTo(ntScales[ntLevels[Math.max(0,Math.min(3,i+dir))]])
+ ntZoomTo(ntScales[ntLevels[Math.max(0,Math.min(4,i+dir))]])
 }
 $('ntPlus').onclick=()=>ntStep(1)
 $('ntMinus').onclick=()=>ntStep(-1)
 $('ntHome').onclick=()=>ntZoomTo(ntZoom)
 function ntRingLabels(slots){
  const labels=[]
- for(const [d,r] of [[2,20],[5,28],[10,36],[20,43]]){
+ for(const [d,r] of [[1,13],[2,20],[5,28],[10,36],[20,43]]){
   if(d>ntRadius())continue
   for(let i=0;i<24;i++){
    const angle=(-90+i*15)*Math.PI/180,x=50+r*Math.cos(angle),y=50+r*Math.sin(angle)
@@ -194,7 +239,7 @@ function ntRingLabels(slots){
  $('ntLabels').replaceChildren(...labels.map(l=>l.tag))
 }
 const ntTouches=new Map()
-let ntOrigin=null,ntMoved=false,ntBlockClick=0,ntPressed=null
+let ntOrigin=null,ntMoved=false,ntBlockClick=0,ntPressed=null,ntTap=null
 function ntSample(){
  const [a,b=a]=ntTouches.values(),box=ntWindow.getBoundingClientRect()
  return {x:(a.x+b.x-box.left-box.right)/2,y:(a.y+b.y-box.top-box.bottom)/2,
@@ -203,7 +248,7 @@ function ntSample(){
 ntWindow.addEventListener('pointerdown',e=>{
  if(e.button!==0||ntTouches.size>=2)return
  if(!ntTouches.size){
-  ntMoved=false;ntBlockClick=0;ntPressed=e.target.closest('.nt-dot')
+  ntMoved=false;ntBlockClick=0;ntTap=null;ntPressed=e.target.closest('.nt-dot')
  }
  ntTouches.set(e.pointerId,{x:e.clientX,y:e.clientY})
  // The dot can be replaced mid-pinch when a distance band changes.
@@ -217,7 +262,7 @@ ntWindow.addEventListener('pointermove',e=>{
  const a=ntOrigin,b=ntSample()
  if(!ntMoved&&Math.hypot(b.x-a.x,b.y-a.y)<6)return
  ntMoved=true
- const z=Math.max(1,Math.min(ntScales[2],a.zoom*b.gap/a.gap))
+ const z=Math.max(1,Math.min(ntScales[1],a.zoom*b.gap/a.gap))
  ntChange(z,b.x+(a.dx-a.x)*z/a.zoom,b.y+(a.dy-a.y)*z/a.zoom)
 })
 function ntEnd(e){
@@ -225,12 +270,17 @@ function ntEnd(e){
  const tap=!ntMoved&&e.type==='pointerup'&&ntPressed?.isConnected
  ntBlockClick=performance.now()+450
  ntOrigin=ntTouches.size?ntSample():null
- if(tap)ntPressed.click()
+ ntTap=tap?ntPressed:null
  ntPressed=null
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])ntWindow.addEventListener(type,ntEnd)
 ntWindow.addEventListener('click',e=>{
- if(e.detail&&performance.now()<ntBlockClick){e.stopImmediatePropagation();e.preventDefault()}
+ // Wait for the browser click so it cannot land on a newly opened row.
+ if(e.detail&&performance.now()<ntBlockClick){
+  e.stopImmediatePropagation();e.preventDefault()
+  const target=ntTap;ntTap=null
+  if(target?.isConnected)target.click()
+ }
 },true)
 ntWindow.addEventListener('wheel',e=>{
  if(!e.deltaY)return
@@ -245,6 +295,7 @@ function ntSheet(open){
  $('ntList').hidden=wide&&!open
  $('ntRadar').inert=wide&&open
  if(!open)$('ntList').scrollTop=0
+ if(!open&&ntGroup){ntGroup=null;renderNearby(data);ntRadarDraw()}
 }
 function ntCollapse(){
  if($('ntShade').hidden)return false

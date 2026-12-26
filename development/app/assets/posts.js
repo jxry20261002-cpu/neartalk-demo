@@ -323,7 +323,11 @@ function renderComments(r){
   },'btn earlier-comments')
   box.append(more)
  }
- if(!r.comments.length)box.append(make('div','feed-empty','还没有评论'))
+ if(!r.comments.length){
+  const excerpt=make('div','comment-context')
+  excerpt.append(make('strong','',r.post.author?.name||'原动态'),make('span','',r.post.body||'图片动态'))
+  box.append(excerpt,make('div','feed-empty','还没有评论，来说两句吧'))
+ }
  for(const c of r.comments){
   if(!permitted(c.author.id))continue
   const row=make('div','comment-row'),face=avatar(c.author.id,c.author.face),info=make('div','info')

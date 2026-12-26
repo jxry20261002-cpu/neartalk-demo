@@ -214,7 +214,7 @@ function nearbyPeople(d){
  if(!geoSharing())return []
  return d.peers.filter(p=>p.range&&($('nearOnline').value!=='online'||p.online)&&
    ($('nearGender').value==='all'||!$('nearGender').value||p.gender===$('nearGender').value))
-   .sort((a,b)=>a.range-b.range||Number(b.online)-Number(a.online)||a.id-b.id)
+   .sort((a,b)=>Number(b.online)-Number(a.online)||a.range-b.range||a.id-b.id)
 }
 function renderNearby(d){
  const people=$('people')
@@ -234,7 +234,7 @@ function personRow(p,near=false){
  const face=document.createElement('button');face.type='button';face.className='avatar person-profile presence-avatar';face.setAttribute('aria-label','查看 '+p.name+' 的资料');paintFace(face,p);face.classList.toggle('presence-online',!!p.online)
  face.onclick=()=>showPeer(p.id)
  const info=document.createElement('button');info.type='button';info.className='info chat-entry';info.setAttribute('aria-label','与 '+p.name+' 聊天');const name=document.createElement('b');name.textContent=entry(p)
- const meta=document.createElement('div');meta.className='meta';meta.textContent=(near?'约 '+p.range+' 公里内 · ':'')+(p.online?'在线':'暂未在线')
+ const meta=document.createElement('div');meta.className='meta';meta.textContent=(near?ntDistance(p)+' · ':'')+(p.online?'在线':'暂未在线')
  if(!near&&threads.get(p.id)?.outbox.size){
   const hint=document.createElement('div');hint.className='preview';hint.textContent=[...threads.get(p.id).outbox.values()].some(m=>m.state!=='removed')?'有待确认消息':'已移除 · 可撤销';info.append(hint)
  }else if(!near&&p.recent){

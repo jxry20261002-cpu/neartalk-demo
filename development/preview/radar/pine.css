@@ -205,3 +205,11 @@
  #ntRadar #ntRangeBox button{font-size:var(--text-caption)}
  #shell.nt-wide #ntRadar{grid-template-columns:1fr min(50%,var(--size-shell))}
 }
+/* Keep the unit on the selected radius; leave room for five choices. */
+#ntRadar #ntRangeBox button[aria-pressed=false]:after{content:none}
+#ntRadar #ntScale #ntRangeBox button[aria-pressed=true]{flex:1.6}
+@media(max-height:640px) and (min-height:501px){
+ .nt-wide #ntContact,.nt-wide #ntQuiet{padding-block:var(--space-4);min-height:var(--size-row-lg)}
+ .nt-wide #ntGuide,.nt-wide #ntScale{margin-block:0;padding-block:0}
+ #shell.nt-wide>header{padding-block:var(--space-4)}
+}

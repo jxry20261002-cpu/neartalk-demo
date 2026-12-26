@@ -10,7 +10,8 @@ module.exports=async(a,b)=>{
  for(const n of [30,5,80]){
   await a.tap('#ntSizes button[value="'+n+'"]')
   await a.waitForFunction(()=>[...document.querySelectorAll('.nt-dot img')].every(i=>i.complete&&i.naturalWidth>0))
-  assert.equal(await a.locator('.nt-dot').count(),Math.min(n,9))
+  assert.equal(await a.evaluate(()=>[...document.querySelectorAll('.nt-dot')].reduce((n,b)=>n+Number(b.dataset.count),0)),n)
+  if(n<=30)assert.equal(await a.locator('.nt-dot').count(),n)
   assert.equal(await a.locator('.nt-demo-row').count(),n)
   assert(await a.evaluate(()=>!geoSharing()&&!data.cell&&data.peers.every(p=>p.id>0)))
   await a.screenshot({path:'preview-'+n+'.png'})
@@ -96,10 +97,12 @@ module.exports=async(a,b)=>{
  try{
   for(const [width,height] of [[320,568],[360,740],[440,900],[390,840]]){
    await a.setViewportSize({width,height})
+   await a.waitForFunction(()=>document.querySelectorAll(".nt-dot").length===30,null,{timeout:2500})
+   await a.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
    assert(await a.evaluate(()=>{
     const r=[...document.querySelectorAll('.nt-dot,#ntCenter')].map(e=>e.getBoundingClientRect())
     const box=$('ntField').getBoundingClientRect()
-    return document.documentElement.scrollWidth<=innerWidth&&r.length===10&&r.every((v,i)=>
+    return document.documentElement.scrollWidth<=innerWidth&&r.length===31&&r.every((v,i)=>
       v.left>=box.left&&v.right<=box.right&&v.top>=box.top&&v.bottom<=box.bottom&&
       r.slice(i+1).every(t=>Math.hypot(t.x+t.width/2-v.x-v.width/2,t.y+t.height/2-v.y-v.height/2)>(v.width+t.width)/2))
    }))
@@ -119,6 +122,8 @@ module.exports=async(a,b)=>{
   assert.notEqual(await a.innerText('#ntName'),'南星')
   await a.tap('#ntRangeBox [data-km="2"]')
   assert.equal(await a.locator('#people .row').count(),6)
+  assert.match(await a.innerText("#ntListCount"),/6 人 · 在线 4 人/)
+  assert(await a.evaluate(()=>nearbyPeople(data).every((p,i,a)=>!p.online||i===0||a[i-1].online)))
   assert(await a.evaluate(()=>[...document.querySelectorAll('.nt-dot')].every(b=>b.ariaLabel.includes('2 公里'))))
   await a.tap('#ntPull')
   await a.selectOption('#nearOnline','online')

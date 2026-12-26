@@ -16,20 +16,20 @@ edit('assets/index.html',[
  [/<button id="roomInbox".*?<\/button>/g,'<div id="campusInbox"></div>'],
  ['placeholder="搜索昵称或 NT 号"','placeholder="搜索群名、昵称或 NT 号"'],
  ['<div id="ntAdmin" class="nt-body" hidden>','<div id="ntAdmin" class="nt-body" hidden><div id="ntGroupAdmin"><button class="btn selected">01厅</button><button class="btn">02厅</button></div>'],
- ['最后位置最多展示 15 分钟。','离线后，距离档位最多展示 1 小时。灰点表示离线。'],
- ['最后位置最多保留 15 分钟。','离线后，距离档位最多展示 1 小时。停止展示或退出账号后即移除。'],
+ ['最后位置最多展示 15 分钟。','离线后，距离和方位最多展示 1 小时。灰点表示离线。'],
+ ['最后位置最多保留 15 分钟。','离线后，距离和方位最多展示 1 小时。停止展示或退出账号后即移除。'],
  ['地图由 OpenStreetMap 提供，会接收网络地址与浏览区域。',''],
  [/\.leaflet-div-icon\{[^}]*\}/g,''],
  ['<link rel="stylesheet" href="leaflet.css">',''],
- ['头像和约 1 公里网格中心','头像和距离档位'],
- ['头像和大致片区','头像和距离档位'],
- ['头像和大致区域','头像和距离档位'],
- ['主动开启附近展示后，前台每 3 分钟尝试更新。','主动开启附近展示后，手机通过系统获取大致位置，取整至约 1 公里网格后发送到内测服务器计算距离。前台每 3 分钟尝试更新。'],
+ ['头像和约 1 公里网格中心','头像、距离档位和八方位'],
+ ['头像和大致片区','头像、距离档位和八方位'],
+ ['头像和大致区域','头像、距离档位和八方位'],
+ ['主动开启附近展示后，前台每 3 分钟尝试更新。','主动开启附近展示后，手机通过系统获取大致位置，取整至约 1 公里网格后发送到内测服务器计算距离和大致方位。前台每 3 分钟尝试更新。'],
  ['<div class="social-tabs"><button id="feedAll"',fs.readFileSync(path.join(__dirname,'discover.html'),'utf8')+'<div class="social-tabs"><button id="feedAll"'],
  [/<div class="mapwrap">[\s\S]*?(?=<div class="head nearby-list-head")/g,fs.readFileSync(path.join(__dirname,'radar.html'),'utf8')],
  ['<div class="head nearby-list-head"', '<div id="ntShade" hidden></div><div id="ntDraw"><button id="ntPull" aria-controls="ntList" aria-expanded="false"><span>附近列表</span><small id="ntListCount"></small><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button><div id="ntList"><div class="head nearby-list-head"'],
  ['关闭位置不影响聊天。</div>','关闭位置不影响聊天。</div></div></div>'],
- ['灰圈是我的大致区域。头像标在对方约 1 公里网格中心，可放大查看周围道路。','雷达上的头像方向随机排列，不代表实际方位。'],
+ ['灰圈是我的大致区域。头像标在对方约 1 公里网格中心，可放大查看周围道路。','上北下南，头像会错位避让，以资料卡的大致方位为准。同一网格不显示方向。'],
  ['<script src="leaflet.js"></script>','']
 ])
 fs.appendFileSync(path.join(out,'assets/full.css'),fs.readFileSync(path.join(__dirname,'radar.css')))
@@ -38,9 +38,9 @@ fs.appendFileSync(path.join(out,'assets/full.css'),'\n'+read('rooms.css'))
 const campus=read('discover.js').replace('// CAROUSEL',()=>read('../campus/carousel.js'))
 fs.appendFileSync(path.join(out,'assets/full.js'),'\n'+campus)
 edit('assets/nine.js',[
- ["'nt9geo-consent.'","'nt36geo-consent.'"],
- ['头像和约 1 公里网格的大致片区。','头像和距离档位。手机会将大致位置按约 1 公里网格取整后发给内测服务器计算距离。'],
- ['可在「附近」或「我的」随时关闭。','后台不再定位。离线后，距离档位最多展示 1 小时，可在「附近」或「我的」随时关闭。'],
+ ["'nt9geo-consent.'","'nt97geo-consent.'"],
+ ['头像和约 1 公里网格的大致片区。','头像、距离档位和八方位。手机会将大致位置按约 1 公里网格取整后发给内测服务器计算距离和大致方位。'],
+ ['可在「附近」或「我的」随时关闭。','后台不再定位。离线后，距离和方位最多展示 1 小时，可在「附近」或「我的」随时关闭。'],
  ["localStorage.setItem(pref(),'on');","localStorage.removeItem(ntOldPref());localStorage.setItem(pref(),'on');"],
  ["sync('loc',{cell,shareArea:true})","sync('loc',{cell,offlineHour:true})"],
  ["activeTab=id\n", "if(ntDemo&&id!=='near')ntPreviewSize(0)\n activeTab=id\n ntScreen()\n"],
@@ -72,7 +72,7 @@ $('chatSearch').oninput=()=>{
  ['function bindConversationMenu(row,peer){','function bindConversationMenu(row,peer,onOpen=()=>openConversationMenu(peer)){'],
  ['suppressUntil=Date.now()+1200;openConversationMenu(peer)','suppressUntil=Date.now()+1200;onOpen()'],
  ['+(d.roomUnread||0)','+(window.ntCampus?.unread(d)??d.roomUnread??0)'],
- ['areas:true',"campus:true,build:96,features:'delta1-room1',search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.()"],
+ ['areas:true',"campus:true,build:97,features:'delta1-room1',search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.()"],
  ["$('roomInbox').hidden=contactsMode||!!$('chatSearch').value.trim();","const hasRoom=window.ntCampus?.filter(contactsMode,$('chatSearch').value.trim());"],
  ["if(!peers.length){\n  const note=","if(!peers.length&&!hasRoom){\n  const note="],
  ['if(peer===0){window.openRoom?.();return}', 'if(peer===0||peer===1000001){window.openRoom?.(peer===0?1:2);return}'],
@@ -110,7 +110,7 @@ edit('assets/nine.js',[
  ["507:'内测图片存储额度已满'", "507:'存储空间或动态容量已满，请联系管理员'"],
  ["正在停止展示…","停止展示待服务器确认"],
  ["正在关闭","等待服务器确认"],
- ["0.9.15","0.9.64"]
+ ["0.9.15","0.9.65"]
 ])
 fs.appendFileSync(path.join(out,'assets/full.js'),'\n'+read('../ops/console.js')+'\n'+read('../ops/mobile.js'))
 fs.appendFileSync(path.join(out,'assets/full.css'),'\n#ntOps{position:fixed;inset:0;overflow:auto;z-index:6000;background:#f4f7f7}\n#toast{pointer-events:none!important}\n#ntNext{margin:4px auto;padding:10px}\n')

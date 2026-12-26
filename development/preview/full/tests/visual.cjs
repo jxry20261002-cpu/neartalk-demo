@@ -48,13 +48,13 @@ module.exports=async({page,tokens,errors,db})=>{
     const nav=[...document.querySelectorAll('.nav button')].map(rect)
     if(nav.length!==4||nav.some(([x,y,w,h])=>x<0||x+w>innerWidth+1||y+h>innerHeight+1||h<48||Math.abs(w-nav[0][2])>1))issues.push('navigation alignment')
    }
-   if(name==='near'||name==='radar'){
+   if(name==='near'||name==='radar'||name.startsWith('density')){
     if([...document.querySelectorAll('#ntRangeBox button')].some(el=>el.scrollWidth>el.clientWidth+1))issues.push('distance labels overflow')
     const pull=boxes['#ntPull'],nav=boxes['.nav']
     if(!pull||Math.abs(pull[1]+pull[3]-nav[1])>1)issues.push('drawer / navigation overlap or gap')
     if(boxes['#toast'])issues.push('floating unread notice over radar')
     if(boxes['#nearNotice']&&query('#nearNotice').scrollWidth>query('#nearNotice').clientWidth+1)issues.push('unread text clipped')
-    if(name==='radar'){
+    if(name==='radar'||name.startsWith('density')){
      const dots=[...document.querySelectorAll('.nt-dot')].map(rect)
      if(dots.some(([x,y,w,h],i)=>dots.slice(i+1).some(([a,b,c,d])=>Math.hypot(x+w/2-a-c/2,y+h/2-b-d/2)<(w+c)/2-1)))issues.push('avatar overlap')
     }
@@ -85,7 +85,32 @@ module.exports=async({page,tokens,errors,db})=>{
  await size(390,844)
  await p.tap('#ntDemoToggle')
  await p.tap('#ntSizes button[value="30"]')
- await p.waitForFunction(()=>document.querySelectorAll('.nt-dot').length===9)
+ await p.waitForFunction(()=>document.querySelectorAll('.nt-dot').length===30)
+ for(const w of [320,390,430]){
+  await size(w,w===320?568:844)
+  for(const n of [5,10,15,20,30,50,100,200]){
+   await p.evaluate(n=>ntPreviewSize(n),n)
+   await p.waitForTimeout(70)
+   assert(await p.evaluate(n=>{
+    const dots=[...document.querySelectorAll('.nt-dot')]
+    return dots.reduce((s,b)=>s+Number(b.dataset.count),0)===n&&(n>20||dots.length===n)
+   },n))
+   if(n===20||n===200)await snap('density'+n)
+   if(n===200){
+    const bubble=p.locator('.nt-dot.cluster').first(),total=Number(await bubble.textContent())
+    assert((await bubble.boundingBox()).width>=24)
+    await bubble.tap()
+    await p.waitForSelector("#ntList:not([hidden])")
+    assert.equal(await p.locator('.nt-demo-row:visible').count(),total)
+    await p.tap('#ntPull')
+    await p.tap('#ntPull')
+    assert.equal(await p.locator('.nt-demo-row:visible').count(),200)
+    await p.tap('#ntShade',{position:{x:10,y:10}})
+    await p.waitForSelector('#ntList',{state:'hidden'})
+   }
+  }
+ }
+ await size(390,844);await p.tap('#ntSizes button[value="30"]')
  await snap('radar')
  assert((await p.locator('#ntMore').boundingBox()).height>=48)
  await size(320,640);await snap('radar')
@@ -112,6 +137,7 @@ module.exports=async({page,tokens,errors,db})=>{
   await size(width,height)
   await p.focus('#areaManual');await p.waitForTimeout(320)
   await snap('post-location')
+  assert(await p.evaluate(()=>getComputedStyle(areaManual).outlineStyle==='none'&&getComputedStyle(areaOptions).boxShadow!=='none'))
   assert(await p.evaluate(()=>['areaManual','areaCount'].every(id=>{
    const r=document.getElementById(id).getBoundingClientRect()
    return r.width>40&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1
@@ -131,11 +157,27 @@ module.exports=async({page,tokens,errors,db})=>{
   }))
  }
  await size(390,844)
+ await p.locator('#postFeed .post-comment').first().tap()
+ await p.waitForSelector('#commentList .feed-empty')
+ for(const [w,h] of [[320,360],[390,844],[430,932]]){
+  await size(w,h);await snap('comments-empty')
+  assert(await p.evaluate(()=>document.querySelector('#commentList .feed-empty').offsetHeight<72&&document.querySelector('#commentForm').getBoundingClientRect().bottom<=innerHeight+1))
+ }
+ await p.tap('#commentSheet .sheettop button')
+ await size(390,844)
  await p.tap('#postFeed .post-menu summary')
  await p.waitForSelector('#postFeed .post-menu[open]')
  await snap('post-actions')
  await p.tap('#postFeed .post-like')
  assert.equal(await p.getAttribute('#postFeed .post-like','aria-pressed'),'false')
+ await p.locator('#postFeed .post-comment').first().tap()
+ await p.waitForSelector('#commentList .feed-empty')
+ for(const [w,h] of [[320,360],[390,844],[430,932]]){
+  await size(w,h);await snap('comments-empty')
+  assert(await p.evaluate(()=>document.querySelector('#commentList .feed-empty').offsetHeight<72&&document.querySelector('#commentForm').getBoundingClientRect().bottom<=innerHeight+1))
+ }
+ await p.tap('#commentSheet .sheettop button')
+ await size(390,844)
  await p.tap('#postFeed .post-menu summary')
  await p.tap('#postFeed .post-text')
  assert.equal(await p.locator('.post-menu[open]').count(),0)
