@@ -1,3 +1,9 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-  <path android:fillColor="#FFFFFFFF" android:pathData="M4,3H20A2,2 0,0 1,22 5V16A2,2 0,0 1,20 18H10L5,22V18H4A2,2 0,0 1,2 16V5A2,2 0,0 1,4 3ZM6,8V10H18V8ZM6,12V14H15V12Z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <!-- SystemUI tints the alpha mask. Cut out the n and the dot. -->
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M23 2C10 2 2 10 2 22c0 5 1 8 4 12L3 46l13-5C33 46 46 36 46 22 46 9 37 2 23 2Z
+            M12 30V17a3 3 0 0 1 6 0C24 11 34 14 34 23V30a3 3 0 0 1-6 0V23C28 18 20 18 18 25V30a3 3 0 0 1-6 0Z
+            M32 10a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0Z"/>
 </vector>

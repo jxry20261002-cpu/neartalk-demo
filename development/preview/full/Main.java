@@ -1,4 +1,7 @@
 package app.neartalk.lab04;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.webkit.*;
 import android.os.Bundle;
 import com.neovisionaries.ws.client.*;
@@ -236,7 +239,7 @@ public class Main extends android.app.Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.56");
+  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.57");
   web.addJavascriptInterface(new Geo(),"Geo");
   web.addJavascriptInterface(new VoiceBridge(),"NativeVoice");
   web.addJavascriptInterface(new NoticeBridge(),"NativeNotice");
@@ -318,7 +321,22 @@ public class Main extends android.app.Activity {
  static Main visible;
  static ReceiverService receiver;
  static final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
- static int icon(Context c){return c.getResources().getIdentifier("ic_notify","drawable",c.getPackageName());}
+ // Small icons are alpha-only. Rasterize the actual adaptive launcher icon once
+ // for notification panels that display a full-colour bitmap instead.
+ private static Bitmap notificationLogo;
+ static Notification.Builder notification(Context c,String channel){
+  int small=c.getResources().getIdentifier("ic_notify","drawable",c.getPackageName());
+  if(notificationLogo==null){
+   Drawable launcher=c.getDrawable(c.getApplicationInfo().icon);
+   int size=Math.min(256,Math.round(64*c.getResources().getDisplayMetrics().density));
+   Bitmap logo=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+   launcher.setBounds(0,0,size,size);
+   launcher.draw(new Canvas(logo));
+   notificationLogo=logo;
+  }
+  return new Notification.Builder(c,channel).setSmallIcon(small)
+   .setColor(0xff125b4c).setLargeIcon(notificationLogo);
+ }
  static PendingIntent open(Context c,int from){
   Intent i=new Intent(c,Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
   if(from>=0)i.putExtra("conversation",from);
@@ -343,9 +361,10 @@ public class Main extends android.app.Activity {
   public int onStartCommand(Intent i,int f,int id){
    channels(this);
    PendingIntent stop=PendingIntent.getService(this,99,new Intent(this,ReceiverService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
-   Notification n=new Notification.Builder(this,LINK).setSmallIcon(icon(this)).setContentTitle("NearTalk · 后台接收已开启")
+   Notification n=notification(this,LINK).setOnlyAlertOnce(true).setContentTitle("NearTalk · 后台接收已开启")
     .setContentText("聊天计时仅在前台进行").setContentIntent(open(this,-1)).setOngoing(true)
     .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,"停止后台接收",stop).build()).build();
+   // Refresh in place on service restart after upgrade. Keep the channel and stop action.
    startForeground(STATUS,n);
    android.content.SharedPreferences p=getSharedPreferences("device",MODE_PRIVATE);
    if(i!=null&&"stop".equals(i.getAction()))p.edit().putBoolean("background",false).apply();
@@ -599,7 +618,7 @@ public class Main extends android.app.Activity {
  }
  static void postUnread(Context c,int from,int count,boolean alert){
   if(!allowed(c))return;
-  Notification n=new Notification.Builder(c,chatId(c)).setSmallIcon(icon(c))
+  Notification n=notification(c,chatId(c))
    .setOnlyAlertOnce(!alert).setContentTitle("NearTalk").setContentText((from==0?"附近热聊·长清 01厅":from==LILAC?"附近热聊·长清 02厅":"私聊")+" · "+count+" 条未读")
    .setNumber(count).setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE)
    .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open(c,from)).build();
@@ -638,7 +657,7 @@ public class Main extends android.app.Activity {
  static void testAlert(Context c){
   if(!allowed(c))return;
   PendingIntent dismissed=PendingIntent.getBroadcast(c,TEST,new Intent(c,TestDismissed.class),PendingIntent.FLAG_IMMUTABLE);
-  Notification n=new Notification.Builder(c,chatId(c)).setSmallIcon(icon(c)).setContentTitle("NearTalk · 角标测试")
+  Notification n=notification(c,chatId(c)).setContentTitle("NearTalk · 角标测试")
    .setContentText("测试角标 +1，点开或划掉此通知即可清除")
    .setNumber(1).setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true)
    .setDeleteIntent(dismissed).setContentIntent(open(c,-1)).build();
