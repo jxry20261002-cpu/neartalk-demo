@@ -19,6 +19,23 @@ import org.json.JSONObject;
 
 public class Main extends android.app.Activity {
  WebView web;
+ // Paint the safe inset only. The WebView and keyboard keep their original bounds.
+ private int topTone=-1;
+ private final android.graphics.drawable.GradientDrawable topWash=new android.graphics.drawable.GradientDrawable();
+ @JavascriptInterface public void topSurface(int tone){
+  runOnUiThread(()->{
+   if(isDestroyed()||tone==topTone||web==null)return;
+   topTone=tone;
+   int[] colors=tone==1?new int[]{0xffdffaf3,0xffd7f6ed}:
+                tone==2?new int[]{0xfff4fff2,0xffd5f1fa}:
+                tone==3?new int[]{0xffe1faf3,0xffeffcf8}:new int[]{-1,-1};
+   if(android.os.Build.VERSION.SDK_INT>=30){
+    topWash.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT);
+    topWash.setColors(colors);
+    if(web.getParent() instanceof View)((View)web.getParent()).invalidate();
+   }else getWindow().setStatusBarColor(colors[0]);
+  });
+ }
  boolean resumed;
  android.location.LocationManager lm;
  android.location.LocationListener listener;
@@ -61,7 +78,8 @@ public class Main extends android.app.Activity {
   }catch(Exception ex){finishLocation(null);}
  }
  // A post uses a one-shot, independent location request. No radar opt-in or cell callback.
- private int postTicket;
+ private int postTicket,areaPermissionTicket;
+ private boolean resumeArea;
  private android.location.LocationListener postListener;
  private final Runnable postTimeout=()->postResult(postTicket,"");
  private final ExecutorService postLookup=Executors.newSingleThreadExecutor();
@@ -73,7 +91,7 @@ public class Main extends android.app.Activity {
   }
  }
  private void cancelArea(){
-  postTicket=0;handler.removeCallbacks(postTimeout);stopPostFix();
+  postTicket=0;resumeArea=false;handler.removeCallbacks(postTimeout);stopPostFix();
  }
  private void postResult(int ticket,String title){
   if(ticket==0||ticket!=postTicket)return;
@@ -112,17 +130,23 @@ public class Main extends android.app.Activity {
   });
  }
  private void requestArea(int ticket){
-  if(ticket<=0||ticket!=postTicket||!resumed)return;
+  if(ticket<=0||ticket!=postTicket)return;
+  if(!resumed){resumeArea=true;return;}
+  resumeArea=false;
   if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)!=0){
+   if(areaPermissionTicket!=0)return;
+   areaPermissionTicket=ticket;
    requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION},94);return;
   }
   if(!android.location.Geocoder.isPresent()){postResult(ticket,"");return;}
-  handler.postDelayed(postTimeout,18000);
+  handler.removeCallbacks(postTimeout);handler.postDelayed(postTimeout,15000);
   try{
    android.location.LocationManager manager=(android.location.LocationManager)getSystemService(LOCATION_SERVICE);
    android.location.Location recent=null;
    for(String p:manager.getProviders(true)){
-    android.location.Location fix=manager.getLastKnownLocation(p);
+    android.location.Location fix;
+    try{fix=manager.getLastKnownLocation(p);}
+    catch(SecurityException|IllegalArgumentException unavailable){continue;}
     if(fix==null||!fix.hasAccuracy()||fix.getAccuracy()>3000)continue;
     long age=android.os.SystemClock.elapsedRealtimeNanos()-fix.getElapsedRealtimeNanos();
     if(age>=0&&age<120000000000L&&(recent==null||fix.getElapsedRealtimeNanos()>recent.getElapsedRealtimeNanos()))recent=fix;
@@ -239,7 +263,7 @@ public class Main extends android.app.Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.61");
+  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.62");
   web.addJavascriptInterface(new Geo(),"Geo");
   web.addJavascriptInterface(new VoiceBridge(),"NativeVoice");
   web.addJavascriptInterface(new NoticeBridge(),"NativeNotice");
@@ -249,13 +273,21 @@ public class Main extends android.app.Activity {
   s.setBuiltInZoomControls(false);
   s.setDisplayZoomControls(false);
   s.setMediaPlaybackRequiresUserGesture(false);
-  android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
+  android.widget.FrameLayout frame=new android.widget.FrameLayout(this){
+   @Override protected void dispatchDraw(Canvas canvas){
+    super.dispatchDraw(canvas);
+    if(getPaddingTop()>0&&topTone>0){
+     topWash.setBounds(0,0,getWidth(),getPaddingTop());
+     topWash.draw(canvas);
+    }
+   }
+  };
   frame.setBackgroundColor(android.graphics.Color.WHITE);
   frame.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
   Window window=getWindow();
   if(android.os.Build.VERSION.SDK_INT>=30){
    window.setDecorFitsSystemWindows(false);
-   window.setStatusBarColor(0);
+   window.setStatusBarColor(0);window.setStatusBarContrastEnforced(false);
    window.setNavigationBarColor(0);
    frame.setOnApplyWindowInsetsListener((v,insets)->{
     android.graphics.Insets safe=insets.getInsetsIgnoringVisibility(
@@ -454,10 +486,12 @@ public class Main extends android.app.Activity {
   super.onRequestPermissionsResult(n,p,r);
   if(n==93){String id=voicePermissionId;voicePermissionId="";voiceState(id,r.length>0&&r[0]==0?"ready":"denied");}
   if(n==94){
-   final int pending=postTicket;
-   handler.postDelayed(()->{
-    if(r.length>0&&r[0]==0)requestArea(pending);else postResult(pending,"");
-   },450);
+   areaPermissionTicket=0;
+   if(postTicket>0){
+    if(!resumed)resumeArea=true;
+    else if(r.length>0&&r[0]==0)requestArea(postTicket);
+    else postResult(postTicket,"");
+   }
   }
   if(n==91)handler.postDelayed(()->{if(r.length>0&&r[0]==0)locate();else finishLocation(null);},450);
   if(n==7&&r.length>0&&r[0]==0)enable();
@@ -803,7 +837,7 @@ public class Main extends android.app.Activity {
     conn=(HttpsURLConnection)new URL("https://"+HOST+":18443/full").openConnection();
     conn.setSSLSocketFactory(factory);conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(5500);conn.setReadTimeout(7500);
     conn.setUseCaches(false);conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json");
-    if(op.equals("loc")||op.equals("sync"))conn.setRequestProperty("Accept-Encoding","gzip");
+    if(!login)conn.setRequestProperty("Accept-Encoding","gzip");
     if(!login)conn.setRequestProperty("Authorization","Bearer "+token);
     byte[] payload=body.getBytes("UTF-8");
     conn.setFixedLengthStreamingMode(payload.length);
@@ -831,7 +865,7 @@ public class Main extends android.app.Activity {
      DraftVault.clear(this);
      runOnUiThread(()->{stream.stop();stopService(new Intent(this,ReceiverService.class));resetAlerts(this);});
     }
-   }catch(SSLException ex){result="495";}catch(java.net.SocketException|EOFException ex){result="598";}catch(Exception e){result="503";}finally{if(conn!=null)conn.disconnect();}
+   }catch(SSLException ex){result="495";}catch(java.net.SocketTimeoutException ex){result="408";}catch(java.net.SocketException|EOFException ex){result="598";}catch(Exception e){result="503";}finally{if(conn!=null)conn.disconnect();}
    reply(id,result,time);
   });
  }
@@ -844,7 +878,7 @@ public class Main extends android.app.Activity {
   if(visible==this)visible=null;
   resumed=false;
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-  if(postListener!=null)cancelArea();
+  if(postListener!=null){stopPostFix();handler.removeCallbacks(postTimeout);resumeArea=true;}
   finishVoice(false);
   if(listener!=null)finishLocation(null);
   if(paired())submit(-1,"{\"version\":12,\"op\":\"pause\"}");
@@ -857,6 +891,10 @@ public class Main extends android.app.Activity {
  protected void onResume(){super.onResume();resumed=true;visible=this;badge(this);refreshTestBadge(this);
   if(web!=null){
    web.onResume();
+   if(resumeArea&&postTicket>0){
+    if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==0)requestArea(postTicket);
+    else postResult(postTicket,"");
+   }
    updates.resumeInstall();
    if(paired())updates.check(false);
    web.evaluateJavascript("window.appForeground&&appForeground(true);window.ntScreenPrivacy&&ntScreenPrivacy();window.ntOpenNotification&&ntOpenNotification();window.ntNotifyStatus&&ntNotifyStatus()",null);

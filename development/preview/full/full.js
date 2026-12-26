@@ -399,6 +399,8 @@ window.streamEvent=event=>{
   queueRead(selected||screen==='ntRoom'?70:150+Math.floor(Math.random()*1350))
   return
  }
+ // The snapshot following ready does not need a second immediate read.
+ if(event.type==='unread'&&due!==Infinity)return
  const peer=event.msg?.peer
  if(event.type==='message'&&(peer===0||peer===-1)){
   // Most recipients are outside this room. Fold the whole burst into
@@ -428,3 +430,17 @@ setInterval(()=>{if(screen==='ntRoom')room()},4500)
 })()
 
 window.ntSessionCheck=()=>{if(foreground&&!document.hidden&&!pending&&!requesting)void sync()}
+
+// Only a fixed palette crosses the bridge. A chat or full-screen overlay stays white.
+;(()=>{
+ const shell=document.getElementById('shell')
+ function syncTop(){
+  const white=shell.hidden||shell.classList.contains('chat-screen')||document.querySelector('.account-overlay.show,#ntFull.show')
+  const tone=white?0:shell.classList.contains('profile-screen')?1:shell.classList.contains('nt-wide')?2:3
+  window.Lab?.topSurface?.(tone)
+ }
+ const watcher=new MutationObserver(syncTop)
+ for(const el of [shell,...document.querySelectorAll('.account-overlay,#ntFull')])
+  watcher.observe(el,{attributes:true,attributeFilter:['class','hidden']})
+ syncTop()
+})()

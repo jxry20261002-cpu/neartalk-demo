@@ -95,5 +95,19 @@ module.exports=async function transportTest(p){
  assert.match(extra.hints[0][1],/最长30秒/)
  assert.match(extra.hints[2][1],/还可录 1 秒/)
  console.log('PASS transient pulse failure and 30 second voice countdown')
+ const tries=await p.evaluate(async()=>{
+  const real=NearLink.connectPair,prior=requesting,results=[]
+  requesting=true
+  try{
+   for(const [op,status] of [['history',598],['image',408],['voice',598],['postImage',598],['sync',495],['send',408],['room',598],['pulse',408]]){
+    let count=0
+    NearLink.connectPair=id=>{count++;queueMicrotask(()=>ntReply(id,btoa(String(status))))}
+    results.push([await rpc(op).catch(e=>e),count])
+   }
+   return results
+  }finally{NearLink.connectPair=real;requesting=prior}
+ })
+ assert.deepEqual(tries,[[598,2],[408,2],[598,2],[598,2],[495,1],[408,1],[598,1],[408,1]])
+ console.log('PASS bounded media/history retries and no replay on TLS or writes')
  console.log('PASS recovery after dropped patch, single send, pulse, 200 room events during sync, image budget')
 }

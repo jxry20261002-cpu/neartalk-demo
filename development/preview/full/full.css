@@ -69,3 +69,4 @@
 #thread .message-meta.failed button,.earlier-comments{min-height:var(--size-touch);min-width:var(--size-touch);font-size:var(--text-small);padding:var(--space-8)}
 #thread .message-meta.failed button:last-child{color:var(--muted);background:var(--control-surface)}
 .earlier-comments{display:block;margin:auto;color:var(--action)}
+@media(max-width:360px){#postArea:not(.located) svg{display:none}#postArea{padding-inline:var(--space-6)}}

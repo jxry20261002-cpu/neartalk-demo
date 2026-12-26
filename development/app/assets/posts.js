@@ -66,6 +66,18 @@ function updatePost(p){
  for(const arr of [feedRows,profileRows]){const i=arr.findIndex(x=>x.id===p.id);if(i!==-1)arr[i]=p}
  redraw()
 }
+function dismissPostMenus(target){
+ for(const menu of document.querySelectorAll('.post-menu[open]')){
+  if(!menu.contains(target))menu.open=false
+ }
+}
+document.addEventListener('pointerdown',e=>dismissPostMenus(e.target),true)
+document.addEventListener('click',e=>dismissPostMenus(e.target),true)
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return
+ const menu=document.querySelector('.post-menu[open]')
+ if(menu){menu.open=false;menu.querySelector('summary').focus();e.preventDefault();e.stopPropagation()}
+},true)
 function card(p){
  const box=make('article','card social-post')
  const author=findPeer(p.author.id)?.name||p.author.name

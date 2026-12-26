@@ -20,12 +20,18 @@ function ntRoomChanged(){
 }
 async function rpc(op,args={},code=''){
  const delta=op==='sync'||op==='loc'||op==='send'
- const base=ntBaseline,startRevision=ntRoomRevision
+ const base=ntBaseline,startRevision=ntRoomRevision,startPeer=selected,startUser=data?.me?.id
  const send=()=>rawRpc(op,delta?{...args,delta:1,cursor:base?.cursor}:args,code)
  let r
  try{r=await send()}catch(e){
-  // Native bridge uses 598 only for a reset/EOF. Never replay a write.
-  if(e!==598||!['sync','pulse'].includes(op)||!foreground||document.hidden||pending)throw e
+  // One bounded retry on a broken read. Never replay a mutation or a TLS rejection.
+  if(![598,408].includes(e)||!['sync','pulse','image','voice','history','postImage'].includes(op))throw e
+  if(e===408&&op==='pulse')throw e
+  const safe=()=>foreground&&!document.hidden&&!pending&&startPeer===selected&&startUser===data?.me?.id&&ntBaseline===base
+  if(!safe())throw e
+  const prior=seq
+  await new Promise(done=>setTimeout(done,100+Math.floor(Math.random()*200)))
+  if(!safe()||seq!==prior)throw e
   r=await send()
  }
  if((op==='send'&&r.ack)||((op==='room'||op==='room2')&&args.command==='send'&&!r.muted))

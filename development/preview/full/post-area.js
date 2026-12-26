@@ -19,19 +19,30 @@ function setArea(name){
  areaOptions.hidden=true;areaInput.value=''
  paintArea();renderComposer()
 }
+function revealArea(){
+ areaOptions.hidden=false
+ requestAnimationFrame(()=>{if(!areaOptions.hidden)areaOptions.scrollIntoView({block:'nearest'})})
+}
+function validArea(name){
+ return broadName.test(name)&&!/[路街镇村巷楼栋号]|(?:小区|社区|园区|校区|景区|小街区)(?:$| · )/.test(name)
+}
 areaButton.onclick=()=>{
  if(looking||locality)return setArea('')
- areaOptions.hidden=!areaOptions.hidden
+ if(areaOptions.hidden){body.blur();revealArea()}
+ else areaOptions.hidden=true
  areaHelp.textContent='仅为这条动态获取大致位置，系统地名服务可能联网。仅发布显示的地名，不开启附近展示。'
  paintArea()
 }
 get('areaUse').onclick=()=>{
- const name=areaInput.value.trim()
- if(!broadName.test(name)||/[路街镇村巷楼栋号]|(小区|社区|园区)$/.test(name)){
+ const name=areaInput.value.trim().replace(/^([一-龥]{1,16}(?:市|州|盟|地区))[ ·，,]*([一-龥]{1,16}(?:区|县|旗))$/u,'$1 · $2')
+ if(!validArea(name)){
   areaHelp.textContent='请只填写城市或区县名，例如济南市、长清区。';return
  }
  setArea(name)
 }
+areaInput.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&!e.isComposing){e.preventDefault();get('areaUse').click()}
+})
 get('areaLocate').onclick=()=>{
  const ticket=++serial
  looking=true;areaOptions.hidden=true;paintArea();renderComposer()
@@ -40,9 +51,10 @@ get('areaLocate').onclick=()=>{
 }
 window.ntPostArea=(ticket,name)=>{
  if(!looking||ticket!==serial||!get('composer').classList.contains('show'))return
- if(broadName.test(name))return setArea(name)
- setArea('');areaOptions.hidden=false;paintArea()
- areaHelp.textContent='暂时无法获取地名。可手填城市、区县，或不带位置发布。'
+ if(validArea(name))return setArea(name)
+ const typed=areaInput.value
+ setArea('');areaInput.value=typed;revealArea();paintArea()
+ areaHelp.textContent='暂时无法获取地名。请检查定位权限，或手填城市、区县后点「添加」。'
 }
 function appendPostText(box,text){
  const match=text.match(areaLine)

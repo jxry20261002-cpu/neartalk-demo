@@ -54,5 +54,5 @@ module.exports=async({browser,ca,errors,tokens,page})=>{
  await upgraded.waitForSelector('#thread .voice-play[aria-label*="点击重试"]')
  await replay(upgraded)
  assert.deepEqual(errors,[])
- console.log('PASS mixed '+(process.env.NT_PREVIOUS_BUILD||88)+'/93 sessions, text, full 30s AAC playback before and after simulated UI upgrade')
+ console.log('PASS mixed '+(process.env.NT_PREVIOUS_BUILD||88)+'/94 sessions, text, full 30s AAC playback before and after simulated UI upgrade')
 }

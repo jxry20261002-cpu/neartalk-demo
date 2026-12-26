@@ -17,6 +17,8 @@ module.exports=async({page,tokens,errors,db})=>{
    await document.fonts.ready
    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   })
+  const tone={chat:0,me:1,radar:2,discover:3}[name]
+  if(tone!==undefined)assert.equal(await p.evaluate(()=>window.__tone),tone,name)
   const {width,height}=p.viewportSize(),file=name+'-'+width+'x'+height+'.png'
   const result=await p.evaluate(name=>{
    const query=s=>document.querySelector(s)
@@ -104,7 +106,17 @@ module.exports=async({page,tokens,errors,db})=>{
  })
  await p.setInputFiles('#imageInput',{name:'sunset.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')})
  await p.waitForSelector('#composer .social-image')
- await p.tap('#postArea');await p.fill('#areaManual','济南市 · 长清区');await p.tap('#areaUse')
+ await p.tap('#postArea')
+ for(const [width,height] of [[320,420],[390,844]]){
+  await size(width,height)
+  await p.locator('#areaUse').scrollIntoViewIfNeeded()
+  await snap('post-location')
+  assert(await p.evaluate(()=>['areaManual','areaUse'].every(id=>{
+   const r=document.getElementById(id).getBoundingClientRect()
+   return r.width>40&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1
+  })))
+ }
+ await p.fill('#areaManual','济南市长清区');await p.tap('#areaUse')
  await p.waitForSelector('#postAreaLabel:text("长清区")')
  await p.tap('#postSubmit')
  await p.waitForSelector('#postFeed .post-actions .post-locality')
@@ -113,6 +125,13 @@ module.exports=async({page,tokens,errors,db})=>{
  for(const [width,height] of [[320,640],[390,844],[840,940]]){
   await size(width,height);await snap('discover')
  }
+ await size(390,844)
+ await p.tap('#postFeed .post-menu summary')
+ await p.waitForSelector('#postFeed .post-menu[open]')
+ await snap('post-actions')
+ await p.tap('#postFeed .post-text')
+ assert.equal(await p.locator('.post-menu[open]').count(),0)
+ assert.equal(await p.locator('#postFeed .social-post').count(),1)
  await tab('messages')
  await p.waitForSelector('.conversation-row .chat-entry')
  for(const [width,height] of [[320,640],[390,844],[600,900]]){
