@@ -1,4 +1,5 @@
 'use strict'
+const {memberLimit,maxPeer}=require('./limits.cjs')
 // Protocol 12 features shared with NearTalk 0.9.26, scoped to the invited test DB.
 // No main-service credentials, release publisher, listener or filesystem changes.
 const c=require('node:crypto')
@@ -124,8 +125,8 @@ function clean(){
 }
 
 const displayName=m=>m?.nickname||m?.login||'已注销用户'
-function publicInfo(m,known,rev){
- const jpeg=rev&&!known.has(m.id+':'+rev)?get('SELECT jpeg FROM portraits WHERE id=?',m.id)?.jpeg:undefined
+function publicInfo(m,known,rev,budget){
+ const jpeg=rev&&!known.has(m.id+':'+rev)&&(!budget||budget.remaining-->0)?get('SELECT jpeg FROM portraits WHERE id=?',m.id)?.jpeg:undefined
  return {id:m.id,number:'NT'+(100000+m.id),rev:rev??undefined,jpeg,name:displayName(m),age:m.visible?m.age:null,face:m.face,gender:m.gender,bio:m.bio}}
 function distance(a,b){
  if(!a||!b)return null
@@ -158,10 +159,14 @@ function socialPerson(me,id){
  return {id,number:'NT'+(100000+id),name:displayName(m),face:m.face,gender:m.gender,age:m.visible?m.age:null,bio:m.bio,tags:JSON.parse(m.tags),following,followers,follows:!!get('SELECT 1 FROM follows WHERE owner=? AND target=?',me,id),followsMe:!!get('SELECT 1 FROM follows WHERE owner=? AND target=?',id,me),online:nowOnline(id)}
 }
 function nowOnline(id){return Date.now()-(seen.get(id)||0)<nearby.ONLINE_MS}
+const visibleAuthor=`NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1)
+ AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:me AND target=m.id) OR (target=:me AND owner=m.id))`
 function postView(me,p){
  const author=member(p.author)
- const likes=all('SELECT uid FROM social_likes WHERE post=?',p.id).filter(r=>visibleMember(me,r.uid)).length
- const comments=all('SELECT author FROM social_comments WHERE post=? AND hidden=0',p.id).filter(r=>visibleMember(me,r.author)).length
+ const counts=get(`SELECT
+  (SELECT COUNT(*) FROM social_likes l JOIN members m ON m.id=l.uid WHERE l.post=:post AND ${visibleAuthor}) likes,
+  (SELECT COUNT(*) FROM social_comments c JOIN members m ON m.id=c.author WHERE c.post=:post AND c.hidden=0 AND ${visibleAuthor}) comments`,{post:p.id,me})
+ const {likes,comments}=counts
  return {id:p.id,author:{id:p.author,name:displayName(author),face:author.face},body:p.body,ts:p.ts,mine:p.author===me,image:!!get('SELECT post FROM social_media WHERE post=?',p.id),likes,liked:!!get('SELECT 1 FROM social_likes WHERE post=? AND uid=?',p.id,me),comments}
 }
 function feed(me,x){
@@ -169,7 +174,10 @@ function feed(me,x){
  const filter=x.filter==='following'?'following':'all'
  const target=Number.isSafeInteger(x.target)&&x.target>0?x.target:0
  if(target&&!visibleMember(me,target))return 403
- const rows=all('SELECT * FROM social_posts WHERE hidden=0 AND id<? ORDER BY id DESC LIMIT 1000',before).filter(p=>visibleMember(me,p.author)&&(!target||p.author===target)&&(filter!=='following'||p.author===me||get('SELECT 1 FROM follows WHERE owner=? AND target=?',me,p.author)))
+ const rows=all(`SELECT p.* FROM social_posts p JOIN members m ON m.id=p.author
+  WHERE p.hidden=0 AND p.id<:before AND (:target=0 OR p.author=:target)
+  AND (:onlyFollowed=0 OR p.author=:me OR EXISTS(SELECT 1 FROM follows WHERE owner=:me AND target=p.author))
+  AND ${visibleAuthor} ORDER BY p.id DESC LIMIT 17`,{me,before,target,onlyFollowed:+(filter==='following')})
  const items=rows.slice(0,16).map(p=>postView(me,p))
  return {feed:true,items,hasMore:rows.length>16}
 }
@@ -261,7 +269,7 @@ function handle(x,id){
  if(suspended(id)&&op!=='logout'){pos.delete(id);seen.delete(id);ticks.delete(id);return 423}
  // Revoke any grid opt-in carried over from the previous client before answering legacy viewers.
  if(x.build>=73&&pos.has(id))pos.get(id).shareArea=false
- if(op==='pulse'&&hasDelta(x.build)){
+ if(op==='pulse'&&hasDelta(x)){
   const q=quota(id,now,true)
   markActive(id,now);clean()
   return {pulse:true,quota:q}
@@ -464,6 +472,7 @@ function handle(x,id){
  }
  markActive(id,now);clean()
  const me=member(id),mine=pos.get(id)
+ const budget={remaining:96}
  const known=new Set(Array.isArray(x.known)?x.known:[])
  // Indexed directional lookups keep long threads out of the join. Apply the
  // viewer's tombstones and clear-through marker to both previews and counts.
@@ -484,7 +493,7 @@ function handle(x,id){
   const theirs=pos.get(p.id),range=distance(mine?.xy,theirs?.xy)
   const area=range&&mine?.shareArea&&theirs?.shareArea&&x.areas===true&&!(x.build>=73)?theirs.xy:undefined
   const recent=p.mid==null?undefined:{id:p.mid,body:p.body,ts:p.ts,sender:p.sender,kind:p.kind}
-  return {...publicInfo(p,known,p.rev),online:now-seen.get(p.id)<nearby.ONLINE_MS,range,area,recent,unread:p.unread,pinnedAt:p.pinnedAt,chatRevision:p.chatRevision}
+  return {...publicInfo(p,known,p.rev,budget),online:now-seen.get(p.id)<nearby.ONLINE_MS,range,area,recent,unread:p.unread,pinnedAt:p.pinnedAt,chatRevision:p.chatRevision}
  })
  const selected=peers.find(p=>p.id===x.target)
  const ownedBlocks=all('SELECT target FROM peer_blocks WHERE owner=?',id).map(b=>({id:b.target,name:displayName(member(b.target))}))
@@ -495,6 +504,7 @@ function handle(x,id){
 // Preserve IDs, old invitations, valid bearer tokens and remaining daily allowance.
 db.exec(`CREATE TABLE IF NOT EXISTS full_clients(uid INTEGER PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS lilac_state(uid INTEGER PRIMARY KEY,seq INTEGER NOT NULL DEFAULT 0,mute INTEGER NOT NULL DEFAULT 0);
+ CREATE INDEX IF NOT EXISTS room_expiry_idx ON msgs(time);
  CREATE INDEX IF NOT EXISTS group_msg_idx ON msgs(peer,seq);
  CREATE TABLE IF NOT EXISTS room_marks(uid INTEGER PRIMARY KEY,seq INTEGER);
  CREATE TABLE IF NOT EXISTS lab_audit(at INTEGER,action TEXT,target INTEGER);
@@ -597,7 +607,7 @@ function admin(id,x,peer){
   run('INSERT INTO events40 VALUES(?,?,?,?,?)',now,id,op,t,x.seq||x.reportId||null)
   notify({type:'refresh',reconcile:op==='hide'})
  }
- return {people:all("SELECT m.id,COALESCE(NULLIF(m.nickname,''),m.login) name, CASE WHEN ?=-1 THEN COALESCE(l.mute,0) ELSE u.mute END > ? muted,p.until_ms>? vip,p.suspended FROM members m JOIN users u ON m.id=u.id LEFT JOIN privileges p ON p.uid=m.id LEFT JOIN lilac_state l ON l.uid=m.id",peer,now,now),
+ return {memberLimit,people:all("SELECT m.id,COALESCE(NULLIF(m.nickname,''),m.login) name, CASE WHEN ?=-1 THEN COALESCE(l.mute,0) ELSE u.mute END > ? muted,p.until_ms>? vip,p.suspended FROM members m JOIN users u ON m.id=u.id LEFT JOIN privileges p ON p.uid=m.id LEFT JOIN lilac_state l ON l.uid=m.id",peer,now,now),
  reports:all("SELECT seq,target id,excerpt text,opened FROM group_cases WHERE peer=? AND closed IS NULL ORDER BY opened LIMIT 50",peer),
  cases:all(`SELECT id,target,reason,note,0 social,NULL content FROM moderation WHERE status='pending'
   UNION ALL SELECT id,target,reason,note,1 social,CASE WHEN kind='post' THEN (SELECT body FROM social_posts WHERE id=content_id) ELSE (SELECT body FROM social_comments WHERE id=content_id) END content
@@ -606,8 +616,9 @@ function admin(id,x,peer){
 // One short-lived acknowledgement per authenticated member. Cache only IDs
 // and digests, never messages, coordinates, photos or bearer tokens.
 const baselines=new Map()
-const hasRoomPhotos=build=>build===83||build===84||build===85||build===86||build===87||build===88||build===89
-const hasDelta=build=>build===75||build===76||build===82||hasRoomPhotos(build)
+const hasRoomPhotos=({build,features})=>Number.isSafeInteger(build)&&
+ (build>=83&&build<=89||build===92||build>92&&features==='delta1-room1')
+const hasDelta=x=>[75,76,82].includes(x.build)||hasRoomPhotos(x)
 function syncPeers(x,id,session,out,now){
  const previous=baselines.get(id)
  baselines.delete(id)
@@ -615,7 +626,7 @@ function syncPeers(x,id,session,out,now){
   if(b.until>now)break
   baselines.delete(uid)
  }
- if(!hasDelta(x.build)||x.delta!==1||!['sync','loc','send'].includes(x.op))return
+ if(!hasDelta(x)||x.delta!==1||!['sync','loc','send'].includes(x.op))return
  const match=previous&&previous.session===session&&previous.until>now&&previous.cursor===x.cursor
  const rows=new Map(),changes=[]
  for(const peer of out.peers){
@@ -635,7 +646,7 @@ function syncPeers(x,id,session,out,now){
  }
  out.cursor=random()
  baselines.set(id,{session,rows,thread,cursor:out.cursor,until:now+120000})
- if(baselines.size>200)baselines.delete(baselines.keys().next().value)
+ if(baselines.size>maxPeer)baselines.delete(baselines.keys().next().value)
 }
 function request(x,token,addr){
  if(!x||x.version!==12||typeof x.op!=='string')return 426
@@ -705,9 +716,10 @@ function request(x,token,addr){
  if(response?.me){
   const now=Date.now()
   const ticket=get('SELECT status,opened FROM exit_requests WHERE uid=?',id)
+  if(hasDelta(x))response.capabilities={idlePulse:true,roomPhotos:hasRoomPhotos(x)&&!manualImages}
   response.exit=ticket?.status||'none'
   if(ticket)response.exitOpened=ticket.opened
-  const build=hasDelta(x.build)?x.build:x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
+  const build=hasDelta(x)?x.build:x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
   run('INSERT INTO activity VALUES(?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET stamp=excluded.stamp,build=excluded.build WHERE stamp<excluded.stamp-60000 OR build<>excluded.build',id,dateKey(now),now,build)
   const allowed=new Set([id,...response.peers.map(p=>p.id)])
   function snapshot(peer){
@@ -738,15 +750,15 @@ function request(x,token,addr){
 }
 // Authenticated WSS reconnect: authoritative unread metadata only (no bodies,
  // no location, no mutations of presence, quota or read marks).
-function unreadSnapshot(id,campus,now=Date.now()){
+function unreadSnapshot(id,campus,now=Date.now(),limit=maxPeer){
  if(!member(id)||suspended(id))return []
  const rows=all(`SELECT d.sender AS peer,MAX(d.id) AS seq,COUNT(*) AS unread
   FROM direct d JOIN members m ON m.id=d.sender
   LEFT JOIN read_marks r ON r.owner=d.recipient AND r.peer=d.sender
-  WHERE d.recipient=:viewer AND d.recalled=0 AND d.id>COALESCE(r.last,0) AND ${peerVisible}
+  WHERE d.recipient=:viewer AND d.sender<=:limit AND d.recalled=0 AND d.id>COALESCE(r.last,0) AND ${peerVisible}
   AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=d.sender AND suspended=1)
   AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:viewer AND target=d.sender) OR (target=:viewer AND owner=d.sender))
-  GROUP BY d.sender ORDER BY d.sender`,{viewer:id})
+  GROUP BY d.sender ORDER BY d.sender`,{viewer:id,limit})
  for(const peer of campus?[0,-1]:[0]){
   const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
   const row=get(`SELECT MAX(r.seq) AS seq,COUNT(*) AS unread FROM msgs r
@@ -786,7 +798,7 @@ function room(id,x,peer){
  let duplicate=false,bytes=null,digest,text,photoSeq
  if(sending){
   if(photo){
-   if(manualImages||!hasRoomPhotos(x.build))return 426
+   if(manualImages||!hasRoomPhotos(x))return 426
    if(x.text!==undefined||!x.clientId)return 400
    bytes=jpegBytes(x.jpeg)
    if(!bytes||bytes.length>80000)return 400
@@ -844,13 +856,13 @@ function room(id,x,peer){
  const first=x.paged===true?all(`SELECT seq,id,text,time FROM msgs r WHERE peer=? AND seq>? AND time>? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1) AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id)) ORDER BY seq LIMIT 51`,peer,cursor,now-86400000,id,id):[]
  const more=first.length>50
  const messages=(more?first.slice(0,50):roomWindow(id,now,50,peer).reverse()).map(m=>({...m,name:displayName(member(m.id))}))
- if(hasRoomPhotos(x.build)){
+ if(hasRoomPhotos(x)){
   for(const m of messages)if(m.text==='[图片]'){
    const row=get('SELECT raw_bytes FROM room_media WHERE seq=? AND ts>?',m.seq,now-86400000)
    if(row)m.imageBytes=row.raw_bytes
   }
  }
- return {roomPhotos:hasRoomPhotos(x.build)&&!manualImages,photoSeq,messages,more,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
+ return {roomPhotos:hasRoomPhotos(x)&&!manualImages,photoSeq,messages,more,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
 }
 return {admin,seen,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review,unreadSnapshot}
 }

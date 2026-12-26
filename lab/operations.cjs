@@ -1,4 +1,5 @@
 'use strict'
+const {memberLimit}=require('./limits.cjs')
 const os=require('node:os'),fs=require('node:fs'),crypto=require('node:crypto'),http=require('node:http')
 const {performance}=require('node:perf_hooks')
 const inspection=require('./inspection.cjs')
@@ -141,7 +142,7 @@ function create(db,core,sockets,issue){
   if(cases.some(c=>c.ts<now-DAY))alerts.push('有待办已超过 24 小时')
   const updated=users.filter(m=>m.build===meta.code).length
   return {now,start,version,meta:{code:meta.code,notes:meta.notes,size:meta.size,updated,prestage:!!meta.prestage},
-   members,groups,series,content,storage,slots,check,stats,alerts,cases,retention:[retention(1),retention(7)],
+   members,groups,series,content,storage,slots,memberLimit,check,stats,alerts,cases,retention:[retention(1),retention(7)],
    passes:all('SELECT id,issued,expires,used,revoked FROM passes ORDER BY id DESC LIMIT 40'),
    events:all('SELECT ts,op,target,ref FROM events40 ORDER BY rowid DESC LIMIT 60')}
  }

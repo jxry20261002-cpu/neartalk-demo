@@ -1,9 +1,10 @@
 'use strict'
 const assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite')
 const {create}=require('./inspection.cjs'),db=new DatabaseSync(':memory:')
+const threshold=Math.ceil(require('./limits.cjs').memberLimit*.8)
 let now=Date.UTC(2026,0,1)
-const ok=()=>({mem:89.9,disk:84.9,storage:[{key:'room_media',used:79,cap:100}],posts:799,users:159})
-const hot=()=>({mem:90,disk:85,storage:[{key:'room_media',used:80,cap:100}],posts:800,users:160})
+const ok=()=>({mem:89.9,disk:84.9,storage:[{key:'room_media',used:79,cap:100}],posts:799,users:threshold-1})
+const hot=()=>({mem:90,disk:85,storage:[{key:'room_media',used:80,cap:100}],posts:800,users:threshold})
 const m=create(db)
 assert(!m.ready(now))
 m.inspect(now,ok)

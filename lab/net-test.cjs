@@ -15,14 +15,17 @@ const db=new DatabaseSync('db/devices.sqlite'),ca=fs.readFileSync('cert.pem')
 const session=c.randomBytes(32).toString('hex')
 const digest=c.createHash('sha256').update(session).digest('hex')
 function request(localAddress,auth,body={},path='/full'){
- const headers={'Content-Type':'application/json'}
+ const headers={'Content-Type':'application/json','Accept-Encoding':'gzip'}
  if(auth)headers.Authorization='Bearer '+auth
  return new Promise((ok,bad)=>{
   const req=https.request({host:'127.0.0.1',port:18443,localAddress,ca,method:'POST',headers,path},res=>{
    let raw=''
-   res.setEncoding('utf8')
-   res.on('data',s=>raw+=s)
-   res.on('end',()=>ok({status:res.statusCode,retry:res.headers['retry-after'],raw}))
+   const compressed=res.headers['content-encoding']==='gzip'
+   const stream=compressed?res.pipe(require('node:zlib').createGunzip()):res
+   stream.on('error',bad)
+   stream.setEncoding('utf8')
+   stream.on('data',s=>raw+=s)
+   stream.on('end',()=>ok({compressed,status:res.statusCode,retry:res.headers['retry-after'],raw}))
   })
   req.on('error',bad)
   req.end(JSON.stringify({version:12,op:'sync',...body}))
@@ -31,6 +34,8 @@ function request(localAddress,auth,body={},path='/full'){
 ;(async()=>{
  const wifi='127.0.0.2',mobile='127.0.0.3'
  db.prepare('UPDATE users SET session=?,expires=? WHERE id=2').run(digest,Date.now()+60000)
+ const snapshot=await request(wifi,session,{build:92,campus:true,roomPreview:true})
+ assert(snapshot.compressed&&JSON.parse(snapshot.raw).me.id===2)
  const first=await openStream(wifi)
  const closed=new Promise((ok,bad)=>{
   const timer=setTimeout(()=>bad(Error('Stale socket')),3000)

@@ -1,4 +1,5 @@
 'use strict'
+const {memberLimit}=require('./limits.cjs')
 // Only bounded, hourly aggregates of threshold crossings. Never persist requests,
 // identifiers, addresses, text, or samples from individual devices.
 const HOUR=3600000, WEEK=168*HOUR
@@ -40,7 +41,7 @@ function create(db){
    if(mem>=90)codes.push('mem')
    if(disk==null)codes.push('diskMissing')
    else if(disk>=85)codes.push('disk')
-   if(users>=160)codes.push('users')
+   if(users>=memberLimit*.8)codes.push('users')
    if(posts>=800)codes.push('posts')
    for(const m of storage)if(m.used>=m.cap*0.8)codes.push(m.key)
    const hour=Math.floor(now/HOUR)*HOUR

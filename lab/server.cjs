@@ -1,4 +1,5 @@
 // Private adult device lab; never shares a database or login with production.
+const {memberLimit,maxPeer}=require('./limits.cjs')
 const {gzip}=require('node:zlib')
 const {WebSocketServer,WebSocket}=require('ws')
 const https=require('node:https'), fs=require('node:fs'), crypto=require('node:crypto')
@@ -88,9 +89,10 @@ function service(db,release=require('./update.json')){
    if(event.msg&&core.blocked(event.msg.id,id))continue
    if(s.expires<=Date.now()||s.bufferedAmount>131072){s.terminate();continue}
    if(s.readyState===WebSocket.OPEN){
-     s.send(raw)
+     if(event.msg?.peer>0&&event.msg.id>s.maxPeer)s.send('{"type":"refresh"}')
+     else s.send(raw)
      if(event.reconcile&&s.recovery){
-      try{s.send(JSON.stringify({type:'unread',rows:core.unreadSnapshot(id,s.campus)}))}
+      try{s.send(JSON.stringify({type:'unread',rows:core.unreadSnapshot(id,s.campus,Date.now(),s.maxPeer)}))}
       catch{s.terminate()}
      }
     }
@@ -111,6 +113,7 @@ function service(db,release=require('./update.json')){
    hub.handleUpgrade(req,socket,head,s=>{
     const id=user.id
     sockets.get(id)?.terminate()
+    s.maxPeer=req.headers['x-neartalk-maxpeer']===String(maxPeer)?maxPeer:200
     s.campus=req.headers['x-neartalk-rooms']==='2'
     sockets.set(id,s);s.expires=user.expires;s.alive=true
     s.on('error',()=>s.terminate())
@@ -122,7 +125,7 @@ function service(db,release=require('./update.json')){
     try{
      const recovery=req.headers['x-neartalk-unread']==='1'&&core.upgraded(id)
      s.recovery=recovery
-     const rows=recovery?core.unreadSnapshot(id,s.campus):null
+     const rows=recovery?core.unreadSnapshot(id,s.campus,Date.now(),s.maxPeer):null
      s.send(JSON.stringify(recovery?{type:'ready',unread:true}:{type:'ready'}))
      if(recovery)s.send(JSON.stringify({type:'unread',rows}))
     }catch{s.terminate()}
@@ -156,7 +159,7 @@ function service(db,release=require('./update.json')){
   }
   const id=invite.owner?1:db.prepare('SELECT COALESCE(max(id),0)+1 AS id FROM users').get().id
   if(id===1&&core.member(1)?.pw)fail(409,'请使用已有管理员账号登录')
-  if(id>200||(!invite.owner&&id===1))fail(409,'暂时无法加入')
+  if(id>memberLimit||(!invite.owner&&id===1))fail(409,'暂时无法加入')
   if(db.prepare('SELECT 1 FROM users WHERE name=? AND id<>?').get(name,id))fail(409,'昵称已被使用，请换一个')
   const token=crypto.randomBytes(32).toString('hex')
   db.exec('BEGIN IMMEDIATE')
@@ -275,7 +278,19 @@ function service(db,release=require('./update.json')){
     if(d.op==='operations'&&(member?.id!==1||core.suspended(1)||d.version!==12))fail(403,'仅管理员')
     const value=d.op==='operations'?ops.action(d):core.request(d,token,req.socket.remoteAddress)
     if(typeof value==='number')return fail(value,'操作未完成')
-    return res.end(JSON.stringify(value))
+    const raw=JSON.stringify(value)
+    if((d.op==='sync'||d.op==='loc')&&value.me){
+     res.setHeader('Vary','Accept-Encoding')
+     if(raw.length>1024&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')){
+      return gzip(raw,{level:3},(err,bytes)=>{
+       if(res.destroyed)return
+       if(err)return res.end(raw)
+       res.setHeader('Content-Encoding','gzip')
+       res.end(bytes)
+      })
+     }
+    }
+    return res.end(raw)
    }
    const result=d.action==='pair'?pair(d,req.socket.remoteAddress):sync(d,token)
    const raw=JSON.stringify(result)
