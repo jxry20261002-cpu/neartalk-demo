@@ -191,7 +191,7 @@ function service(db,release=require('./update.json')){
   else last.set(id,now)
   if(action==='beat')return {left:q.left}
   if(action==='report'&&room==='group')notify({type:'refresh'},1)
-  if(admin&&['hide','mute','restore','dismiss'].includes(action))notify({type:'refresh'})
+  if(admin&&['hide','mute','restore','dismiss'].includes(action))notify({type:'refresh',reconcile:action==='hide'})
   if(action==='report'&&room==='group')db.prepare('UPDATE msgs SET report=1 WHERE seq=? AND peer=0 AND id<>?').run(d.seq,id)
   if(admin&&room==='admin'){
    if(action==='restore')db.exec('UPDATE users SET mute=0')
@@ -199,7 +199,7 @@ function service(db,release=require('./update.json')){
     const target=db.prepare('SELECT * FROM msgs WHERE seq=? AND peer=0 AND report=1').get(d.seq)
     if(target){
      if(action==='mute')db.prepare('UPDATE users SET mute=? WHERE id=?').run(now+600000,target.id)
-     db.prepare('UPDATE msgs SET report=0,text=? WHERE seq=?').run(action==='hide'?'已由管理员撤回':target.text,target.seq)
+     db.prepare('UPDATE msgs SET report=0,retracted=MAX(retracted,?),text=? WHERE seq=?').run(+(action==='hide'),action==='hide'?'已由管理员撤回':target.text,target.seq)
     }
    }
   }

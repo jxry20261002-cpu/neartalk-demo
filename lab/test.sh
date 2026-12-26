@@ -6,6 +6,7 @@ node lab/quota-test.cjs
 node lab/bandwidth-test.cjs
 node lab/inspection-test.cjs
 node lab/ops-test.cjs
+node lab/retention-test.cjs
 node lab/delta-test.cjs
 node lab/unread-test.cjs
 node lab/room-photo-test.cjs

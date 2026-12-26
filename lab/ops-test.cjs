@@ -62,5 +62,20 @@ for(let i=0;i<201;i++)insert.run(1,'blocked',now)
 const visible=call(3,'room',{paged:true}).messages
 assert.equal(visible.at(-1).text,'unread before burst')
 assert(!visible.some(m=>m.id===1))
+const opened=call(3,'sync').exitOpened
+const decision={kind:'exit',id:3,opened}
+assert.equal(ops.action({...decision,action:'approveExit',opened:opened-1}),409)
+assert(ops.action({...decision,action:'rejectExit'}).ok)
+assert.equal(call(3,'sync').exit,'rejected')
+call(3,'exitRequest')
+assert(ops.action({action:'review',kind:'exit',id:3}).ok)
+const ticket=call(3,'sync').exitOpened
+assert(ops.action({...decision,opened:ticket,action:'approveExit'}).ok)
+assert.equal(call(3,'confirmExit',{opened:ticket,number:'NT100002'}),400)
+assert(call(3,'confirmExit',{opened:ticket,number:'NT100003'}).closed)
+assert.equal(call(3,'sync'),401)
+assert.equal(call(1,'manage',{command:'resume',uid:3}),409)
+assert(!call(1,'sync').peers.some(p=>p.id===3))
+assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,3)
 ops.stop();db.close()
 console.log('PASS operations, scoped evidence, case retention, 61 unread, retries, metrics and exit tickets')

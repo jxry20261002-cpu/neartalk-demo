@@ -17,7 +17,7 @@ const percent=(a,b)=>b?Math.round(1000*a/b)/10:null
 const meta=require('./large.json')
 const token=()=>crypto.randomBytes(32).toString('hex')
 const digest=x=>crypto.createHash('sha256').update(x).digest('hex')
-const version='0.9.44'
+const version='0.9.60'
 function cpu(){
  let idle=0,total=0
  for(const {times} of os.cpus()){idle+=times.idle;total+=Object.values(times).reduce((a,b)=>a+b,0)}
@@ -29,15 +29,17 @@ function create(db,core,sockets,issue){
  const run=(q,...args)=>db.prepare(q).run(...args)
  let previous=cpu(),cpuLoad=null,elu=performance.eventLoopUtilization(),loopLoad=null,minute=0
  const buckets=new Map(),vouchers=new Map(),sessions=new Map()
+ let maintenanceError=false
  function maintain(now){
   if(now-minute<60000)return
   minute=now
-  run('DELETE FROM room_media WHERE ts<=?',now-DAY)
-  run('DELETE FROM group_sends WHERE ts<?',now-DAY)
+  require('./retention.cjs').maintainContent(db,now)
   run('DELETE FROM group_cases WHERE closed IS NOT NULL AND closed<?',now-30*DAY)
   run('DELETE FROM activity WHERE day<?',day(now-90*DAY))
   run('DELETE FROM passes WHERE expires<?',now-30*DAY)
   run('DELETE FROM events40 WHERE ts<?',now-90*DAY)
+  require('./retention.cjs').trend(db,inspection.capacity(one).storage,now)
+  maintenanceError=false
   for(const m of [vouchers,sessions])for(const [k,v] of m)if(v.until<=now)m.delete(k)
  }
  const network=require('./bandwidth.cjs').create()
@@ -54,7 +56,7 @@ function create(db,core,sockets,issue){
   monitor.observe(cpuLoad,loopLoad,network.latest())
   const now=Date.now()
   if(now-minute>=60000){
-   maintain(now)
+   try{maintain(now)}catch{minute=0;maintenanceError=true}
    inspect(now)
   }
  }
@@ -125,9 +127,12 @@ function create(db,core,sockets,issue){
     UNION ALL SELECT 'member',id,0,target,ts,reason FROM moderation WHERE status='pending'
     UNION ALL SELECT 'exit',uid,0,uid,opened,CASE WHEN status='pending' THEN '注销申请' ELSE '注销核验中' END FROM exit_requests WHERE status IN ('pending','review') ORDER BY ts`)
   const {storage,users:slots,posts}=inspection.capacity(one)
+  require('./retention.cjs').trend(db,storage,now)
   const check=monitor.report(now)
   const content=one(`SELECT ? posts,(SELECT count(*) FROM social_comments WHERE hidden=0) comments,(SELECT count(*) FROM social_likes) likes,(SELECT count(*) FROM follows) follows,(SELECT count(*) FROM peer_blocks) blocks`,posts)
   const stats=system(now),alerts=[]
+  if(maintenanceError)alerts.push('定时清理失败，检查数据库和存储空间')
+  for(const item of storage)if(item.used>=item.cap*.9)alerts.push(item.name+'已达 90%，请尽快处理')
   if(!check.ok)alerts.push('自动巡检中断，请检查服务及存储')
   if(check.active.length)alerts.push('最近一次巡检 · '+check.active.join('、'))
   const recent=check.history.filter(r=>r.last>now-DAY&&!check.active.includes(r.label))
@@ -168,6 +173,11 @@ function create(db,core,sockets,issue){
    audit('details',d.target,id)
    if(d.media)d.media=Buffer.from(d.media).toString('base64')
    return d
+  }
+  if((op==='approveExit'||op==='rejectExit')&&kind==='exit'){
+   if(id===1||!Number.isSafeInteger(x.opened))return 400
+   if(!run("UPDATE exit_requests SET status=?,updated=? WHERE uid=? AND opened=? AND status='review'",op==='approveExit'?'approved':'rejected',now,id,x.opened).changes)return 409
+   audit(op,id);return {ok:true}
   }
   if(op==='review'&&kind==='exit'){
    if(!run("UPDATE exit_requests SET status='review',updated=? WHERE uid=? AND status='pending'",now,id).changes)return 409

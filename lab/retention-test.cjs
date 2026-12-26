@@ -1,0 +1,30 @@
+'use strict'
+const {DatabaseSync}=require('node:sqlite'),assert=require('node:assert/strict')
+const db=new DatabaseSync(':memory:'),day=86400000,now=Date.now()
+db.exec('CREATE TABLE users(id INTEGER PRIMARY KEY,name TEXT,expires INTEGER,used INTEGER DEFAULT 0,day INTEGER); CREATE TABLE msgs(seq INTEGER PRIMARY KEY,id INTEGER,peer INTEGER,text TEXT,time INTEGER)')
+require('./core.cjs')(db,{})
+const {maintainContent,trend}=require('./retention.cjs')
+const put=db.prepare('INSERT INTO msgs(id,peer,text,time,report) VALUES(2,?,?,?,?)')
+put.run(0,'old',now-day-1,0);put.run(-1,'case',now-day-10,0);db.exec('UPDATE msgs SET report=1 WHERE seq=2')
+put.run(0,'new',now-20,0);put.run(3,'legacy',now-day-1,0)
+for(let id=1;id<=3;id++){
+ db.prepare("INSERT INTO social_posts VALUES(?,1,'sample',?,?,?)").run(id,now,id===3?0:1,String(id))
+ db.prepare('INSERT INTO social_media VALUES(?,?,?)').run(id,Buffer.alloc(100),100)
+}
+db.prepare("INSERT INTO social_reports VALUES(1,2,'post',2,1,'case','',?,'pending')").run(now)
+const count=()=>db.prepare('SELECT count(*) n FROM social_media').get().n
+maintainContent(db,now)
+assert.equal(db.prepare('SELECT count(*) n FROM msgs').get().n,2)
+assert.equal(db.prepare('SELECT excerpt FROM group_cases WHERE seq=2').get().excerpt,'case')
+assert.equal(count(),3)
+const sample=[{key:'social_media',cap:1000,used:300}]
+trend(db,sample,now)
+assert.equal(sample[0].retained,200)
+maintainContent(db,now+7*day-1);assert.equal(count(),3)
+maintainContent(db,now+7*day);assert.equal(count(),2)
+db.exec("UPDATE social_reports SET status='resolved'")
+maintainContent(db,now+8*day);assert.equal(count(),1)
+sample[0].used=650;trend(db,sample,now+7*day)
+assert.equal(sample[0].daysLeft,7)
+db.close()
+console.log('PASS group expiry without traffic, retained report, media grace period and 7-day growth')

@@ -571,6 +571,7 @@ function admin(id,x,peer){
  if(op==='invite')return {code:issue(db,false)}
  if(op!=='list'){
   if(!Number.isInteger(t)||!member(t))return 400
+  if(['resume','vip','free'].includes(op)&&get("SELECT 1 FROM exit_requests WHERE uid=? AND status='closed'",t))return 409
   if(op==='vip'||op==='free'){
    run('INSERT INTO privileges(uid,until_ms) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET until_ms=excluded.until_ms',t,op==='vip'?now+30*86400000:0)
   }else if(['mute','unmute'].includes(op)&&t!==1)muteRoom(t,peer,op==='mute'?now+600000:0)
@@ -648,11 +649,35 @@ function request(x,token,addr){
   run('INSERT INTO full_clients VALUES(?)',id)
   run('UPDATE users SET expires=MAX(expires,?) WHERE id=?',Date.now()+7*86400000,id)
  }
+ if(x.op==='confirmExit'){
+  if(id===1||x.number!=='NT'+(100000+id)||!Number.isSafeInteger(x.opened))return 400
+  const now=Date.now()
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   if(!run("UPDATE exit_requests SET status='closed',updated=? WHERE uid=? AND opened=? AND status='approved'",now,id,x.opened).changes){
+    db.exec('ROLLBACK');return 409
+   }
+   // Preserve the identity slot, counterpart history and moderation records.
+   run('UPDATE users SET session=NULL,expires=0,name=? WHERE id=?','closed:'+id,id)
+   run("UPDATE members SET login=?,nickname='已注销用户',pw=NULL,salt=NULL,age=NULL,gender='',face='',visible=0,bio='',tags='[]',session=NULL WHERE id=?",'closed:'+id,id)
+   run('INSERT INTO privileges(uid,suspended) VALUES(?,1) ON CONFLICT(uid) DO UPDATE SET suspended=1,until_ms=0',id)
+   run('DELETE FROM portraits WHERE id=?',id)
+   run('DELETE FROM follows WHERE owner=? OR target=?',id,id)
+   run('UPDATE social_posts SET hidden=1 WHERE author=?',id)
+   run('UPDATE social_comments SET hidden=1 WHERE author=?',id)
+   run("UPDATE review_jobs SET status='cancelled',jpeg=NULL,body='',decided=? WHERE owner=? AND status='pending'",now,id)
+   run("INSERT INTO events40 VALUES(?,?,'closed',?,0)",now,id,id)
+   db.exec('COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
+  sockets.get(id)?.terminate();baselines.delete(id);pos.delete(id);ticks.delete(id);seen.delete(id);roomPresence.delete(id)
+  notify({type:'refresh',reconcile:true})
+  return {closed:true}
+ }
  if(x.op==='exitRequest'){
   if(id===1||!take(reqMember,id,90,60000))return 403
   const now=Date.now()
-  if(x.cancel===true)run("UPDATE exit_requests SET status='cancelled',updated=? WHERE uid=? AND status='pending'",now,id)
-  else run("INSERT INTO exit_requests VALUES(?,?,'pending',?) ON CONFLICT(uid) DO UPDATE SET status='pending',opened=excluded.opened,updated=excluded.updated WHERE status NOT IN('pending','review')",id,now,now)
+  if(x.cancel===true)run("UPDATE exit_requests SET status='cancelled',updated=? WHERE uid=? AND status IN ('pending','review','approved')",now,id)
+  else run("INSERT INTO exit_requests VALUES(?,?,'pending',?) ON CONFLICT(uid) DO UPDATE SET status='pending',opened=excluded.opened,updated=excluded.updated WHERE status NOT IN('pending','review','approved','closed')",id,now,now)
   return {exit:get('SELECT status FROM exit_requests WHERE uid=?',id)?.status||'none'}
  }
  if(x.op==='bind'){
@@ -679,7 +704,9 @@ function request(x,token,addr){
  const response=handle(x,id)
  if(response?.me){
   const now=Date.now()
-  response.exit=get('SELECT status FROM exit_requests WHERE uid=?',id)?.status||'none'
+  const ticket=get('SELECT status,opened FROM exit_requests WHERE uid=?',id)
+  response.exit=ticket?.status||'none'
+  if(ticket)response.exitOpened=ticket.opened
   const build=hasDelta(x.build)?x.build:x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
   run('INSERT INTO activity VALUES(?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET stamp=excluded.stamp,build=excluded.build WHERE stamp<excluded.stamp-60000 OR build<>excluded.build',id,dateKey(now),now,build)
   const allowed=new Set([id,...response.peers.map(p=>p.id)])

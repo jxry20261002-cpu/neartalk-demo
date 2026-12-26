@@ -8,6 +8,9 @@ module.exports=db=>{
  }
  db.exec(`
  CREATE TABLE IF NOT EXISTS group_cases(seq INTEGER PRIMARY KEY,peer INTEGER,target INTEGER,excerpt TEXT,opened INTEGER,closed INTEGER,decision TEXT,actor INTEGER);
+ CREATE TABLE IF NOT EXISTS media_retire(post INTEGER PRIMARY KEY,since INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS media_usage(bucket INTEGER,kind TEXT,bytes INTEGER,PRIMARY KEY(bucket,kind));
+ CREATE INDEX IF NOT EXISTS group_expiry ON msgs(time) WHERE peer IN (0,-1);
  CREATE INDEX IF NOT EXISTS pending_groups ON group_cases(peer,closed);
  CREATE TABLE IF NOT EXISTS case_media(case_id INTEGER PRIMARY KEY,mid INTEGER,kind TEXT,body TEXT,media BLOB);
  CREATE TABLE IF NOT EXISTS exit_requests(uid INTEGER PRIMARY KEY,opened INTEGER,status TEXT,updated INTEGER);
