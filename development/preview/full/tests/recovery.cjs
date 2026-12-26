@@ -18,7 +18,7 @@ module.exports=async({ca,tokens,proc})=>{
     })
    req.setTimeout(4000,()=>req.destroy(Error('request timeout')))
    req.on('error',no)
-   req.end(JSON.stringify({version:12,op,campus:true,roomPreview:true,build:94,features:'delta1-room1',...args}))
+   req.end(JSON.stringify({version:12,op,campus:true,roomPreview:true,build:95,features:'delta1-room1',...args}))
   })
  }
  for(let i=0;i<60;i++){

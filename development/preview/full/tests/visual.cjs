@@ -106,24 +106,28 @@ module.exports=async({page,tokens,errors,db})=>{
  })
  await p.setInputFiles('#imageInput',{name:'sunset.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')})
  await p.waitForSelector('#composer .social-image')
- await p.tap('#postArea')
+ await p.fill('#areaManual','长清大学城商业街')
  for(const [width,height] of [[320,420],[390,844]]){
   await size(width,height)
-  await p.locator('#areaUse').scrollIntoViewIfNeeded()
+  await p.locator('#areaManual').scrollIntoViewIfNeeded()
   await snap('post-location')
-  assert(await p.evaluate(()=>['areaManual','areaUse'].every(id=>{
+  assert(await p.evaluate(()=>['areaManual','areaCount'].every(id=>{
    const r=document.getElementById(id).getBoundingClientRect()
    return r.width>40&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1
   })))
  }
- await p.fill('#areaManual','济南市长清区');await p.tap('#areaUse')
- await p.waitForSelector('#postAreaLabel:text("长清区")')
  await p.tap('#postSubmit')
- await p.waitForSelector('#postFeed .post-actions .post-locality')
+ await p.waitForSelector('#postFeed .post-locality')
+ assert.equal(await p.innerText('#postFeed .post-locality'),'发布于：长清大学城商业街')
  await p.waitForSelector('#postFeed .social-image')
  await p.waitForSelector('#toast',{state:'hidden'})
  for(const [width,height] of [[320,640],[390,844],[840,940]]){
   await size(width,height);await snap('discover')
+  assert(await p.evaluate(()=>{
+   const rect=s=>document.querySelector('#postFeed '+s).getBoundingClientRect()
+   const label=rect('.post-locality')
+   return label.top>=rect('.social-image').bottom-1&&label.bottom<=rect('.post-actions').top+1&&label.right<=innerWidth
+  }))
  }
  await size(390,844)
  await p.tap('#postFeed .post-menu summary')

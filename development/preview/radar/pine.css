@@ -191,10 +191,6 @@
 #messages .inbox-search{background:#eaf4f1}
 #chatSearch{background:transparent}
 #postFeed .post-actions{gap:var(--space-8);flex-wrap:wrap}
-#postFeed .post-locality{
- margin-right:auto;flex:1;min-width:0;padding-inline:0;
- color:var(--mint);background:transparent;white-space:normal;overflow-wrap:anywhere
-}
 @container (max-width:240px) or (max-height:240px){
  #ntLabels{display:none}
 }

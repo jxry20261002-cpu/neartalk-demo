@@ -19,7 +19,7 @@ edit('index.html',[
  ['每日 60 分钟 · 零点恢复','前台累计 60 分钟 · 零点恢复'],
  ['每日 60 分钟，后台暂停计时，北京时间 00:00 恢复额度。','每天累计前台使用 60 分钟，浏览和停留也计时。切到后台或锁屏暂停，北京时间 00:00 重置。'],
  ['<div><dt>内测会员</dt><dd>会员有效期内不限使用时长。</dd></div>', '<div><dt>用完后</dt><dd>暂停发送私信、群消息和打招呼。仍可接收和阅读消息、浏览附近、发动态、点赞和评论。</dd></div><div><dt>内测会员</dt><dd>有效期内不限时畅聊。会员到期后，恢复当天剩余的免费时长。</dd></div>'],
- [/0\.9\.26/g,'0.9.62'],['15 分钟内有效','10 分钟内有效'],['输入 10 位数字','输入 8 位数字'],['maxlength="10" placeholder="输入 8 位','maxlength="8" placeholder="输入 8 位'],
+ [/0\.9\.26/g,'0.9.63'],['15 分钟内有效','10 分钟内有效'],['输入 10 位数字','输入 8 位数字'],['maxlength="10" placeholder="输入 8 位','maxlength="8" placeholder="输入 8 位'],
  ['<h1 id="title">', '<button type="button" id="welcomeUpdate" class="btn">检查内测更新</button><h1 id="title">'],['搜索联系人和会话','搜索昵称或 NT 号'],['<div id="conversations"', '<button id="roomInbox" class="nt-entry">附近群聊 01 <span id="roomUnread"></span><i>›</i></button><div id="conversations"'],
  ['<summary>登录账号</summary>','<summary>登录账号</summary><p id="ntAccount" class="meta"></p>'],
  ['<span id="profileBio"', '<span class="nt-number" id="ntNumber"></span><span id="profileBio"'],
@@ -103,23 +103,23 @@ edit('posts.js',[
  ['img.onclick=()=>preview(img.src)',"img.onclick=()=>{if(cache.has(p.id)){cache.delete(p.id);cache.set(p.id,img.src);preview(img.src)}}"]
 ])
 edit('index.html',[
- ['<button class="action danger" id="removeMedia"',`<button type="button" class="action" id="postArea" aria-expanded="false" aria-controls="areaOptions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span id="postAreaLabel">添加位置</span></button><button class="action danger" id="removeMedia"`],
- ['<input type="file" hidden id="imageInput"',`<div id="areaOptions" hidden>
-   <div id="areaHelp"></div><button type="button" id="areaLocate" class="btn">定位当前区域</button>
-   <div><input id="areaManual" aria-label="填写城市或区县" maxlength="39" placeholder="如济南市长清区"><button type="button" id="areaUse" class="btn">添加</button></div>
- </div><input type="file" hidden id="imageInput"`],
- ['限受邀成年人测试。','限受邀成年人测试。发布动态时，位置可选。定位经系统地名服务解析，可能联网。仅将已选择的城市或区县名作为动态文字保存，随动态公开给可见用户。']
+ ['<input type="file" hidden id="imageInput"',`<label id="areaOptions">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>
+   <input id="areaManual" type="text" autocomplete="off" aria-label="地点（选填）" aria-describedby="areaHelp areaCount" placeholder="填写地点（选填）">
+   <span id="areaCount">0/30</span></label>
+   <div id="areaHelp">地点随动态公开，请勿填写住址或宿舍号。</div><input type="file" hidden id="imageInput"`],
+ ['限受邀成年人测试。','限受邀成年人测试。动态地点由发布者选填，不调用定位服务，随动态正文一同保存和展示。']
 ])
 edit('posts.js',[
  ["window.pausePosts=()=>{}",read('post-area.js')],
- ["actions.append(like,comment)","const locality=box.querySelector('.post-locality');if(locality)actions.append(locality);actions.append(like,comment)"],
+ ["box.append(actions);return box","const tag=box.querySelector('.post-locality');if(tag)box.append(tag);box.append(actions);return box"],
  ["box.append(row,make('p','post-text',p.body))","box.append(row);appendPostText(box,p.body)"],
  ["get('postCount').textContent=body.value.length+'/500'",`const count=body.value.length+areaSuffix().length
  get('postCount').textContent=count>500?'超出 '+(count-500)+' 字，请缩短正文或移除位置':count+'/500'
  get('postCount').classList.toggle('danger',count>500)
- areaButton.disabled=body.disabled`],
- ['submit.disabled=compressing||!body.value.trim()', 'submit.disabled=body.disabled||looking||count>500||compressing||!body.value.trim()'],
+ paintArea()`],
+ ['submit.disabled=compressing||!body.value.trim()', 'submit.disabled=body.disabled||areaInvalid()||count>500||compressing||!body.value.trim()'],
  ['const text=body.value.trim(),src=media','const text=body.value.trim()+areaSuffix(),src=media'],
- ['if(!text||compressing)return','if(!body.value.trim()||text.length>500||looking||compressing||body.disabled)return'],
- ['body.disabled=true;submit.disabled=true;', 'areaButton.disabled=true;areaOptions.hidden=true;body.disabled=true;submit.disabled=true;']
+ ['if(!text||compressing)return','if(!body.value.trim()||text.length>500||areaInvalid()||compressing||body.disabled)return'],
+ ['body.disabled=true;submit.disabled=true;', 'areaInput.disabled=true;body.disabled=true;submit.disabled=true;']
 ])

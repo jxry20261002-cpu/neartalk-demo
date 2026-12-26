@@ -42,7 +42,7 @@ module.exports=async({ca,tokens})=>{
   })
   q.on('error',reject)
   q.setTimeout(8000,()=>q.destroy(Error('timeout')))
-  q.end(JSON.stringify({version:12,build:94,features:'delta1-room1',campus:true,roomPreview:true,delta:1,op,...(op==='send'?{kind,target:(i+1)%tokens.length+1,clientId:require('node:crypto').randomBytes(16).toString('hex'),...(kind==='text'?{text:'demo'}:kind==='image'?{jpeg}:{audio})}:{})}))
+  q.end(JSON.stringify({version:12,build:95,features:'delta1-room1',campus:true,roomPreview:true,delta:1,op,...(op==='send'?{kind,target:(i+1)%tokens.length+1,clientId:require('node:crypto').randomBytes(16).toString('hex'),...(kind==='text'?{text:'demo'}:kind==='image'?{jpeg}:{audio})}:{})}))
  })
  try{
   for(let i=0;i<tokens.length;i+=10)await Promise.all(tokens.slice(i,i+10).map((_,j)=>connect(i+j)))

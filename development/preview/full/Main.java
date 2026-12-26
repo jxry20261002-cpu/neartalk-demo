@@ -77,101 +77,7 @@ public class Main extends android.app.Activity {
    if(ok)handler.postDelayed(timeout,20000);else finishLocation(null);
   }catch(Exception ex){finishLocation(null);}
  }
- // A post uses a one-shot, independent location request. No radar opt-in or cell callback.
- private int postTicket,areaPermissionTicket;
- private boolean resumeArea;
- private android.location.LocationListener postListener;
- private final Runnable postTimeout=()->postResult(postTicket,"");
- private final ExecutorService postLookup=Executors.newSingleThreadExecutor();
- private void stopPostFix(){
-  if(postListener!=null){
-   try{((android.location.LocationManager)getSystemService(LOCATION_SERVICE)).removeUpdates(postListener);}
-   catch(Exception ignored){}
-   postListener=null;
-  }
- }
- private void cancelArea(){
-  postTicket=0;resumeArea=false;handler.removeCallbacks(postTimeout);stopPostFix();
- }
- private void postResult(int ticket,String title){
-  if(ticket==0||ticket!=postTicket)return;
-  cancelArea();
-  if(resumed&&!isDestroyed()&&web!=null)
-   web.evaluateJavascript("window.ntPostArea&&ntPostArea("+ticket+","+JSONObject.quote(title)+")",null);
- }
- private void lookupArea(int ticket,android.location.Location location){
-  stopPostFix();
-  // Do not pass precise fixes to the system geocoder or raw coordinates to JavaScript.
-  final double lat=Math.round(location.getLatitude()*100)/100d;
-  final double lon=Math.round(location.getLongitude()*100)/100d;
-  postLookup.execute(()->{
-   String name="";
-   try{
-    android.location.Geocoder g=new android.location.Geocoder(getApplicationContext(),java.util.Locale.SIMPLIFIED_CHINESE);
-    java.util.List<android.location.Address> list=g.getFromLocation(lat,lon,1);
-    if(list!=null&&!list.isEmpty()){
-     android.location.Address a=list.get(0);
-     String city=a.getLocality(),district=a.getSubAdminArea();
-     if(city==null||!city.matches("[一-龥]{1,16}(市|州|盟|地区)")){
-      if(district!=null&&district.matches("[一-龥]{1,16}(市|州|盟|地区)")){
-       district=city;city=a.getSubAdminArea();
-      }else if(a.getAdminArea()!=null&&a.getAdminArea().endsWith("市")){
-       district=city;city=a.getAdminArea();
-      }
-     }
-     if(district==null||!district.matches("[一-龥]{1,16}(区|县|旗)"))district=a.getSubLocality();
-     if(city!=null&&city.matches("[一-龥]{1,16}(市|州|盟|地区|区|县)"))name=city;
-     if(district!=null&&district.matches("[一-龥]{1,16}(区|县|旗)")&&!name.endsWith(district)&&!district.endsWith("小区")&&!district.endsWith("社区")&&!district.endsWith("园区"))
-      name+=(name.isEmpty()?"":" · ")+district;
-    }
-   }catch(Exception ignored){}
-   final String display=name;
-   handler.post(()->postResult(ticket,display));
-  });
- }
- private void requestArea(int ticket){
-  if(ticket<=0||ticket!=postTicket)return;
-  if(!resumed){resumeArea=true;return;}
-  resumeArea=false;
-  if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)!=0){
-   if(areaPermissionTicket!=0)return;
-   areaPermissionTicket=ticket;
-   requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION},94);return;
-  }
-  if(!android.location.Geocoder.isPresent()){postResult(ticket,"");return;}
-  handler.removeCallbacks(postTimeout);handler.postDelayed(postTimeout,15000);
-  try{
-   android.location.LocationManager manager=(android.location.LocationManager)getSystemService(LOCATION_SERVICE);
-   android.location.Location recent=null;
-   for(String p:manager.getProviders(true)){
-    android.location.Location fix;
-    try{fix=manager.getLastKnownLocation(p);}
-    catch(SecurityException|IllegalArgumentException unavailable){continue;}
-    if(fix==null||!fix.hasAccuracy()||fix.getAccuracy()>3000)continue;
-    long age=android.os.SystemClock.elapsedRealtimeNanos()-fix.getElapsedRealtimeNanos();
-    if(age>=0&&age<120000000000L&&(recent==null||fix.getElapsedRealtimeNanos()>recent.getElapsedRealtimeNanos()))recent=fix;
-   }
-   if(recent!=null){lookupArea(ticket,recent);return;}
-   postListener=new android.location.LocationListener(){
-    public void onLocationChanged(android.location.Location l){
-     if(this==postListener&&l.hasAccuracy()&&l.getAccuracy()<=3000)lookupArea(ticket,l);
-    }
-    public void onStatusChanged(String p,int i,Bundle b){}
-    public void onProviderDisabled(String p){}
-    public void onProviderEnabled(String p){}
-   };
-   boolean ok=false;
-   for(String p:new String[]{"network","fused","gps"}){
-    try{if(manager.isProviderEnabled(p)){manager.requestSingleUpdate(p,postListener,getMainLooper());ok=true;}}catch(Exception ignored){}
-   }
-   if(!ok)postResult(ticket,"");
-  }catch(Exception e){postResult(ticket,"");}
- }
  public class Geo {
-  @JavascriptInterface public void postArea(int ticket){runOnUiThread(()->{
-   cancelArea();postTicket=ticket;requestArea(ticket);
-  });}
-  @JavascriptInterface public void cancelPostArea(){runOnUiThread(()->cancelArea());}
   @JavascriptInterface public boolean allowed(){return checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==0;}
   @JavascriptInterface public void once(){runOnUiThread(()->locate());}
   @JavascriptInterface public void cancel(){runOnUiThread(()->{if(listener!=null)finishLocation(null);});}
@@ -263,7 +169,7 @@ public class Main extends android.app.Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.62");
+  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.63");
   web.addJavascriptInterface(new Geo(),"Geo");
   web.addJavascriptInterface(new VoiceBridge(),"NativeVoice");
   web.addJavascriptInterface(new NoticeBridge(),"NativeNotice");
@@ -485,14 +391,6 @@ public class Main extends android.app.Activity {
  public void onRequestPermissionsResult(int n,String[] p,int[] r){
   super.onRequestPermissionsResult(n,p,r);
   if(n==93){String id=voicePermissionId;voicePermissionId="";voiceState(id,r.length>0&&r[0]==0?"ready":"denied");}
-  if(n==94){
-   areaPermissionTicket=0;
-   if(postTicket>0){
-    if(!resumed)resumeArea=true;
-    else if(r.length>0&&r[0]==0)requestArea(postTicket);
-    else postResult(postTicket,"");
-   }
-  }
   if(n==91)handler.postDelayed(()->{if(r.length>0&&r[0]==0)locate();else finishLocation(null);},450);
   if(n==7&&r.length>0&&r[0]==0)enable();
  }
@@ -878,7 +776,6 @@ public class Main extends android.app.Activity {
   if(visible==this)visible=null;
   resumed=false;
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-  if(postListener!=null){stopPostFix();handler.removeCallbacks(postTimeout);resumeArea=true;}
   finishVoice(false);
   if(listener!=null)finishLocation(null);
   if(paired())submit(-1,"{\"version\":12,\"op\":\"pause\"}");
@@ -891,14 +788,10 @@ public class Main extends android.app.Activity {
  protected void onResume(){super.onResume();resumed=true;visible=this;badge(this);refreshTestBadge(this);
   if(web!=null){
    web.onResume();
-   if(resumeArea&&postTicket>0){
-    if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==0)requestArea(postTicket);
-    else postResult(postTicket,"");
-   }
    updates.resumeInstall();
    if(paired())updates.check(false);
    web.evaluateJavascript("window.appForeground&&appForeground(true);window.ntScreenPrivacy&&ntScreenPrivacy();window.ntOpenNotification&&ntOpenNotification();window.ntNotifyStatus&&ntNotifyStatus()",null);
    enable();
   }}
- protected void onDestroy(){if(visible==this)visible=null;if(receiver==null&&visible==null)stream.stop();cancelArea();postLookup.shutdownNow();worker.shutdown();if(web!=null)web.destroy();super.onDestroy();}
+ protected void onDestroy(){if(visible==this)visible=null;if(receiver==null&&visible==null)stream.stop();worker.shutdown();if(web!=null)web.destroy();super.onDestroy();}
 }
