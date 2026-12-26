@@ -1,1 +1,1 @@
-{"format":2,"code":93,"abi":"arm64-v8a","size":214182,"wire":214210,"sha256":"fd9edfbe9bfb47d18f6db06ceaf8263ddc4b66e34521484377f36196fac869c7","digest":"a96b3c5709d0e91a3df01fca8581d666a081a7cef9a029b10f6f3006a85d57e4","notes":"内测 0.9.61 · 优化未读提醒同步，支持撤销移除待发消息，改进附近隐私和注销回执。"}
+{"format":2,"code":94,"abi":"arm64-v8a","size":214182,"wire":214210,"sha256":"8a5760d66439eb63e24804973f6c871b1029af0d45e682048f75a94fc97fb5b9","digest":"2a3589dd1a3bca1a20cba2fce54897d5119be04eac1c70ed1cdb0ac9ce61af0c","notes":"内测 0.9.62 · 优化断线恢复、流量和状态栏，改进动态定位与菜单收起。"}
