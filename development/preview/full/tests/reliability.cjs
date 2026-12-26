@@ -67,6 +67,10 @@ module.exports=async({page,tokens,db,out,report})=>{
  await p.waitForSelector('.earlier-comments')
  assert.equal(await p.locator('.comment-row').count(),40)
  await snap('comments')
+ // Do not tap through another in-flight feed request or an animating sheet.
+ await p.waitForFunction(()=>!requesting&&!pending&&document.querySelector('.earlier-comments')?.disabled===false)
+ await p.evaluate(async()=>{await Promise.all(document.getElementById('commentSheet').getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))})
+ await p.waitForFunction(()=>!requesting&&!pending)
  await p.tap('.earlier-comments')
  await p.waitForFunction(()=>document.querySelectorAll('.comment-row').length===41)
  assert.equal(await p.locator('.comment-row p').first().textContent(),'评论 1')
