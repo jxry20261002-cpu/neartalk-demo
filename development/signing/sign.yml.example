@@ -1,0 +1,95 @@
+name: Protected Android signing
+run-name: "${{ inputs.mode }} · ${{ inputs.code }} · ${{ inputs.source }}"
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        required: true
+        options: [verify, candidate]
+      source:
+        required: true
+        default: b8a666be65da479cbb45079cd8f824a860124219
+      code:
+        required: true
+        default: '97'
+      version:
+        required: true
+        default: '0.9.65'
+      notes:
+        required: true
+        default: 仅用于签名验证
+permissions:
+  contents: read
+concurrency:
+  group: android-signing
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'jxry20261002-cpu/neartalk-signing' && github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check fixed revision
+        env:
+          SRC: ${{ inputs.source }}
+        run: |
+          set -eu
+          [[ "$SRC" =~ ^[0-9a-f]{40}$ ]]
+          git init -q src
+          git -C src fetch -q --depth=1 https://github.com/jxry20261002-cpu/neartalk-demo.git "$SRC"
+          git -C src checkout -q --detach FETCH_HEAD
+          test "$(git -C src rev-parse HEAD)" = "$SRC"
+          bash prepare.sh "$PWD/src" "$RUNNER_TEMP/input"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: input
+          path: ${{ runner.temp }}/input
+          retention-days: 1
+          if-no-files-found: error
+  sign:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    environment: android-signing
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: input
+          path: input
+      - name: Verify tools and get immutable 97 baseline
+        run: |
+          set -eu
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          /usr/bin/python3 -c 'import cryptography'
+          curl -fsS https://repo.maven.apache.org/maven2/com/neovisionaries/nv-websocket-client/2.14/nv-websocket-client-2.14.jar -o nv.jar
+          url=https://raw.githubusercontent.com/jxry20261002-cpu/neartalk-demo
+          mkdir anchor live
+          for f in large.bin large.json;do curl -fsS "$url/4a09fc5b85c239b1801fd6b723caa4bf1cc4c57a/lab/$f" -o anchor/$f;done
+          curl -fsS "$url/ntlab03/lab/large.json" -o live/large.json
+      - name: Check predecessor and sign offline
+        env:
+          NT_PRIVATE: ${{ github.event.repository.private }}
+          NT_MATERIAL: ${{ secrets.NT_MATERIAL }}
+          NT_CODE: ${{ inputs.code }}
+          NT_VERSION: ${{ inputs.version }}
+          NT_SHA: ${{ inputs.source }}
+          NT_MODE: ${{ inputs.mode }}
+          NT_NOTES: ${{ inputs.notes }}
+        run: /usr/bin/python3 -IB signer.py
+      - if: inputs.mode == 'candidate'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: encrypted-ota
+          path: |
+            candidate/large.bin
+            candidate/large.json
+          retention-days: 3
+          if-no-files-found: error
