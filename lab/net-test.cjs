@@ -91,6 +91,8 @@ function request(localAddress,auth,body={},path='/full'){
  const opts={build:93,features:'delta1-room1',roomPreview:true,campus:true}
  const sent=await request(wifi,owner,{...opts,op:'send',target:2,kind:'text',text:'local',clientId:c.randomBytes(16).toString('hex')})
  assert.equal(sent.status,200)
+ assert(sent.compressed,'large send response should negotiate gzip')
+ console.log('PASS send gzip negotiation and decoded acknowledgement')
  const throughId=JSON.parse(sent.raw).ack.id
  const result=await request(mobile,session,{...opts,op:'clearChat',target:1,throughId,removeConversation:true,read:null,readThrough:0})
  assert.equal(result.status,200)

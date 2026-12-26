@@ -101,7 +101,9 @@ function service(db,release=require('./update.json')){
  function attach(server){
   server.maxConnections=768
   server.keepAliveTimeout=15000
-  server.keepAliveTimeoutBuffer=2000
+  // Keep the advertised 15s deadline. Allow a late client to retire its
+  // pooled TLS socket before the server closes it on a congested link.
+  server.keepAliveTimeoutBuffer=5000
   server.on('upgrade',(req,socket,head)=>{
    const user=sessionFor(req)
    if(!user&&!allowVisitor(req)){
@@ -279,12 +281,14 @@ function service(db,release=require('./update.json')){
     const value=d.op==='operations'?ops.action(d):core.request(d,token,req.socket.remoteAddress)
     if(typeof value==='number')return fail(value,'操作未完成')
     const raw=JSON.stringify(value)
-    if((d.op==='sync'||d.op==='loc')&&value.me){
+    // Opt in by encoding, never compress login/registration or credential responses.
+    if((d.op==='sync'||d.op==='loc'||d.op==='send')&&value.me||
+       ['feed','postImage','comments','history','voice','image','room','room2'].includes(d.op)&&!value.session){
      res.setHeader('Vary','Accept-Encoding')
      if(raw.length>1024&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')){
       return gzip(raw,{level:3},(err,bytes)=>{
        if(res.destroyed)return
-       if(err)return res.end(raw)
+       if(err||bytes.length+48>=Buffer.byteLength(raw))return res.end(raw)
        res.setHeader('Content-Encoding','gzip')
        res.end(bytes)
       })
