@@ -54,8 +54,13 @@ function go(id){
  if(id==='discover')window.enterFeed?.()
 }
 function demoBack(){
+ const menu=document.querySelector('.post-menu[open]')
+ if(menu){menu.open=false;return true}
  const layer=['nicknameSheet','messageMenu','conversationMenu','panel','chatImageSheet','reportSheet','contentReport','commentSheet','profileSheet','profileSettings','membershipSheet','accountSettings','composer'].map(id=>$(id)).find(e=>e?.classList.contains('show'))||document.querySelector('.overlay.show')
+ if(layer?.id==='accountSettings'&&foldSettings(layer))return true
  if(layer){if(layer.id==='nicknameSheet'&&nicknameSaving)return true;if(layer.id==='profileSettings'){closeProfileEditor();return true}if(layer.id==='accountSettings'){closeAccountSettings();return true}if(layer.id==='membershipSheet'){closeMembership();return true}hide(layer.id);if(layer.id==='chatImageSheet')$('largeChatImage').removeAttribute('src');return true}
+ if(activeTab==='me'&&foldSettings($('me')))return true
+ if(selected&&!$('chatActions').hidden){$('chatActions').hidden=true;return true}
  if($('messages').classList.contains('active')&&selected){if(!$('emojiList').hidden)hideEmoji();else closeChat();return true}
  if(!$('near').classList.contains('active')){go('near');return true}
  return false
@@ -534,7 +539,7 @@ function openChat(id){
  go('messages')
 }
 function closeChat(){if(selected)chatState(selected).draft=$('msg').value;stopVoicePlayback();selected=null;threadKey='';$('msg').value='';clearDraft();$('chatActions').hidden=true;renderChat();if(!pending&&!requesting)sync()}
-$('backChats').onclick=closeChat
+$('backChats').onclick=()=>demoBack()
 $('chatMore').onclick=()=>$('chatActions').hidden=!$('chatActions').hidden
 async function waitIdle(){
  const until=Date.now()+15000
@@ -1070,7 +1075,7 @@ $('emojiBtn').onclick=()=>{
  emojiTab('表情')
  if(stick)$('thread').scrollTop=$('thread').scrollHeight
 }
-$('msg').onfocus=hideEmoji
+$('msg').onfocus=()=>{hideEmoji();$('chatActions').hidden=true}
 $('emojiErase').onclick=()=>editEmoji('')
 $('attachImage').onclick=()=>{hideEmoji();if(voiceMode||hold)clearDraft();if(!attachmentBusy)$('chatFile').click()}
 $('cancelImage').onclick=clearDraft
@@ -1319,12 +1324,12 @@ async function refreshReview(){
 $('reviewRefresh').onclick=refreshReview
 $('report').onclick=()=>{
  const p=activePeer();if(!p)return
- reportTarget=p.id;show('reportName',p.name);$('reportNote').value='';$('reason').selectedIndex=0;$('reportSheet').classList.add('show')
+ reportTarget=p.id;show('reportName',p.name);restoreReport('reportSheet','user:'+p.id);$('reportSheet').classList.add('show')
 }
 $('submitReport').onclick=async()=>{
  if($('submitReport').disabled)return
  $('submitReport').disabled=true
- try{if(await sync('report',{target:reportTarget,reason:$('reason').value,note:$('reportNote').value.trim()})){hide('reportSheet');toast('举报已提交')}}finally{$('submitReport').disabled=false}
+ try{if(await sync('report',{target:reportTarget,reason:$('reason').value,note:$('reportNote').value.trim()})){forgetReport('reportSheet');hide('reportSheet');toast('举报已提交')}}finally{$('submitReport').disabled=false}
 }
 $('block').onclick=()=>{const p=activePeer();if(p)ask('拉黑 '+p.name,'拉黑后双方无法聊天或查看彼此的资料。',()=>sync('block',{target:p.id}),'确定')}
 $('exit').onclick=()=>ask('退出登录？','退出后会停止本次会话及附近展示。',async()=>{
@@ -1510,3 +1515,70 @@ setupPhoto()
 setInterval(()=>{if(pauseQueued&&!pending){flushPause();return}if(data&&!pending&&!requesting&&!document.hidden&&foreground){pumpOutbox().then(sent=>{if(!sent&&!pending&&!requesting)sync()})}},2500)
 $('submit').disabled=true
 sync().finally(()=>{$('submit').disabled=false})
+
+// Report drafts are isolated by subject and disappear on reload/logout.
+const reportDrafts=new Map()
+function restoreReport(id,key){
+ const layer=$(id),draft=reportDrafts.get(key)
+ layer.dataset.subject=key
+ layer.querySelector('textarea').value=draft?.note||''
+ layer.querySelector('select').selectedIndex=draft?.reason||0
+}
+function forgetReport(id){reportDrafts.delete($(id).dataset.subject)}
+for(const id of ['contentReport','reportSheet']){
+ const el=$(id)
+ el.addEventListener('input',()=>reportDrafts.set(el.dataset.subject,{
+  note:el.querySelector('textarea').value,reason:el.querySelector('select').selectedIndex
+ }))
+}
+
+function foldSettings(root,except){
+ let changed=false
+ for(const group of root.querySelectorAll('.settings-group[open]')){
+  if(group!==except){group.open=false;changed=true}
+ }
+ if(root===$('me')&&except!==$('openBlocks')&&!$('blockList').hidden){
+  $('blockList').hidden=true;$('openBlocks').setAttribute('aria-expanded','false');changed=true
+ }
+ return changed
+}
+function lightDismiss(layer){
+ if(layer.id==='chatImageSheet')$('closeImage').click()
+ else hide(layer.id)
+}
+document.addEventListener('click',e=>{
+ const t=e.target
+ // Long-press menus handle the release click before their own outside listener.
+ if(t.closest('#conversationMenu,#messageMenu'))return
+ const sheet=t.closest('.overlay.show:not(.account-overlay) > .sheet')
+ if(t.matches('.overlay.show:not(.account-overlay)')||t.id==='largeChatImage'){
+  e.preventDefault();e.stopImmediatePropagation()
+  lightDismiss(t.closest('.overlay'))
+  return
+ }
+ if(sheet)return
+ for(const root of [$('me'),$('accountSettings')]){
+  if(!root.contains(t))continue
+  const keep=t.closest('#openBlocks,#blockList')?$('openBlocks'):t.closest('.settings-group')
+  foldSettings(root,keep)
+ }
+ if(!t.closest('#chatMore,#backChats'))$('chatActions').hidden=true
+ if(!t.closest('#emojiBtn,#emojiList,#backChats')&&!$('emojiList').hidden)hideEmoji()
+},true)
+
+// A downward drag from the top edge dismisses a sheet, never a scrolled list.
+let sheetDrag=null
+document.addEventListener('touchstart',e=>{
+ sheetDrag=null
+ const sheet=e.target.closest('.overlay.show > .sheet')
+ if(!sheet||e.touches.length!==1||sheet.scrollTop>0||e.target.closest('button,a,input,textarea,select,img,summary'))return
+ const {clientX:x,clientY:y}=e.touches[0]
+ if(y-sheet.getBoundingClientRect().top<=64)sheetDrag={sheet,x,y}
+},{passive:true})
+document.addEventListener('touchcancel',()=>{sheetDrag=null})
+document.addEventListener('touchend',e=>{
+ const drag=sheetDrag;sheetDrag=null
+ if(!drag||e.touches.length||!drag.sheet.closest('.overlay.show')||drag.sheet.scrollTop>0)return
+ const t=e.changedTouches[0],dy=t.clientY-drag.y
+ if(dy>=80&&dy>2*Math.abs(t.clientX-drag.x))lightDismiss(drag.sheet.parentElement)
+},{passive:true})

@@ -87,6 +87,7 @@ module.exports=async({page,tokens,errors,db})=>{
  await p.tap('#ntSizes button[value="30"]')
  await p.waitForFunction(()=>document.querySelectorAll('.nt-dot').length===9)
  await snap('radar')
+ assert((await p.locator('#ntMore').boundingBox()).height>=48)
  await size(320,640);await snap('radar')
  await tab('discover')
  await p.tap('#openPost')
@@ -107,9 +108,9 @@ module.exports=async({page,tokens,errors,db})=>{
  await p.setInputFiles('#imageInput',{name:'sunset.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')})
  await p.waitForSelector('#composer .social-image')
  await p.fill('#areaManual','长清大学城商业街')
- for(const [width,height] of [[320,420],[390,844]]){
+ for(const [width,height] of [[320,360],[320,420],[390,844]]){
   await size(width,height)
-  await p.locator('#areaManual').scrollIntoViewIfNeeded()
+  await p.focus('#areaManual');await p.waitForTimeout(320)
   await snap('post-location')
   assert(await p.evaluate(()=>['areaManual','areaCount'].every(id=>{
    const r=document.getElementById(id).getBoundingClientRect()
@@ -133,6 +134,9 @@ module.exports=async({page,tokens,errors,db})=>{
  await p.tap('#postFeed .post-menu summary')
  await p.waitForSelector('#postFeed .post-menu[open]')
  await snap('post-actions')
+ await p.tap('#postFeed .post-like')
+ assert.equal(await p.getAttribute('#postFeed .post-like','aria-pressed'),'false')
+ await p.tap('#postFeed .post-menu summary')
  await p.tap('#postFeed .post-text')
  assert.equal(await p.locator('.post-menu[open]').count(),0)
  assert.equal(await p.locator('#postFeed .social-post').count(),1)

@@ -146,7 +146,17 @@ function open(which,title,sub=''){
 }
 window.ntStreamReady=()=>streamReady
 window.fullOpen=()=>!!screen
-window.closeFull=()=>closePhoto()||close()
+function foldRoomEmoji(){
+ if($('ntEmoji').hidden)return false
+ $('ntEmoji').hidden=true
+ return true
+}
+window.closeFull=()=>closePhoto()||foldRoomEmoji()||close()
+$('ntText').addEventListener('focus',foldRoomEmoji)
+$('ntFull').addEventListener('click',e=>{
+ if(e.target===viewer||e.target===$('ntPhotoImage'))closePhoto()
+ if(!e.target.closest('#ntSmile,#ntEmoji,#ntBack'))foldRoomEmoji()
+},true)
 window.viewingRoom=()=>screen==='ntRoom'
 window.openRoom=(id=1)=>{
  if(!data)return
@@ -156,7 +166,7 @@ window.openRoom=(id=1)=>{
  window.ntCampus?.restore(roomId)
  open('ntRoom',window.ntCampus?.groups[roomId-1]||'附近群聊 01','正在连接')
 }
-$('ntBack').onclick=close
+$('ntBack').onclick=()=>window.closeFull()
 if(!$('campusInbox'))$('roomLaunch').onclick=$('roomInbox').onclick=()=>openRoom()
 const adminTabs=document.querySelectorAll('#ntGroupAdmin button')
 adminTabs.forEach((tab,i)=>tab.onclick=()=>{
@@ -332,7 +342,7 @@ $('ntCompose').onsubmit=e=>{
  storeRoomDraft()
  room('send',attempts.get(key))
 }
-$('roomHi').onclick=()=>{$('ntText').value='你好 👋';storeRoomDraft();$('ntText').focus()}
+$('roomHi').onclick=()=>{if($('ntText').value){tip('已保留正在编辑的内容');return}$('ntText').value='你好 👋';storeRoomDraft();$('ntText').focus()}
 $('ntSmile').onclick=()=>{
  const box=$('ntEmoji');box.hidden=!box.hidden
  if(!box.childElementCount)for(const symbol of allEmoji)el(box,'button',symbol,()=>{

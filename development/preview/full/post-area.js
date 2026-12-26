@@ -13,7 +13,17 @@ function paintArea(){
  get('areaHelp').textContent=invalid?(areaSize()>30?'地点最多填写 30 个字符。':'请移除地点中的特殊控制字符。'):'地点随动态公开，请勿填写住址或宿舍号。'
 }
 areaInput.oninput=renderComposer
-window.pausePosts=()=>{areaInput.value='';renderComposer()}
+// Keep location with the body for this session. Never write it to disk.
+window.pausePosts=()=>{}
+function revealArea(){
+ if(document.activeElement!==areaInput)return
+ requestAnimationFrame(()=>{
+  if(document.activeElement===areaInput)get('areaOptions').scrollIntoView({block:'center'})
+ })
+}
+areaInput.addEventListener('focus',revealArea)
+window.addEventListener('resize',revealArea)
+window.visualViewport?.addEventListener('resize',revealArea)
 const broadName=/^[一-龥]{1,16}(?:市|州|盟|地区|区|县|旗)(?: · [一-龥]{1,16}(?:区|县|旗))?$/u
 const areaLine=/\n📍 ([^\n]+)$/u
 function appendPostText(box,text){

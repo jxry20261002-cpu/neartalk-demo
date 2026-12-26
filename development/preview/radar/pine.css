@@ -73,7 +73,7 @@
  margin-top:0;gap:var(--space-12);height:var(--size-touch)
 }
 .nt-wide #ntDemoToggle{font-size:var(--text-nav);padding:var(--space-8) var(--space-10)}
-#ntRadar .nt-tools{height:var(--size-compact)}
+#ntRadar .nt-tools{height:var(--size-touch)}
 #ntRadar #ntField{width:min(96cqw,96cqh)}
 #ntField:before{
  inset:0;border:0;background:repeating-conic-gradient(#11867288 0deg .2deg,transparent .2deg 4deg);

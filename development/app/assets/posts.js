@@ -1,7 +1,7 @@
 (()=>{
 'use strict'
 const get=id=>document.getElementById(id),body=get('postText'),submit=get('postSubmit'),feed=get('postFeed')
-let currentProfile=null,currentComments=null;let filter='all',feedRows=[],feedMore=false,feedLoaded=false,profileId=0,profileRows=[],profileMore=false,commentPost=0,reportItem=null,media=null,compressing=false,postNonce='',postKey='',commentNonce='',commentKey=''
+let currentProfile=null,currentComments=null;let filter='all',feedRows=[],feedMore=false,feedLoaded=false,profileId=0,profileRows=[],profileMore=false,commentPost=0,reportItem=null,media=null,compressing=false,postNonce='',postKey='',commentRequest=0
 let feedLoading=false,feedError='',feedRetryMore=false,reloadFeed=false,profileRequest=0,profileState='idle'
 const cache=new Map(),failed=new Set(),pendingImages=new Set()
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
@@ -49,12 +49,12 @@ async function loadPhoto(id,manual=false){
  redraw()
 }
 function chooseReport(kind,contentId){
- reportItem={kind,contentId};get('contentNote').value='';get('contentReport').classList.add('show')
+ reportItem={kind,contentId};restoreReport('contentReport',kind+':'+contentId);get('contentReport').classList.add('show')
 }
 get('contentReportSubmit').onclick=async()=>{
  if(!reportItem)return
  const current=reportItem,r=await api('reportContent',{...current,reason:get('contentReason').value,note:get('contentNote').value.trim()})
- if(r?.ok&&reportItem===current){hide('contentReport');reportItem=null;toast('举报已提交')}
+ if(r?.ok&&reportItem===current){forgetReport('contentReport');hide('contentReport');reportItem=null;toast('举报已提交')}
 }
 function removePost(p){
  ask('删除动态','这条动态将不再向成员展示。',async()=>{
@@ -71,8 +71,12 @@ function dismissPostMenus(target){
   if(!menu.contains(target))menu.open=false
  }
 }
-document.addEventListener('pointerdown',e=>dismissPostMenus(e.target),true)
-document.addEventListener('click',e=>dismissPostMenus(e.target),true)
+document.addEventListener('click',e=>{
+ const menu=document.querySelector('.post-menu[open]')
+ if(!menu||menu.contains(e.target))return
+ dismissPostMenus(e.target)
+ e.preventDefault();e.stopImmediatePropagation()
+},true)
 document.addEventListener('keydown',e=>{
  if(e.key!=='Escape')return
  const menu=document.querySelector('.post-menu[open]')
@@ -174,7 +178,7 @@ function renderComposer(){
 get('openPost').onclick=()=>{
  if(!data?.socialSupport)return toast('请先升级服务端')
  if(!data.quota.vip&&!data.quota.left)return toast('今日免费额度已用完')
- get('composer').classList.add('show');renderComposer();body.focus()
+ get('composer').classList.add('show');renderComposer();body.focus();if(areaInput.value)toast('已恢复草稿和地点，请确认后发布')
 }
 body.oninput=renderComposer
 get('imageButton').onclick=()=>{if(!compressing)get('imageInput').click()}
@@ -210,9 +214,9 @@ submit.onclick=async()=>{
  try{
   const r=await api('post',{text,clientId:postNonce,...(src?{jpeg:src.split(',')[1]}:{})})
   if(r?.review){
-   body.value='';media=null;postKey='';hide('composer');toast(reviewResult(r.review))
+   body.value='';areaInput.value='';media=null;postKey='';hide('composer');toast(reviewResult(r.review))
   }else if(r?.post){
-   if(src)putPhoto(r.post.id,src.split(',')[1]);feedRows=mergeRows(feedRows,[r.post]);body.value='';media=null;postKey='';hide('composer');drawFeed();toast('动态已发布')
+   if(src)putPhoto(r.post.id,src.split(',')[1]);feedRows=mergeRows(feedRows,[r.post]);body.value='';areaInput.value='';media=null;postKey='';hide('composer');drawFeed();toast('动态已发布')
   }
  }finally{body.disabled=false;renderComposer()}
 }
@@ -258,7 +262,7 @@ function drawProfile(p){
  },'btn'+(p.follows?' selected':'')),btn('发消息',()=>{hide('profileSheet');openChat(p.id)},'primary'))
  const safe=make('div','post-actions')
  safe.append(btn('拉黑',()=>ask('拉黑 '+p.name,'拉黑后双方无法聊天或查看彼此动态。',async()=>{if(await sync('block',{target:p.id})){hide('profileSheet');feedRows=feedRows.filter(x=>x.author.id!==p.id);profileRows=[];cache.clear();drawFeed()}},'拉黑')),btn('举报用户',()=>{
-  reportTarget=p.id;show('reportName','举报 '+p.name);get('reportNote').value='';get('reportSheet').classList.add('show')
+  delete get('reportSheet').dataset.mid;reportTarget=p.id;show('reportName','举报 '+p.name);restoreReport('reportSheet','user:'+p.id);get('reportSheet').classList.add('show')
  }))
  box.append(safe)
 }
@@ -331,17 +335,46 @@ function renderComments(r){
  }
  updatePost(r.post)
 }
+// Session-local drafts. Each edit replaces the object even for identical text.
+const drafts=new Map(),sending=new Map(),commentInput=get('commentText')
+const commentButton=get('commentForm').querySelector('button')
+function paintComment(){
+ commentButton.disabled=sending.has(commentPost)
+ commentButton.textContent=commentButton.disabled?'发送中':'发送'
+}
+commentInput.addEventListener('input',()=>{
+ if(commentInput.value)drafts.set(commentPost,{text:commentInput.value})
+ else drafts.delete(commentPost)
+})
 async function openComments(id){
+ const request=++commentRequest
+ if(sending.size){
+  const origin=document.querySelector('.page.active')
+  const profile=get('profileSheet').classList.contains('show')
+  await Promise.all(sending.values())
+  if(request!==commentRequest||!origin?.classList.contains('active')||profile!==get('profileSheet').classList.contains('show')||document.querySelector('.overlay.show:not(#profileSheet)')||window.fullOpen?.())return
+ }
  const r=await api('comments',{postId:id})
- if(!r?.post)return
- if(commentPost!==id){get('commentText').value='';commentKey=''}
- commentPost=id;get('commentSheet').classList.add('show');renderComments(r)
+ if(!r?.post||request!==commentRequest)return
+ commentInput.value=drafts.get(id)?.text||''
+ commentPost=id;paintComment();get('commentSheet').classList.add('show');renderComments(r)
 }
 get('commentForm').onsubmit=async e=>{
  e.preventDefault();const id=commentPost,text=get('commentText').value.trim();if(!id||!text)return
- const key=id+':'+text;if(key!==commentKey){commentKey=key;commentNonce=token()}
- const r=await api('comment',{postId:id,text,clientId:commentNonce})
- if(r?.post&&id===commentPost){get('commentText').value='';commentKey='';renderComments(r)}
+ const draft=drafts.get(id)
+ if(!draft||sending.has(id))return
+ if(!draft.nonce)draft.nonce=token()
+ const submission=api('comment',{postId:id,text,clientId:draft.nonce})
+ sending.set(id,submission);paintComment()
+ try{
+  const r=await submission
+  if(!r?.post)return
+  if(drafts.get(id)===draft){
+   drafts.delete(id)
+   if(id===commentPost)commentInput.value=''
+  }
+  if(id===commentPost)renderComments(r)
+ }finally{sending.delete(id);paintComment()}
 }
 let allowedKey='',nameKey=''
 window.socialVisibilityChanged=()=>{
