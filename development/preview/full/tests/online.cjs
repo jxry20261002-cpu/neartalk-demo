@@ -1,4 +1,4 @@
-// Short, paced loopback sample. No external endpoint, invitations or real accounts.
+// Paced loopback sample. No external endpoint, invitations or real accounts.
 const https=require('node:https'),ws=require('ws'),assert=require('node:assert/strict')
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 module.exports=async({ca,tokens})=>{
@@ -14,7 +14,12 @@ module.exports=async({ca,tokens})=>{
  })
  const times=[]
  let bytes=0,failed=0
- const request=(i,op)=>new Promise((resolve,reject)=>{
+ const rounds=Number(process.env.NT_MIXED_ROUNDS||0)
+ assert(Number.isInteger(rounds)&&rounds>=0&&rounds<=60)
+ const sample=ext=>require('node:fs').readFileSync(require('node:path').join(process.env.NT_SERVICE,'server','fixture.'+ext)).toString('base64')
+ const jpeg=rounds?sample('jpg'):null,audio=rounds?sample('m4a'):null
+ const kinds={text:0,image:0,voice:0}
+ const request=(i,op,kind='text')=>new Promise((resolve,reject)=>{
   const start=performance.now()
   const q=https.request({host,port,agent,ca,method:'POST',path:'/full',headers:{...headers(i),'Content-Type':'application/json','Accept-Encoding':'gzip'}},res=>{
    const data=[]
@@ -27,7 +32,7 @@ module.exports=async({ca,tokens})=>{
       const raw=Buffer.concat(data)
       const result=JSON.parse(res.headers['content-encoding']==='gzip'?require('node:zlib').gunzipSync(raw):raw)
       if(op==='sync')assert.equal(result.peers.length,tokens.length-1)
-      else if(op==='send')assert(result.ack)
+      else if(op==='send'){assert(result.ack);kinds[kind]++}
       else assert(result.pulse)
      }
      times.push(performance.now()-start)
@@ -37,12 +42,21 @@ module.exports=async({ca,tokens})=>{
   })
   q.on('error',reject)
   q.setTimeout(8000,()=>q.destroy(Error('timeout')))
-  q.end(JSON.stringify({version:12,build:92,campus:true,roomPreview:true,delta:1,op,...(op==='send'?{kind:'text',target:2,text:'demo',clientId:'a'.repeat(32)}:{})}))
+  q.end(JSON.stringify({version:12,build:93,features:'delta1-room1',campus:true,roomPreview:true,delta:1,op,...(op==='send'?{kind,target:(i+1)%tokens.length+1,clientId:require('node:crypto').randomBytes(16).toString('hex'),...(kind==='text'?{text:'demo'}:kind==='image'?{jpeg}:{audio})}:{})}))
  })
  try{
   for(let i=0;i<tokens.length;i+=10)await Promise.all(tokens.slice(i,i+10).map((_,j)=>connect(i+j)))
   const start=performance.now()
   for(const op of ['sync','pulse'])await Promise.all(tokens.map(async(_,i)=>{await wait(i*25);await request(i,op)}))
+  for(let r=0;r<rounds;r++){
+   await Promise.all(tokens.map(async(_,i)=>{
+    await wait(i*25)
+    const slot=(i+r)%20
+    if(slot<3)await request(i,'send',['text','image','voice'][slot])
+    else await request(i,slot%3?'pulse':'sync')
+   }))
+  }
+  await wait(500)
   assert(live.every(s=>s.readyState===ws.OPEN))
   const old=live[1]
   old.terminate()
@@ -57,7 +71,7 @@ module.exports=async({ca,tokens})=>{
   })
   assert(recovered.rows.some(r=>r.peer===1&&r.unread>=1))
   times.sort((a,b)=>a-b)
-  console.log('SAMPLE',JSON.stringify({online:tokens.length,requests:times.length,failed,bytes,p95Ms:+times[Math.ceil(times.length*.95)-1].toFixed(2),elapsedMs:Math.round(performance.now()-start),reconnected:true}))
+  console.log('SAMPLE',JSON.stringify({online:tokens.length,rounds,kinds,requests:times.length,failed,bytes,p99Ms:+times[Math.ceil(times.length*.99)-1].toFixed(2),p95Ms:+times[Math.ceil(times.length*.95)-1].toFixed(2),elapsedMs:Math.round(performance.now()-start),reconnected:true}))
   assert.equal(failed,0)
  }finally{for(const s of live)s.terminate();agent.destroy()}
 }

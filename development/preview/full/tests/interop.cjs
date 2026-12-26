@@ -1,7 +1,7 @@
 // Run against the disposable SQLite server created by full/check.cjs.
 const assert=require('node:assert/strict'),fs=require('node:fs')
 module.exports=async({browser,ca,errors,tokens,page})=>{
- const oldPage=require('./page.cjs')({browser,ca,errors,assets:process.env.NT_PREVIOUS_ASSETS,build:88})
+ const oldPage=require('./page.cjs')({browser,ca,errors,assets:process.env.NT_PREVIOUS_ASSETS,build:Number(process.env.NT_PREVIOUS_BUILD||88)})
  const current=await page(tokens[0],390),legacy=await oldPage(tokens[1],360)
  async function inbox(p){
   await p.tap('.nav [data-id="messages"]')
@@ -54,5 +54,5 @@ module.exports=async({browser,ca,errors,tokens,page})=>{
  await upgraded.waitForSelector('#thread .voice-play[aria-label*="点击重试"]')
  await replay(upgraded)
  assert.deepEqual(errors,[])
- console.log('PASS mixed 88/92 sessions, text, full 30s AAC playback before and after simulated UI upgrade')
+ console.log('PASS mixed '+(process.env.NT_PREVIOUS_BUILD||88)+'/93 sessions, text, full 30s AAC playback before and after simulated UI upgrade')
 }

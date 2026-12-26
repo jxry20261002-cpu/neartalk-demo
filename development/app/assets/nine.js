@@ -231,7 +231,7 @@ function personRow(p,near=false){
  const info=document.createElement('button');info.type='button';info.className='info chat-entry';info.setAttribute('aria-label','与 '+p.name+' 聊天');const name=document.createElement('b');name.textContent=entry(p)
  const meta=document.createElement('div');meta.className='meta';meta.textContent=(near?'约 '+p.range+' 公里内 · ':'')+(p.online?'在线':'暂未在线')
  if(!near&&threads.get(p.id)?.outbox.size){
-  const hint=document.createElement('div');hint.className='preview';hint.textContent='有待确认消息';info.append(hint)
+  const hint=document.createElement('div');hint.className='preview';hint.textContent=[...threads.get(p.id).outbox.values()].some(m=>m.state!=='removed')?'有待确认消息':'已移除 · 可撤销';info.append(hint)
  }else if(!near&&p.recent){
   face.setAttribute('aria-label','查看 '+p.name+' 的资料，'+meta.textContent)
   face.classList.add('conversation-avatar')
@@ -269,9 +269,9 @@ function shortTime(ts){
 function activePeer(){return data?.peers.find(p=>p.id===selected)}
 // Persist only text. An ambiguous write keeps its nonce and needs explicit retry.
 function persistPending(id,st){
- const entries=[...st.outbox.values()].filter(m=>m.kind==='text').map(({text,ts,clientId})=>({text,ts,clientId}))
+ const entries=[...st.outbox.values()].filter(m=>m.kind==='text'&&m.state!=='removed').map(({text,ts,clientId})=>({text,ts,clientId}))
  try{
-  if(!entries.length){window.Lab?.saveDraft?.('q'+id,'');return true}
+  if(!entries.length){window.Lab?.saveDraft?.('q'+id,'');return !window.Lab?.loadDraft?.('q'+id)}
   const value=JSON.stringify(entries)
   if(window.Lab?.savePending)return Lab.savePending(id,value)
   window.Lab?.saveDraft?.('q'+id,value)
@@ -400,6 +400,18 @@ function openMessageMenu(peer,m){
 }
 function messageNode(m,st,peer,showTime=true){
  const line=document.createElement('div');line.className='chat-message'+(m.mine||m.state?' outgoing':' incoming')
+ if(m.state==='removed'){
+  const bar=document.createElement('div'),undo=document.createElement('button')
+  bar.className='message-meta failed';bar.setAttribute('role','status');bar.append('已移除')
+  undo.type='button';undo.textContent='撤销'
+  undo.onclick=()=>{
+   if(st.outbox.get(m.clientId)!==m||m.state!=='removed')return
+   m.state='failed'
+   if(!persistPending(peer,st)){m.state='removed';toast('保存失败，请重试');return}
+   clearTimeout(m.undoTimer);renderChat();renderConversations()
+  }
+  bar.append(undo);line.append(bar);return line
+ }
  const bubble=document.createElement('div');bubble.className='bubble'+(m.mine||m.state?' mine':'')+(m.kind==='image'?' image-bubble':m.kind==='voice'?' voice-bubble':'')
  if(m.kind==='voice'){
   const src=m.src||chatImages.get(m.id)?.src,key=m.id||m.clientId
@@ -442,7 +454,16 @@ function messageNode(m,st,peer,showTime=true){
     }
     await sendItem(peer,m)
    }
-   const remove=document.createElement('button');remove.type='button';remove.textContent='移除';remove.onclick=()=>{ask('移除待发消息？','移除后无法再从这里重试。',()=>{st.outbox.delete(m.clientId);persistPending(peer,st);renderChat();renderConversations()},'移除')}
+   const remove=document.createElement('button');remove.type='button';remove.textContent='移除';remove.onclick=()=>{ask('移除待发消息？','移除后可在当前会话内撤销，保留 10 秒。',()=>{
+    if(st.outbox.get(m.clientId)!==m||m.state!=='failed')return
+    m.state='removed'
+    if(!persistPending(peer,st)){m.state='failed';toast('无法移除，请重试');return}
+    m.undoTimer=setTimeout(()=>{
+     if(threads.get(peer)!==st||st.outbox.get(m.clientId)!==m||m.state!=='removed')return
+     st.outbox.delete(m.clientId);renderChat();renderConversations()
+    },10000)
+    renderChat();renderConversations()
+   },'移除')}
    meta.append(retry,remove)
   }
  }else if(m.mine){
@@ -799,6 +820,8 @@ function render(d){
  if(activeTab==='me')window.refreshMyStats?.()
 }
 async function sync(op='sync',args={}){
+ // When service returns, prioritize a pending opt-out over extending presence.
+ if(op==='sync'&&data?.cell&&!geoSharing()&&data.radius===20)op='hide'
  try{const d=await rpc(op,args);render(d);return true}
  catch(e){
  if((e===401||e===423)&&data){location.reload();return false}
@@ -872,7 +895,7 @@ async function sendItem(peer,item){
 }
 async function pumpOutbox(){
  if(!data||requesting||pending||!foreground||document.hidden||pauseQueued)return false
- for(const [peer,st] of threads){const item=[...st.outbox.values()].find(x=>x.state==='queued');if(item){if(!data.peers.some(p=>p.id===peer)){st.outbox.delete(item.clientId);continue}await sendItem(peer,item);return true}}
+ for(const [peer,st] of threads){const item=[...st.outbox.values()].find(x=>x.state==='queued');if(item){if(!data.peers.some(p=>p.id===peer)){st.outbox.delete(item.clientId);persistPending(peer,st);continue}await sendItem(peer,item);return true}}
  return false
 }
 $('compose').onsubmit=async e=>{
@@ -1366,7 +1389,10 @@ function geoTick(){
  }
  if(!locating&&now>=nextFix)locateForSharing()
 }
-window.nearResume=()=>{nextFix=0;setTimeout(geoTick,500)}
+window.nearResume=()=>{nextFix=0;retryHide=0;setTimeout(geoTick,500)}
+window.addEventListener('online',()=>{
+ if(data?.cell&&!geoSharing()){retryHide=0;geoTick()}
+})
 function toggleGeo(){
  if(geoSharing())return stopGeo()
  if(data.radius!==20)return toast('服务端暂不支持附近展示')

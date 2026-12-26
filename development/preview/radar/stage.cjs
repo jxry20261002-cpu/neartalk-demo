@@ -72,7 +72,7 @@ $('chatSearch').oninput=()=>{
  ['function bindConversationMenu(row,peer){','function bindConversationMenu(row,peer,onOpen=()=>openConversationMenu(peer)){'],
  ['suppressUntil=Date.now()+1200;openConversationMenu(peer)','suppressUntil=Date.now()+1200;onOpen()'],
  ['+(d.roomUnread||0)','+(window.ntCampus?.unread(d)??d.roomUnread??0)'],
- ['areas:true',"campus:true,build:92,features:'delta1-room1',search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.()"],
+ ['areas:true',"campus:true,build:93,features:'delta1-room1',search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.()"],
  ["$('roomInbox').hidden=contactsMode||!!$('chatSearch').value.trim();","const hasRoom=window.ntCampus?.filter(contactsMode,$('chatSearch').value.trim());"],
  ["if(!peers.length){\n  const note=","if(!peers.length&&!hasRoom){\n  const note="],
  ['if(peer===0){window.openRoom?.();return}', 'if(peer===0||peer===1000001){window.openRoom?.(peer===0?1:2);return}'],
@@ -96,7 +96,8 @@ edit('assets/nine.js',[
 edit('assets/index.html',[
  ['<button class="my-shortcut" id="adminLaunch"', '<button class="my-shortcut" id="opsLaunch" hidden><svg viewBox="0 0 24 24"><path d="M3 20h18M6 16v-5m6 5V4m6 12V8"/></svg><span>运营中心</span><span class="my-shortcut-status">数据与审核</span><span class="chevron">›</span></button><button class="my-shortcut" id="adminLaunch"'],
  ['<div id="ntFull" hidden>', '<div id="ntOps" hidden></div><div id="ntFull" hidden>'],
- ['注销和删除数据请联系本轮组织者。','群消息展示不超过 24 小时，过期后分批清理。隐藏的动态图片至少保留 7 天，待审举报证据另行保留。注销须人工核验并由本人最终确认。<button class="btn" type="button" id="exitRequest" hidden>申请注销账号</button><button class="btn" id="exitCancel" hidden>撤销申请</button>'],
+ ['<details class="card settings-group"><summary>关于 NearTalk', '<details class="card settings-group" id="exitSection" hidden><summary>注销账号</summary><p>组织者核验后，由你确认是否注销。确认前可以撤销申请。</p><p id="exitReceipt" role="status" hidden></p><button class="btn" type="button" id="exitRequest" hidden>申请注销账号</button><button class="btn" id="exitCancel" hidden>撤销申请</button></details><details class="card settings-group"><summary>关于 NearTalk'],
+ ['注销和删除数据请联系本轮组织者。','群消息展示不超过 24 小时，过期后分批清理。隐藏的动态图片至少保留 7 天，待审举报证据另行保留。注销须人工核验并由本人最终确认。'],
  ['管理员可查看举报与内测内容，请勿上传个人敏感信息。','举报单条私信时，该条内容会作为证据交给管理员，结案时清除证据副本。统计记录使用日期、成员编号、版本和使用情况，不记录精确位置。'],
  ['停止展示或退出账号后即移除。','服务器确认停止展示或退出后移除。离线时请重连确认。'],
  ['<button type="button" id="menuDeleteMessage"', '<button type="button" id="menuReport" class="conversation-option" hidden>举报这条消息</button><button type="button" id="menuDeleteMessage"']
@@ -109,7 +110,7 @@ edit('assets/nine.js',[
  ["507:'内测图片存储额度已满'", "507:'存储空间或动态容量已满，请联系管理员'"],
  ["正在停止展示…","停止展示待服务器确认"],
  ["正在关闭","等待服务器确认"],
- ["0.9.15","0.9.60"]
+ ["0.9.15","0.9.61"]
 ])
 fs.appendFileSync(path.join(out,'assets/full.js'),'\n'+read('../ops/console.js')+'\n'+read('../ops/mobile.js'))
 fs.appendFileSync(path.join(out,'assets/full.css'),'\n#ntOps{position:fixed;inset:0;overflow:auto;z-index:6000;background:#f4f7f7}\n#toast{pointer-events:none!important}\n#ntNext{margin:4px auto;padding:10px}\n')

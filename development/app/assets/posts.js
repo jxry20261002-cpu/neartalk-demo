@@ -11,7 +11,7 @@ const permitted=id=>!!data&&(Number(id)===data.me.id||data.peers.some(p=>p.id===
 const findPeer=id=>data?.me.id===id?data.me:data?.peers.find(p=>p.id===id)
 const avatar=(id,face,action)=>{const e=action?btn('',action,'avatar person-profile'):make('div','avatar');paintFace(e,findPeer(id)||{face});return e}
 async function api(op,args={},quiet=false){
- if(!data?.socialSupport){if(!quiet)toast('请先升级 0.9.15 服务端');return null}
+ if(!data?.socialSupport){if(!quiet)toast('动态服务暂不可用，请稍后再试');return null}
  if(requesting){if(!quiet)toast('正在同步，请稍等');return null}
  requesting=true
  try{await waitIdle();return await rpc(op,args)}
