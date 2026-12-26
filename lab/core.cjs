@@ -248,8 +248,9 @@ function socialHandle(id,x,now){
   }
  }
  if(op==='comments'||op==='comment'){
-  const rows=all('SELECT * FROM social_comments WHERE post=? AND hidden=0 ORDER BY id DESC LIMIT 200',p.id).filter(r=>visibleMember(id,r.author)).slice(0,40).reverse()
-  return {post:postView(id,p),comments:rows.map(r=>({id:r.id,author:{id:r.author,name:displayName(member(r.author)),face:member(r.author).face},mine:r.author===id,text:r.body,ts:r.ts}))}
+  const before=Number.isSafeInteger(x.before)&&x.before>0?x.before:Number.MAX_SAFE_INTEGER
+  const rows=all('SELECT * FROM social_comments WHERE post=? AND hidden=0 AND id<? ORDER BY id DESC LIMIT 200',p.id,before).filter(r=>visibleMember(id,r.author))
+  return {post:postView(id,p),hasEarlier:rows.length>40,comments:rows.slice(0,40).reverse().map(r=>({id:r.id,author:{id:r.author,name:displayName(member(r.author)),face:member(r.author).face},mine:r.author===id,text:r.body,ts:r.ts}))}
  }
  return 400
 }
@@ -267,7 +268,7 @@ function handle(x,id){
  }
  if(op==='inbox'){
   let unread=0,latest=0,peer=0
-  for(const row of all('SELECT d.sender,COUNT(*) AS n,MAX(d.id) AS latest FROM direct d LEFT JOIN read_marks rm ON rm.owner=d.recipient AND rm.peer=d.sender WHERE d.recipient=? AND d.id>COALESCE(rm.last,0) AND '+visibleSQL+' GROUP BY d.sender',id,id,id)){
+  for(const row of all('SELECT d.sender,COUNT(*) AS n,MAX(d.id) AS latest FROM direct d LEFT JOIN read_marks rm ON rm.owner=d.recipient AND rm.peer=d.sender WHERE d.recipient=? AND d.recalled=0 AND d.id>COALESCE(rm.last,0) AND '+visibleSQL+' GROUP BY d.sender',id,id,id)){
    if(!member(row.sender)||suspended(row.sender)||blocked(id,row.sender))continue
    unread+=row.n
    if(row.latest>latest){latest=row.latest;peer=row.sender}
@@ -389,6 +390,7 @@ function handle(x,id){
    if(now-m.ts>120000||now<m.ts)return 409
    db.exec('BEGIN IMMEDIATE')
    try{run("UPDATE direct SET recalled=?,body='[消息已撤回]' WHERE id=?",now,m.id);run('DELETE FROM direct_media WHERE message_id=?',m.id);run('DELETE FROM direct_voice WHERE message_id=?',m.id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+   notify({type:'refresh',reconcile:true},target.id)
   }
  }
  if(op==='block'){notify({type:'refresh'},target.id);run('INSERT OR IGNORE INTO peer_blocks VALUES(?,?)',id,target.id);run('DELETE FROM follows WHERE (owner=? AND target=?) OR (owner=? AND target=?)',id,target.id,target.id,id)}
@@ -469,7 +471,7 @@ function handle(x,id){
   COALESCE(p.pinned_at,0) pinnedAt,COALESCE(v.revision,0) chatRevision,
   rd.id mid,rd.ts,rd.sender,CASE WHEN rd.recalled>0 THEN '[消息已撤回]' ELSE rd.body END body,
   CASE WHEN rd.recalled>0 THEN 'text' ELSE rd.kind END kind,
-  (SELECT COUNT(*) FROM direct d WHERE sender=m.id AND recipient=:viewer AND d.id>COALESCE(r.last,0) AND ${peerVisible}) unread
+  (SELECT COUNT(*) FROM direct d WHERE sender=m.id AND recipient=:viewer AND d.recalled=0 AND d.id>COALESCE(r.last,0) AND ${peerVisible}) unread
   FROM members m LEFT JOIN chat_pins p ON p.owner=:viewer AND p.peer=m.id
   LEFT JOIN chat_visibility v ON v.owner=:viewer AND v.peer=m.id LEFT JOIN read_marks r ON r.owner=:viewer AND r.peer=m.id
   LEFT JOIN portraits av ON av.id=m.id
@@ -579,7 +581,7 @@ function admin(id,x,peer){
    if(!get('SELECT 1 FROM group_cases WHERE seq=? AND peer=? AND target=? AND closed IS NULL',x.seq,peer,t))return 404
    db.exec('BEGIN IMMEDIATE')
    try{
-    run("UPDATE msgs SET text=CASE WHEN ?='hide' THEN '已由管理员撤回' ELSE text END,report=0 WHERE peer=? AND seq=? AND id=?",op,peer,x.seq,t)
+    run("UPDATE msgs SET retracted=CASE WHEN ?='hide' THEN 1 ELSE retracted END,text=CASE WHEN ?='hide' THEN '已由管理员撤回' ELSE text END,report=0 WHERE peer=? AND seq=? AND id=?",op,op,peer,x.seq,t)
     run('UPDATE group_cases SET closed=?,decision=?,actor=?,excerpt=NULL WHERE seq=?',now,op,id,x.seq)
     db.exec('COMMIT')
    }catch(e){db.exec('ROLLBACK');throw e}
@@ -592,7 +594,7 @@ function admin(id,x,peer){
   }else return 400
   run('INSERT INTO lab_audit VALUES(?,?,?)',now,op,t)
   run('INSERT INTO events40 VALUES(?,?,?,?,?)',now,id,op,t,x.seq||x.reportId||null)
-  notify({type:'refresh'})
+  notify({type:'refresh',reconcile:op==='hide'})
  }
  return {people:all("SELECT m.id,COALESCE(NULLIF(m.nickname,''),m.login) name, CASE WHEN ?=-1 THEN COALESCE(l.mute,0) ELSE u.mute END > ? muted,p.until_ms>? vip,p.suspended FROM members m JOIN users u ON m.id=u.id LEFT JOIN privileges p ON p.uid=m.id LEFT JOIN lilac_state l ON l.uid=m.id",peer,now,now),
  reports:all("SELECT seq,target id,excerpt text,opened FROM group_cases WHERE peer=? AND closed IS NULL ORDER BY opened LIMIT 50",peer),
@@ -683,7 +685,7 @@ function request(x,token,addr){
   const allowed=new Set([id,...response.peers.map(p=>p.id)])
   function snapshot(peer){
    const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
-   const unread=get('SELECT COUNT(*) n FROM msgs WHERE peer=? AND id<>? AND seq>? AND time>? AND NOT EXISTS (SELECT 1 FROM peer_blocks WHERE (owner=? AND target=msgs.id) OR (target=? AND owner=msgs.id)) AND NOT EXISTS (SELECT 1 FROM privileges WHERE uid=msgs.id AND suspended=1)',peer,id,cursor,now-86400000,id,id).n
+   const unread=get('SELECT COUNT(*) n FROM msgs WHERE peer=? AND id<>? AND retracted=0 AND seq>? AND time>? AND NOT EXISTS (SELECT 1 FROM peer_blocks WHERE (owner=? AND target=msgs.id) OR (target=? AND owner=msgs.id)) AND NOT EXISTS (SELECT 1 FROM privileges WHERE uid=msgs.id AND suspended=1)',peer,id,cursor,now-86400000,id,id).n
    const result={roomId:peer===0?1:2,unread}
    if(x.roomPreview===true){
     const latest=roomWindow(id,now,1,peer)[0]
@@ -721,7 +723,7 @@ function unreadSnapshot(id,campus,now=Date.now()){
  for(const peer of campus?[0,-1]:[0]){
   const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
   const row=get(`SELECT MAX(r.seq) AS seq,COUNT(*) AS unread FROM msgs r
-   JOIN members m ON m.id=r.id WHERE r.peer=? AND r.id<>? AND r.seq>? AND r.time>? AND r.text<>'已由管理员撤回'
+   JOIN members m ON m.id=r.id WHERE r.peer=? AND r.id<>? AND r.seq>? AND r.time>? AND r.retracted=0
    AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1)
    AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id))`,peer,id,cursor,now-86400000,id,id)
   if(row.unread)rows.push({peer,...row})

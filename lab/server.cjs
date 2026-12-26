@@ -87,7 +87,13 @@ function service(db,release=require('./update.json')){
    if(event.msg?.peer===-1&&!s.campus)continue
    if(event.msg&&core.blocked(event.msg.id,id))continue
    if(s.expires<=Date.now()||s.bufferedAmount>131072){s.terminate();continue}
-   if(s.readyState===WebSocket.OPEN)s.send(raw)
+   if(s.readyState===WebSocket.OPEN){
+     s.send(raw)
+     if(event.reconcile&&s.recovery){
+      try{s.send(JSON.stringify({type:'unread',rows:core.unreadSnapshot(id,s.campus)}))}
+      catch{s.terminate()}
+     }
+    }
   }
  }
  function attach(server){
@@ -115,6 +121,7 @@ function service(db,release=require('./update.json')){
     // The synchronous DB read and sends are ordered before subsequent live events.
     try{
      const recovery=req.headers['x-neartalk-unread']==='1'&&core.upgraded(id)
+     s.recovery=recovery
      const rows=recovery?core.unreadSnapshot(id,s.campus):null
      s.send(JSON.stringify(recovery?{type:'ready',unread:true}:{type:'ready'}))
      if(recovery)s.send(JSON.stringify({type:'unread',rows}))

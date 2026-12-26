@@ -2,6 +2,10 @@
 // Additive migration. Existing members have no reliable registration timestamp.
 module.exports=db=>{
  if(!db.prepare('pragma table_info(msgs)').all().some(c=>c.name==='report'))db.exec('ALTER TABLE msgs ADD COLUMN report INTEGER DEFAULT 0')
+ if(!db.prepare('pragma table_info(msgs)').all().some(c=>c.name==='retracted')){
+  db.exec(`BEGIN IMMEDIATE; ALTER TABLE msgs ADD COLUMN retracted INTEGER NOT NULL DEFAULT 0;
+    UPDATE msgs SET retracted=1 WHERE peer IN(0,-1) AND text='已由管理员撤回'; COMMIT;`)
+ }
  db.exec(`
  CREATE TABLE IF NOT EXISTS group_cases(seq INTEGER PRIMARY KEY,peer INTEGER,target INTEGER,excerpt TEXT,opened INTEGER,closed INTEGER,decision TEXT,actor INTEGER);
  CREATE INDEX IF NOT EXISTS pending_groups ON group_cases(peer,closed);
