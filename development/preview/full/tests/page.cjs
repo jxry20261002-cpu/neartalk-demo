@@ -1,6 +1,6 @@
 'use strict'
 const ws=require('ws'),https=require('node:https'),path=require('node:path')
-module.exports=({browser,assets,ca,errors,build=87})=>{
+module.exports=({browser,assets,ca,errors,build=88})=>{
  async function page(token,width,port=18443){
  const p=await browser.newPage({viewport:{width,height:780},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})

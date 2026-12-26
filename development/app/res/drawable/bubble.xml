@@ -1,8 +1,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="150" android:viewportHeight="150">
-    <group android:translateX="25" android:translateY="25">
-        <path android:fillColor="#FFFFFF" android:pathData="M50 17 C72 17 87 31 87 50 C87 69 72 82 50 82 C43 82 37 81 31 78 L18 85 Q14 87 16 82 L21 71 Q13 62 13 50 C13 31 28 17 50 17Z"/>
-        <path android:fillColor="@color/deep_teal" android:pathData="M34 63 V37 Q34 34 38 34 H42 Q45 34 45 39 C53 29 67 33 67 47 V63 Q67 66 64 66 H59 Q56 66 56 63 V49 C56 41 45 41 45 50 V63 Q45 66 42 66 H37 Q34 66 34 63Z"/>
+    android:viewportWidth="100" android:viewportHeight="100">
+    <!-- Center the 48-unit header mark within the 66dp safe circle. -->
+    <group android:translateX="26" android:translateY="26">
+        <path android:fillColor="#0A9B82"
+            android:pathData="M23 2C10 2 2 10 2 22c0 5 1 8 4 12L3 46l13-5C33 46 46 36 46 22 46 9 37 2 23 2Z"/>
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round"
+            android:pathData="M15 30V17m0 7c2-11 16-12 16-1v7"/>
+        <path android:fillColor="#CAFF82"
+            android:pathData="M34 11a4 4 0 1 0 8 0a4 4 0 1 0-8 0Z"/>
     </group>
 </vector>

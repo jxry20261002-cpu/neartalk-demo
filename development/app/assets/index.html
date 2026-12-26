@@ -9,18 +9,22 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 @media(max-height:500px){body{padding:0}.nav{height:54px;bottom:0}.app{padding-bottom:62px}header{min-height:var(--size-touch);padding-block:var(--space-6)}header .sub{display:none}.mapwrap{height:60vh;min-height:185px}.zooms{gap:var(--space-4);bottom:6px}.zoom{width:34px;height:34px}}
 .chatbox{margin-top:var(--space-10);height:clamp(130px,33dvh,360px)}#send-chat:disabled{opacity:.45}.postMedia img,.postMedia video{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:var(--radius-card);margin-top:var(--space-12);background:var(--control-surface)}#postPreview>*{max-height:28vh}</style><link rel="stylesheet" href="nine.css"></head><body>
 
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><g id="ntLogo"><path d="M23 2C10 2 2 10 2 22c0 5 1 8 4 12L3 46l13-5C33 46 46 36 46 22 46 9 37 2 23 2" fill="#0a9b82"/><path d="M15 30V17m0 7c2-11 16-12 16-1v7" fill="none" stroke="white" stroke-width="6" stroke-linecap="round"/><circle cx="38" cy="11" r="4" fill="#caff82"/></g></defs></svg>
 <div id="mintStart" hidden aria-hidden="true">
-  <svg class="mint-arc" viewBox="0 0 390 120" preserveAspectRatio="none">
-    <path d="M-10 109Q177 5 400 88" fill="none" stroke="#ffffffaa"/>
-    <g fill="white"><circle cx="70" cy="52" r="3"/><circle cx="125" cy="84" r="2"/><circle cx="300" cy="51" r="3"/><circle cx="339" cy="26" r="2"/></g>
+  <svg class="mint-arc" viewBox="0 0 400 400" fill="none">
+    <g stroke="#119c84" stroke-opacity=".13">
+      <circle cx="200" cy="200" r="114"/><circle cx="200" cy="200" r="162"/>
+      <circle cx="200" cy="200" r="190" stroke-dasharray="1 7"/>
+    </g>
+    <circle cx="98" cy="149" r="4" fill="#48d8b4"/>
+    <circle cx="340" cy="119" r="5" fill="white"/>
+    <path d="M273 89q1 8 9 9-8 1-9 9-1-8-9-9 8-1 9-9" fill="#1bc59a"/>
   </svg>
   <div class="mint-brand">
-    <svg viewBox="0 0 100 100"><rect width="100" height="100" rx="25" fill="#005368"/>
-      <path fill="white" d="M50 17 C72 17 87 31 87 50 C87 69 72 82 50 82 C43 82 37 81 31 78 L18 85 Q14 87 16 82 L21 71 Q13 62 13 50 C13 31 28 17 50 17Z"/><path fill="#005368" d="M34 63 V37 Q34 34 38 34 H42 Q45 34 45 39 C53 29 67 33 67 47 V63 Q67 66 64 66 H59 Q56 66 56 63 V49 C56 41 45 41 45 50 V63 Q45 66 42 66 H37 Q34 66 34 63Z"/>
-    </svg>
+    <svg viewBox="0 0 48 48"><use href="#ntLogo"/></svg>
     <div>NearTalk</div>
   </div>
-  <p>每一次相遇　都始于一句<b>你好</b></p>
+  <p>世界很大，<b>我们很近</b></p>
 </div>
 <script>
 (()=>{
@@ -57,7 +61,7 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 <button class="btn" id="mode">首次使用 · 注册账号</button>
 
 </div></div>
-<div class="app" id="shell" hidden><header><div class="brand"><svg class="nt-wordmark" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><path d="M23 2C10 2 2 10 2 22c0 5 1 8 4 12L3 46l13-5C33 46 46 36 46 22 46 9 37 2 23 2" fill="#0a9b82"/><path d="M15 30V17m0 7c2-11 16-12 16-1v7" fill="none" stroke="white" stroke-width="6" stroke-linecap="round"/><circle cx="38" cy="11" r="4" fill="#caff82"/></svg>Near<span>Talk</span></div><span id="nearNotice" role="status" hidden></span><button class="btn" id="status" onclick="go('messages')">同步中</button><button type="button" class="account-settings-link" aria-label="设置" id="openAccountSettings">
+<div class="app" id="shell" hidden><header><div class="brand"><svg class="nt-wordmark" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><use href="#ntLogo"/></svg>Near<span>Talk</span></div><span id="nearNotice" role="status" hidden></span><button class="btn" id="status" onclick="go('messages')">同步中</button><button type="button" class="account-settings-link" aria-label="设置" id="openAccountSettings">
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 3-.6 2.4-2 .9-2.1-.9-2 3.4L5 10.5v3l-1.7 1.7 2 3.4 2.1-.9 2 .9.6 2.4h4l.6-2.4 2-.9 2.1.9 2-3.4-1.7-1.7v-3l1.7-1.7-2-3.4-2.1.9-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
 </button></header>
 <section class="page active" id="near"><div class="head"><div><h2>附近的人</h2><div class="sub" id="geoState">位置未分享</div></div><button class="btn" id="locate">⌖ 获取位置</button></div>
