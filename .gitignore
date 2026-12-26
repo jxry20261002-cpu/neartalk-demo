@@ -27,3 +27,17 @@ build/
 node_modules/
 auto-backups/
 .android/
+
+# Never check in release materials or station backups
+*.p12
+*.pfx
+*.pk8
+*.jks
+*.keystore
+*.ntvault
+*.ntrecovery
+*.ntsealed
+*.crt
+**/lab-update.bin
+**/.nt56release/
+**/.nt60release*/
