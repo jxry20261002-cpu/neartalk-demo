@@ -8,13 +8,14 @@
 
 | 分支 | 最新提交 | 隔离开发验证 | 内测部署任务 |
 |---|---|---|---|
-| main | [`b8a666be`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/b8a666be65da479cbb45079cd8f824a860124219) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51986916472) | 不适用 |
+| main | [`4c12c9c2`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/4c12c9c220361704b3b014cc8d0725bcc6e37840) | [进行中](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51987699345) | 不适用 |
 | ntlab03 | [`4a09fc5b`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/4a09fc5b85c239b1801fd6b723caa4bf1cc4c57a) | [进行中](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51987482543) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51987482521) |
 
 ## main 最近变更
 
 | 提交日期 | 代码差异 | 涉及范围 |
 |---|---|---|
+| 2026-12-26 | [`4c12c9c2`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/4c12c9c220361704b3b014cc8d0725bcc6e37840) | 内测验收、项目记忆 |
 | 2026-12-27 | [`b8a666be`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/b8a666be65da479cbb45079cd8f824a860124219) | 交互测试、完整客户端、界面资源、雷达 |
 | 2026-12-27 | [`21add301`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/21add30185225b3f82bcdb2e210dd88745472ade) | 内测验收、开发验证、项目记忆 |
 | 2026-12-27 | [`f58311c8`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/f58311c82b89e18de4bb7b4ac20d98d25b9e2e4d) | 交互测试、内测验收、完整客户端、开发验证、界面资源、运营界面、雷达、项目记忆 |
@@ -22,7 +23,6 @@
 | 2026-12-26 | [`ebdc1619`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/ebdc161991d42101a4d9d57f9f4f41ff518aa8ff) | 交互测试、内测验收、完整客户端、开发验证、雷达、项目记忆 |
 | 2026-12-26 | [`f5391d2e`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/f5391d2ed7528131f920f0a3a6a918e1e66f1aee) | 内测验收、开发验证、项目记忆 |
 | 2026-12-26 | [`bb65d693`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/bb65d693338b66793143c154f9457b260b954d1f) | 内测验收、开发验证、项目记忆 |
-| 2026-12-26 | [`16926804`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/16926804e4b57073507dfe64ee27248ae39822c3) | 内测验收、开发验证、项目记忆 |
 
 ## ntlab03 最近变更
 
