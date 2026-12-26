@@ -388,6 +388,8 @@ function handle(x,id){
    }
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
+  // Changes are private to this viewer. Reconcile only after commit.
+  notify({type:'refresh',reconcile:true},id)
  }
  if(op==='recall'){
   if(suspended(target.id)||blocked(id,target.id))return 403
@@ -401,8 +403,13 @@ function handle(x,id){
    notify({type:'refresh',reconcile:true},target.id)
   }
  }
- if(op==='block'){notify({type:'refresh'},target.id);run('INSERT OR IGNORE INTO peer_blocks VALUES(?,?)',id,target.id);run('DELETE FROM follows WHERE (owner=? AND target=?) OR (owner=? AND target=?)',id,target.id,target.id,id)}
- if(op==='unblock')run('DELETE FROM peer_blocks WHERE owner=? AND target=?',id,target.id)
+ if(op==='block'||op==='unblock'){
+  if(op==='block'){
+   run('INSERT OR IGNORE INTO peer_blocks VALUES(?,?)',id,target.id)
+   run('DELETE FROM follows WHERE (owner=? AND target=?) OR (owner=? AND target=?)',id,target.id,target.id,id)
+  }else run('DELETE FROM peer_blocks WHERE owner=? AND target=?',id,target.id)
+  for(const viewer of [id,target.id])notify({type:'refresh',reconcile:true},viewer)
+ }
  if(op==='report'){
   if(!reasons.includes(x.reason)||typeof x.note!=='string'||x.note.length>200)return 400
   if(get('SELECT id FROM moderation WHERE author=? AND target=? AND ts>?',id,target.id,now-60000))return 429
@@ -476,17 +483,18 @@ function handle(x,id){
  const known=new Set(Array.isArray(x.known)?x.known:[])
  // Indexed directional lookups keep long threads out of the join. Apply the
  // viewer's tombstones and clear-through marker to both previews and counts.
+ const visibleInThread='d.id>COALESCE(v.through_id,0) AND NOT EXISTS(SELECT 1 FROM chat_deleted h WHERE h.owner=:viewer AND h.message_id=d.id)'
  const peers=all(`SELECT m.id,m.nickname,m.login,m.bio,m.face,m.visible,m.age,m.gender,av.rev,
   COALESCE(p.pinned_at,0) pinnedAt,COALESCE(v.revision,0) chatRevision,
   rd.id mid,rd.ts,rd.sender,CASE WHEN rd.recalled>0 THEN '[消息已撤回]' ELSE rd.body END body,
   CASE WHEN rd.recalled>0 THEN 'text' ELSE rd.kind END kind,
-  (SELECT COUNT(*) FROM direct d WHERE sender=m.id AND recipient=:viewer AND d.recalled=0 AND d.id>COALESCE(r.last,0) AND ${peerVisible}) unread
+  (SELECT COUNT(*) FROM direct d WHERE sender=m.id AND recipient=:viewer AND d.recalled=0 AND d.id>COALESCE(r.last,0) AND ${visibleInThread}) unread
   FROM members m LEFT JOIN chat_pins p ON p.owner=:viewer AND p.peer=m.id
   LEFT JOIN chat_visibility v ON v.owner=:viewer AND v.peer=m.id LEFT JOIN read_marks r ON r.owner=:viewer AND r.peer=m.id
   LEFT JOIN portraits av ON av.id=m.id
   LEFT JOIN direct rd ON rd.id=MAX(
-   COALESCE((SELECT MAX(d.id) FROM direct d WHERE sender=m.id AND recipient=:viewer AND ${peerVisible}),0),
-   COALESCE((SELECT MAX(d.id) FROM direct d WHERE sender=:viewer AND recipient=m.id AND ${peerVisible}),0))
+   COALESCE((SELECT MAX(d.id) FROM direct d WHERE sender=m.id AND recipient=:viewer AND ${visibleInThread}),0),
+   COALESCE((SELECT MAX(d.id) FROM direct d WHERE sender=:viewer AND recipient=m.id AND ${visibleInThread}),0))
   WHERE m.id<>:viewer AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1)
   AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:viewer AND target=m.id) OR (target=:viewer AND owner=m.id)) ORDER BY m.id`,
   {viewer:id}).map(p=>{
@@ -682,14 +690,15 @@ function request(x,token,addr){
   }catch(e){db.exec('ROLLBACK');throw e}
   sockets.get(id)?.terminate();baselines.delete(id);pos.delete(id);ticks.delete(id);seen.delete(id);roomPresence.delete(id)
   notify({type:'refresh',reconcile:true})
-  return {closed:true}
+  return {closed:true,receipt:{opened:x.opened,closed:now}}
  }
  if(x.op==='exitRequest'){
   if(id===1||!take(reqMember,id,90,60000))return 403
   const now=Date.now()
   if(x.cancel===true)run("UPDATE exit_requests SET status='cancelled',updated=? WHERE uid=? AND status IN ('pending','review','approved')",now,id)
   else run("INSERT INTO exit_requests VALUES(?,?,'pending',?) ON CONFLICT(uid) DO UPDATE SET status='pending',opened=excluded.opened,updated=excluded.updated WHERE status NOT IN('pending','review','approved','closed')",id,now,now)
-  return {exit:get('SELECT status FROM exit_requests WHERE uid=?',id)?.status||'none'}
+  const ticket=get('SELECT status,opened,updated FROM exit_requests WHERE uid=?',id)
+  return {exit:ticket?.status||'none',exitOpened:ticket?.opened,exitUpdated:ticket?.updated}
  }
  if(x.op==='bind'){
   if(!take(reqMember,id,90,60000))return 429
@@ -715,10 +724,10 @@ function request(x,token,addr){
  const response=handle(x,id)
  if(response?.me){
   const now=Date.now()
-  const ticket=get('SELECT status,opened FROM exit_requests WHERE uid=?',id)
+  const ticket=get('SELECT status,opened,updated FROM exit_requests WHERE uid=?',id)
   if(hasDelta(x))response.capabilities={idlePulse:true,roomPhotos:hasRoomPhotos(x)&&!manualImages}
   response.exit=ticket?.status||'none'
-  if(ticket)response.exitOpened=ticket.opened
+  if(ticket){response.exitOpened=ticket.opened;response.exitUpdated=ticket.updated}
   const build=hasDelta(x)?x.build:x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
   run('INSERT INTO activity VALUES(?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET stamp=excluded.stamp,build=excluded.build WHERE stamp<excluded.stamp-60000 OR build<>excluded.build',id,dateKey(now),now,build)
   const allowed=new Set([id,...response.peers.map(p=>p.id)])

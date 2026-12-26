@@ -18,7 +18,7 @@ const percent=(a,b)=>b?Math.round(1000*a/b)/10:null
 const meta=require('./large.json')
 const token=()=>crypto.randomBytes(32).toString('hex')
 const digest=x=>crypto.createHash('sha256').update(x).digest('hex')
-const version='0.9.60'
+const version=({88:'0.9.56',92:'0.9.60',93:'0.9.61'})[meta.code]||('版本码 '+meta.code)
 function cpu(){
  let idle=0,total=0
  for(const {times} of os.cpus()){idle+=times.idle;total+=Object.values(times).reduce((a,b)=>a+b,0)}
@@ -140,8 +140,14 @@ function create(db,core,sockets,issue){
   if(recent.length)alerts.push('过去 24 小时曾触发 · '+recent.map(r=>r.label).join('、'))
   if(stats.traffic.failed)alerts.push('近一小时出现 '+stats.traffic.failed+' 次服务错误或中断')
   if(cases.some(c=>c.ts<now-DAY))alerts.push('有待办已超过 24 小时')
+  // Per-account observation, never a claim that every installation migrated.
+  const rotation={dual:0,legacy:0,unknown:0}
+  for(const m of members){
+   if(m.suspended)continue
+   rotation[m.build===92||m.build===93?'dual':m.build>0&&m.build<92?'legacy':'unknown']++
+  }
   const updated=users.filter(m=>m.build===meta.code).length
-  return {now,start,version,meta:{code:meta.code,notes:meta.notes,size:meta.size,updated,prestage:!!meta.prestage},
+  return {now,start,version,meta:{code:meta.code,notes:meta.notes,size:meta.size,updated,rotation,prestage:!!meta.prestage},
    members,groups,series,content,storage,slots,memberLimit,check,stats,alerts,cases,retention:[retention(1),retention(7)],
    passes:all('SELECT id,issued,expires,used,revoked FROM passes ORDER BY id DESC LIMIT 40'),
    events:all('SELECT ts,op,target,ref FROM events40 ORDER BY rowid DESC LIMIT 60')}

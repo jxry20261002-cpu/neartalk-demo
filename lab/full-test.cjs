@@ -8,11 +8,16 @@ const ca=fs.readFileSync('cert.pem')
 const rand=()=>c.randomBytes(16).toString('hex')
 const invite=String(c.randomInt(10000000,100000000))
 db.prepare('INSERT INTO invites VALUES(?,1,?)').run(c.createHash('sha256').update(invite).digest('hex'),Date.now()+60000)
-function rpc(t,op,props={},expected=200,path='/full'){
+// Pace the synthetic fixture below the global 100/s cap, keeping concurrent batches intact.
+let nextBatch=0,issued=0
+async function rpc(t,op,props={},expected=200,path='/full'){
+ if(issued++%40===0)nextBatch=Math.max(Date.now(),nextBatch+1050)
+ const wait=nextBatch-Date.now()
+ if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait))
  return new Promise((ok,bad)=>{
   const req=https.request({host:'127.0.0.1',port:18443,method:'POST',path,ca,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}},res=>{
    let body='';res.setEncoding('utf8');res.on('data',b=>body+=b);res.on('end',()=>{
-    if(res.statusCode!==expected)return bad(Error(op+' '+(props.command||'')+' status '+res.statusCode+' expected '+expected))
+    if(res.statusCode!==expected)return bad(Error(op+' '+(props.command||'')+' status '+res.statusCode+' expected '+expected+' retry-after '+(res.headers['retry-after']||'none')+' fixture call '+issued))
     ok(JSON.parse(body))
    })
   });req.on('error',bad);req.end(JSON.stringify({version:12,nicknameAware:true,op,...props}))

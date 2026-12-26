@@ -86,6 +86,20 @@ function request(localAddress,auth,body={},path='/full'){
  assert(frames[1].rows.some(r=>r.peer===0&&r.unread>0))
  assert(frames[1].rows.some(r=>r.peer===-1&&r.unread>0))
  assert(frames[1].rows.every(r=>Object.keys(r).sort().join(',')==='peer,seq,unread'))
+ // The receiving socket stays open during deletion from the list.
+ await new Promise(resolve=>setTimeout(resolve,450))
+ const opts={build:93,features:'delta1-room1',roomPreview:true,campus:true}
+ const sent=await request(wifi,owner,{...opts,op:'send',target:2,kind:'text',text:'local',clientId:c.randomBytes(16).toString('hex')})
+ assert.equal(sent.status,200)
+ const throughId=JSON.parse(sent.raw).ack.id
+ const result=await request(mobile,session,{...opts,op:'clearChat',target:1,throughId,removeConversation:true,read:null,readThrough:0})
+ assert.equal(result.status,200)
+ assert.equal(JSON.parse(result.raw).peers.find(p=>p.id===1).unread,0)
+ const deadline=Date.now()+3000
+ while(frames.length<5&&Date.now()<deadline)await new Promise(r=>setTimeout(r,20))
+ assert.deepEqual(frames.slice(2).map(e=>e.type),['message','refresh','unread'])
+ assert.deepEqual(frames[4].rows.map(r=>r.peer),[0,-1])
+ console.log('PASS live delete corrects recipient snapshot, both rooms preserved')
  recovery.terminate()
  console.log('PASS opt-in reconnect unread metadata over WSS')
 

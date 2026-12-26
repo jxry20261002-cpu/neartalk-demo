@@ -46,16 +46,21 @@ with tempfile.TemporaryDirectory() as tmp, HTTPServer((host, 0), Handler) as ser
     server.socket = ctx.wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port = server.server_port
-    assert "通过" in probe.probe(host, meta, port, pin)
+    other = "f" * 64
+    assert "原证书" in probe.probe(host, meta, port, (pin, other))
+    assert "备用证书" in probe.probe(host, meta, port, (other, pin))
+    assert "原证书" in probe.probe(host, meta, port, (pin, other))
+    assert probe.NEXT_PIN != probe.PIN and len(probe.NEXT_PIN) == 64
     for expected, cert, build, shift in [
             ("采样", pin, meta, 0),
             ("指纹", "0" * 64, meta, 0),
             ("有效期", pin, meta, 20 * 86400),
+            ("清单", pin, {}, 20 * 86400),
             ("清单", pin, {}, 0)]:
         server.fresh = expected != "采样"
         with patch("probe.time.time", return_value=probe.time.time() + shift):
             try:
-                probe.probe(host, build, port, cert)
+                probe.probe(host, build, port, (cert, other))
                 raise AssertionError(expected)
             except probe.Failure as exc:
                 assert expected in str(exc)

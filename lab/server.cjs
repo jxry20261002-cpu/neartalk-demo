@@ -55,7 +55,7 @@ function service(db,release=require('./update.json')){
  }
  let second=0,count=0,nextRead=0
  const waiting=new Set()
- async function pace(d,token){
+ async function pace(d,token,res){
   if(d.action==='read' && token.length===64){
    const digest=hash(token)
    if(db.prepare('SELECT 1 FROM users WHERE session=? AND expires>?').get(digest,Date.now())){
@@ -72,7 +72,7 @@ function service(db,release=require('./update.json')){
   }
   const s=Math.floor(Date.now()/1000)
   if(second!==s){second=s;count=0}
-  if(++count>100)fail(429,'请稍后重试')
+  if(++count>100){res.setHeader('Retry-After','1');fail(429,'请稍后重试')}
  }
  const sockets=new Map()
  const core=require('./core.cjs')(db,{notify,issue,pair,sockets,fail})
@@ -272,7 +272,7 @@ function service(db,release=require('./update.json')){
    if(!member){
     const enroll=req.url==='/full'?['login','register'].includes(d.op):d.action==='pair'
     if(!enroll)fail(401,'请登录')
-   }else await pace(d,token)
+   }else await pace(d,token,res)
    if(res.destroyed)return
    if(req.url==='/full'){
     if(d.op==='operations'&&(member?.id!==1||core.suspended(1)||d.version!==12))fail(403,'仅管理员')

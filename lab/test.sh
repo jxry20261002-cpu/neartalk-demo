@@ -10,6 +10,7 @@ node lab/retention-test.cjs
 node lab/delta-test.cjs
 NT_MEMBER_LIMIT=500 node lab/scale-test.cjs
 node lab/unread-test.cjs
+node lab/rate-test.cjs
 node lab/room-photo-test.cjs
 node lab/voice-preview-test.cjs
 tmp=$(mktemp -d)

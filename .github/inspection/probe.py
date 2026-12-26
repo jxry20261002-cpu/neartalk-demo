@@ -9,6 +9,8 @@ import ssl
 import time
 
 PIN = "527bcc4a67749b14a9bfb1de02ac33b049d73d25c8f5ae7ce82380fdc2bf466f"
+# Public certificate fingerprints only. Remove the original after rollback closes.
+NEXT_PIN = 'bc4bc774daf9ecc02e5fba631dd4a98cd5be20cc2df040c3f353d26309c09be4'
 TIMEOUT = 7
 
 
@@ -25,10 +27,11 @@ def manifest(folder):
     return meta
 
 
-def probe(host, meta, port=18443, pin=PIN):
+def probe(host, meta, port=18443, pins=(PIN, NEXT_PIN)):
     start = time.monotonic()
     pem = ssl.get_server_certificate((host, port), timeout=TIMEOUT)
-    if hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest() != pin:
+    fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest()
+    if fingerprint not in pins:
         raise Failure("证书指纹不匹配，已停止请求")
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.load_verify_locations(cadata=pem)
@@ -46,16 +49,19 @@ def probe(host, meta, port=18443, pin=PIN):
 
     try:
         conn.connect()
+        if hashlib.sha256(conn.sock.getpeercert(binary_form=True)).hexdigest() != fingerprint:
+            raise Failure("握手证书发生变化")
         expiry = ssl.cert_time_to_seconds(conn.sock.getpeercert()["notAfter"])
         days = int((expiry - time.time()) // 86400)
-        if days < 14:
-            raise Failure("证书有效期不足 14 天")
         if get("/health") != b"NTLAB03_OK":
             raise Failure("健康检查响应不符")
         ms = round(1000 * (time.monotonic() - start))
         if json.loads(get("/lab/v2/version")) != meta:
             raise Failure("线上版本清单与内测分支不一致")
-        return f"公网与服务端巡检心跳通过（含证书握手 {ms} ms），证书剩余 {days} 天，更新清单和仓库加密包一致，版本码 {meta['code']}"
+        role = "原证书" if fingerprint == pins[0] else "备用证书"
+        if days < 14:
+            raise Failure(f"{role}有效期不足 14 天（剩余 {days} 天），健康和更新清单验证通过")
+        return f"{role} · 公网与服务端巡检心跳通过（含证书握手 {ms} ms），证书剩余 {days} 天，更新清单和仓库加密包一致，版本码 {meta['code']}"
     finally:
         conn.close()
 

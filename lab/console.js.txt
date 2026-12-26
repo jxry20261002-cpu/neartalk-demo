@@ -175,7 +175,7 @@ function mount(host,bridge,close,demo=false){
  }
  function members(){
   const rows=data.members.filter(m=>(fmtId(m.id)+m.name).toLowerCase().includes(query.toLowerCase())&&(!filter||[false,m.online,m.vip,m.suspended,m.used>=3600000][filter]))
-  return table(['成员','当前状态','实时连接','今日免费已用','会员至','版本','管理'],rows.map(m=>['<b>'+esc(m.name)+'</b><br><small>'+fmtId(m.id)+'</small>',m.suspended?tag('暂停','warn'):m.online?tag('在线'):tag('离线','gray'),m.connected?'已连接':'—',Math.floor(m.used/60000)+' 分钟',m.vip?date(m.expiry):'—',m.build===92?'0.9.60':m.build===89?'0.9.57':m.build===88?'0.9.56':m.build===87?'0.9.55':m.build===86?'0.9.54':m.build===85?'0.9.53':m.build===84?'0.9.52':m.build===83?'0.9.51':m.build===82?'0.9.50':m.build===76?'0.9.44':m.build===75?'0.9.43':m.build===74?'0.9.42':m.build===73?'0.9.41':m.build===72?'0.9.40':m.build===70?'双群旧版':'未知',m.id===1?'管理员':btn('管理','user',m.id)]))
+  return table(['成员','当前状态','实时连接','今日免费已用','会员至','版本','管理'],rows.map(m=>['<b>'+esc(m.name)+'</b><br><small>'+fmtId(m.id)+'</small>',m.suspended?tag('暂停','warn'):m.online?tag('在线'):tag('离线','gray'),m.connected?'已连接':'—',Math.floor(m.used/60000)+' 分钟',m.vip?date(m.expiry):'—',m.build===93?'0.9.61':m.build===92?'0.9.60':m.build===89?'0.9.57':m.build===88?'0.9.56':m.build===87?'0.9.55':m.build===86?'0.9.54':m.build===85?'0.9.53':m.build===84?'0.9.52':m.build===83?'0.9.51':m.build===82?'0.9.50':m.build===76?'0.9.44':m.build===75?'0.9.43':m.build===74?'0.9.42':m.build===73?'0.9.41':m.build===72?'0.9.40':m.build===70?'双群旧版':'未知',m.id===1?'管理员':btn('管理','user',m.id)]))
  }
  const versionLabel=()=>esc(data.version)
  function inspection(){
@@ -212,7 +212,10 @@ function mount(host,bridge,close,demo=false){
     (x.weekGrowth==null?'近 7 天数据积累中':'7 天净变化 '+(x.weekGrowth<0?'−':'+')+size(Math.abs(x.weekGrowth)))+
     (x.daysLeft!=null?' · 预计可用 '+x.daysLeft+' 天':'')+'</small>').join('')+'<br><small>主机数据由服务进程采样，不含云账单、云快照和公网带宽计费。</small>')+'</div>'
   return '<div class="grid">'+box('当前内测通道',row('发布版本',versionLabel()+' · '+meta.code)+row('安装包',size(meta.size))+row('状态',tag(meta.prestage?'准备中':'可检查更新'))+'<p>'+esc(meta.notes)+'</p>')+
-  box('更新覆盖',meter('已上报新版',users?Math.round(meta.updated*100/users):null,meta.updated+' / '+users+' ·')+row('近一小时下载请求成功',t.downloads)+row('传输量',size(t.bytes))+'<small>按最近上报版本统计。下载包含续传，不能视为安装成功。发布仍走现有签名和验证流程。</small>')+'</div>'+box('版本分布',row(versionLabel(),meta.updated)+row('早期双群版本',items.filter(m=>m.build===70).length)+row('未上报 / 未识别',items.filter(m=>!m.build).length))
+  box('更新覆盖',meter('已上报新版',users?Math.round(meta.updated*100/users):null,meta.updated+' / '+users+' ·')+
+    (meta.rotation?row('双证书版本',meta.rotation.dual)+row('旧版待升级',meta.rotation.legacy)+row('版本待确认',meta.rotation.unknown)+
+    '<small>统计未暂停账号，含管理员。每个账号只计最近上报的一台设备，换证前仍需逐台确认。</small>':'')+
+    row('近一小时下载请求成功',t.downloads)+row('传输量',size(t.bytes))+'<small>按最近上报版本统计。下载包含续传，不能视为安装成功。发布仍走现有签名和验证流程。</small>')+'</div>'+box('版本分布',row(versionLabel(),meta.updated)+row('早期双群版本',items.filter(m=>m.build===70).length)+row('未上报 / 未识别',items.filter(m=>!m.build).length))
  }
  async function call(action,extra={}){
   if(bridge)return bridge({action,...extra})
