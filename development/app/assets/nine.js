@@ -233,7 +233,12 @@ function personRow(p,near=false){
  if(!near&&p.recent){
   face.setAttribute('aria-label','查看 '+p.name+' 的资料，'+meta.textContent)
   face.classList.add('conversation-avatar')
-  const preview=document.createElement('div');preview.className='preview';preview.textContent=p.recent.kind==='image'?'[图片]':p.recent.kind==='voice'?'[语音]':p.recent.body
+  const preview=document.createElement('div');preview.className='preview';if(['image','voice'].includes(p.recent.kind)){
+   const voice=p.recent.kind==='voice'
+   preview.classList.add('media-preview')
+   preview.innerHTML=voice?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4"/></svg>':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6q0-3 3-3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3ZM4 18l6-6 3 3 3-3 5 5M15 7h.1"/></svg>'
+   preview.append(voice?p.recent.body.replace(/^\[语音\]/,'语音'):'图片')
+  }else preview.textContent=p.recent.body
   info.append(name,preview)
  }else info.append(name,meta)
  info.onclick=()=>openChat(p.id)

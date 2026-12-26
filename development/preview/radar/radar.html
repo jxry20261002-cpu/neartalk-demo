@@ -1,4 +1,4 @@
-<div class="nt-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M16.7 13.7A5 5 0 1 1 10.3 7.3M12 12l7-7"/><circle cx="12" cy="12" r="1"/></svg>社交雷达<button id="ntDemoToggle" aria-pressed="false">模拟预览</button></div>
+<div class="nt-title">社交雷达<button id="ntDemoToggle" aria-pressed="false">模拟预览</button></div>
 <section id="ntRadar" aria-label="社交雷达">
  <div id="ntWindow"><div id="ntField">
   <svg class="nt-orbit" viewBox="0 0 400 400" aria-hidden="true">
@@ -14,7 +14,7 @@
   <div id="ntCenter" aria-label="我"><span id="ntSelf"></span><b>我</b></div>
   <div id="ntDots"></div>
   <div id="ntLabels" aria-hidden="true"></div>
- </div></div>
+ </div><span id="ntPickedName" hidden aria-hidden="true"></span></div>
  <div class="nt-tools">
   <div id="ntTotal"></div>
   <div id="ntSizes" hidden role="group" aria-label="模拟人数"><button value="5">5人</button><button value="30">30人</button><button value="80">80人</button></div>
@@ -32,7 +32,7 @@
  </div>
  <div id="ntContact" hidden>
   <button id="ntBio"><span id="ntMini"></span><span><strong id="ntName"></strong><small id="ntDist"></small><span id="ntAbout"></span></span></button>
-  <button id="ntHello"><svg viewBox="0 0 24 24"><path d="M21 11a9 8 0 0 1-10 8l-6 2 1-4A9 8 0 1 1 21 11Z"/><path d="M9 11q3 4 6 0"/></svg><span>打招呼</span></button>
+  <button id="ntHello"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L3 10l8 3 3 8 7-18ZM11 13 21 3"/></svg><span>打招呼</span></button>
  </div>
  <div id="ntQuiet"><div><strong id="ntQuietTitle"></strong><span id="ntHint"></span></div><button id="ntTry"></button></div>
 </section>

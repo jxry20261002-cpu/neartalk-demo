@@ -1,10 +1,11 @@
 // Run against the disposable SQLite server created by full/check.cjs.
 const assert=require('node:assert/strict'),fs=require('node:fs')
 module.exports=async({browser,ca,errors,tokens,page})=>{
- const oldPage=require('./page.cjs')({browser,ca,errors,assets:process.env.NT_PREVIOUS_ASSETS,build:85})
+ const oldPage=require('./page.cjs')({browser,ca,errors,assets:process.env.NT_PREVIOUS_ASSETS,build:86})
  const current=await page(tokens[0],390),legacy=await oldPage(tokens[1],360)
  async function inbox(p){
   await p.tap('.nav [data-id="messages"]')
+  if(p!==current&&p!==legacy)await p.waitForSelector('.media-preview:text("语音 30″")')
   await p.tap('.conversation-row .chat-entry')
   await p.waitForSelector('#thread :text("历史私聊")')
  }
@@ -42,5 +43,5 @@ module.exports=async({browser,ca,errors,tokens,page})=>{
  await upgraded.waitForSelector('#thread :text("新端回复")')
  await replay(upgraded)
  assert.deepEqual(errors,[])
- console.log('PASS mixed 85/86 sessions, text, full 30s AAC playback before and after simulated UI upgrade')
+ console.log('PASS mixed 86/87 sessions, text, full 30s AAC playback before and after simulated UI upgrade')
 }

@@ -56,6 +56,26 @@ function ntPositions(peers){
  }
  return slots
 }
+// Keep the selected name at screen scale. Drop the chip if all sides are occupied.
+function ntPlaceName(){
+ const label=$('ntPickedName'),dot=$('ntDots').querySelector('[aria-pressed=true]')
+ label.hidden=true
+ if(!dot||!ntWindow.clientWidth)return
+ const frame=ntWindow.getBoundingClientRect(),box=dot.getBoundingClientRect()
+ const cx=(box.left+box.right)/2,cy=(box.top+box.bottom)/2
+ if(cx<frame.left||cx>frame.right||cy<frame.top||cy>frame.bottom)return
+ const others=[...$('ntDots').children,$('ntCenter'),$('ntCenter').querySelector('b')]
+  .filter(el=>el!==dot).map(el=>el.getBoundingClientRect())
+ label.hidden=false
+ const w=label.offsetWidth/2,h=label.offsetHeight/2
+ for(const [x,y] of [[cx,box.bottom+h],[cx,box.top-h],[box.left-w,cy],[box.right+w,cy]]){
+  if(x-w<frame.left||x+w>frame.right||y-h<frame.top||y+h>frame.bottom)continue
+  if(others.some(r=>x+w>r.left&&x-w<r.right&&y+h>r.top&&y-h<r.bottom))continue
+  label.style.left=x-frame.left+'px';label.style.top=y-frame.top+'px'
+  return
+ }
+ label.hidden=true
+}
 function ntRadarDraw(){
  if(!data)return
  const peers=ntPeers(),sharing=!!ntDemo||geoSharing(),waiting=!ntDemo&&sharing&&!data.cell
@@ -66,6 +86,7 @@ function ntRadarDraw(){
   ntLayoutKey=key
   const slots=ntPositions(peers)
   ntRingLabels(slots)
+  $('ntLabels').hidden=slots.length>0
   if(!slots.some(q=>q.p.id===ntPicked))ntPicked=slots[0]?.p.id??null
   $('ntMore').hidden=slots.length===peers.length
   $('ntDots').replaceChildren(...slots.map(({p,x,y})=>{
@@ -87,10 +108,15 @@ function ntRadarDraw(){
  }
  for(const btn of $('ntDots').children){
   const pressed=String(ntPicked)===btn.dataset.id
-  if(btn.getAttribute('aria-pressed')!==String(pressed))btn.setAttribute('aria-pressed',pressed)
+  if(btn.getAttribute('aria-pressed')!==String(pressed)){
+   btn.setAttribute('aria-pressed',pressed)
+   if(pressed)requestAnimationFrame(ntPlaceName)
+  }
  }
  show('ntListCount',sharing&&!waiting&&(ntDemo||!ntExpired)?(ntDemo?'模拟 · ':'')+peers.length+' 人':'')
  const p=peers.find(p=>p.id===ntPicked)
+ if(p)show('ntPickedName',p.name)
+ else $('ntPickedName').hidden=true
  $('ntContact').hidden=!p;$('ntQuiet').hidden=!!p
  $('ntField').classList.toggle('quiet',!sharing||!ntDemo&&ntExpired)
  show('ntTotal',ntDemo?'模拟 · '+peers.length+'人':!sharing?(data.cell?'停展待确认':'展示已关闭'):waiting?'等待定位':ntExpired?'连接中断':'附近 '+peers.filter(q=>q.online).length+' 人在线')
@@ -130,6 +156,7 @@ function ntRenderView(){
  ntField.style.setProperty('--reverse',1/ntZoom)
  $('ntMinus').disabled=ntZoom<=1
  $('ntPlus').disabled=ntZoom>=ntScales[2]
+ ntPlaceName()
 }
 function ntChange(z,x,y){
  ntZoom=Math.max(1,Math.min(ntScales[2],z))

@@ -57,7 +57,7 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 <button class="btn" id="mode">首次使用 · 注册账号</button>
 
 </div></div>
-<div class="app" id="shell" hidden><header><div class="brand">Near<span>Talk</span></div><span id="nearNotice" role="status" hidden></span><button class="btn" id="status" onclick="go('messages')">同步中</button><button type="button" class="account-settings-link" aria-label="设置" id="openAccountSettings">
+<div class="app" id="shell" hidden><header><div class="brand"><svg class="nt-wordmark" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><path d="M23 2C10 2 2 10 2 22c0 5 1 8 4 12L3 46l13-5C33 46 46 36 46 22 46 9 37 2 23 2" fill="#0a9b82"/><path d="M15 30V17m0 7c2-11 16-12 16-1v7" fill="none" stroke="white" stroke-width="6" stroke-linecap="round"/><circle cx="38" cy="11" r="4" fill="#caff82"/></svg>Near<span>Talk</span></div><span id="nearNotice" role="status" hidden></span><button class="btn" id="status" onclick="go('messages')">同步中</button><button type="button" class="account-settings-link" aria-label="设置" id="openAccountSettings">
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 3-.6 2.4-2 .9-2.1-.9-2 3.4L5 10.5v3l-1.7 1.7 2 3.4 2.1-.9 2 .9.6 2.4h4l.6-2.4 2-.9 2.1.9 2-3.4-1.7-1.7v-3l1.7-1.7-2-3.4-2.1.9-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
 </button></header>
 <section class="page active" id="near"><div class="head"><div><h2>附近的人</h2><div class="sub" id="geoState">位置未分享</div></div><button class="btn" id="locate">⌖ 获取位置</button></div>
@@ -99,26 +99,13 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
   </div>
   <section id="myBenefits" class="my-benefits" aria-label="时长与会员" tabindex="-1">
     <div id="freeQuota" class="quota-banner">
-      <svg class="quota-art" aria-hidden="true" viewBox="0 0 180 144">
-        <defs>
-          <radialGradient id="planet" cx="20%" cy="16%" r="86%">
-            <stop stop-color="#5575dd"/><stop offset=".68" stop-color="#192e78"/><stop offset="1" stop-color="#091749"/>
-          </radialGradient>
-          <clipPath id="globe"><circle cx="90" cy="74" r="47"/></clipPath>
-        </defs>
-        <g transform="rotate(-19 90 74)">
-          <ellipse cx="90" cy="74" rx="79" ry="15" stroke="#dafa54" stroke-width="4"/>
-          <circle cx="90" cy="74" r="47" fill="url(#planet)"/>
-          <g clip-path="url(#globe)">
-            <path fill="#102465" opacity=".67" d="M42 43Q69 56 98 42T146 42Q122 34 98 47T42 43"/>
-            <path fill="#0a1751" opacity=".52" d="M40 61Q70 68 99 55T146 52V86Q129 78 92 88T40 83Z"/>
-            <path fill="#4162bc" opacity=".46" d="M47 101Q75 93 99 102T136 99V107Q115 116 89 106T47 109Z"/>
-          </g>
-          <path d="M11 74A79 15 0 0 0 169 74" stroke="#dafa54" stroke-width="5"/>
-          <circle cx="153" cy="65" r="6.5" fill="#73f8c7"/>
-        </g>
-        <path fill="#fff" d="M28 21Q29 31 39 32Q29 33 28 43Q27 33 17 32Q27 31 28 21M151 96Q152 103 159 104Q152 105 151 112Q150 105 143 104Q150 103 151 96"/>
-      </svg>
+      <svg class="quota-art" viewBox="0 0 190 152" aria-hidden="true"><defs>
+ <radialGradient id="glow19526" cx=".25" cy=".17" r=".92"><stop stop-color="#f2ffcf"/><stop offset=".4" stop-color="#8affc7"/><stop offset=".83" stop-color="#14bea0"/><stop offset="1" stop-color="#128889"/></radialGradient>
+ <clipPath id="orb19526"><circle cx="105" cy="77" r="46"/></clipPath></defs>
+ <g transform="rotate(-24 105 77)"><ellipse cx="105" cy="77" rx="84" ry="17" stroke="#bdff96" stroke-width="7" fill="none"/>
+ <circle cx="105" cy="77" r="46" fill="url(#glow19526)"/><path clip-path="url(#orb19526)" d="M40 33q67 39 133 4M53 54q42 25 128 5M36 92q51 28 135 2M27 104q91 30 147 3" stroke="white" opacity=".2" stroke-width="6" fill="none"/>
+ <path d="M21 77a84 17 0 0 0 168 0" stroke="#d4ff8e" stroke-width="7" fill="none"/></g>
+ <path fill="#fff" d="M43 21q1 12 12 13-11 1-12 13-1-12-12-13 11-1 12-13M164 91q1 8 9 9-8 1-9 9-1-8-9-9 8-1 9-9"/><circle cx="53" cy="127" r="4" fill="#d4ff90"/><circle cx="147" cy="17" r="5" fill="#8eebdb"/></svg>
       <div class="quota-heading">
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
         今日免费剩余 <small id="quotaState"></small>
@@ -128,14 +115,13 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
       <p>每日 60 分钟 · 零点恢复</p>
     </div>
     <div id="activeMembership" class="quota-banner" hidden>
-      <svg class="quota-art" aria-hidden="true" viewBox="0 0 180 144" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="orbitTrail"><stop stop-color="#79ffd4" stop-opacity="0"/><stop offset=".55" stop-color="#ccfa47"/><stop offset="1" stop-color="#7cfac8"/></linearGradient>
-        </defs>
-        <path fill="url(#orbitTrail)" d="M0 111C68 12 178 15 166 65C154 112 54 64 0 157L30 157C68 77 163 115 176 67C185 15 68 9 0 111"/>
-        <path fill="#d7fa47" d="M26 146C115 122 94 27 175 -6H218C111 4 129 128 26 146"/>
-        <circle cx="73" cy="47" r="5" fill="#dafa49"/>
-      </svg>
+      <svg class="quota-art" viewBox="0 0 190 152" aria-hidden="true"><defs>
+ <radialGradient id="glow21341" cx=".25" cy=".17" r=".92"><stop stop-color="#f2ffcf"/><stop offset=".4" stop-color="#8affc7"/><stop offset=".83" stop-color="#14bea0"/><stop offset="1" stop-color="#128889"/></radialGradient>
+ <clipPath id="orb21341"><circle cx="105" cy="77" r="46"/></clipPath></defs>
+ <g transform="rotate(-24 105 77)"><ellipse cx="105" cy="77" rx="84" ry="17" stroke="#bdff96" stroke-width="7" fill="none"/>
+ <circle cx="105" cy="77" r="46" fill="url(#glow21341)"/><path clip-path="url(#orb21341)" d="M40 33q67 39 133 4M53 54q42 25 128 5M36 92q51 28 135 2M27 104q91 30 147 3" stroke="white" opacity=".2" stroke-width="6" fill="none"/>
+ <path d="M21 77a84 17 0 0 0 168 0" stroke="#d4ff8e" stroke-width="7" fill="none"/></g>
+ <path fill="#fff" d="M43 21q1 12 12 13-11 1-12 13-1-12-12-13 11-1 12-13M164 91q1 8 9 9-8 1-9 9-1-8-9-9 8-1 9-9"/><circle cx="53" cy="127" r="4" fill="#d4ff90"/><circle cx="147" cy="17" r="5" fill="#8eebdb"/></svg>
       <div class="quota-heading">会员剩余</div>
       <span class="my-countdown" id="memberRemaining"></span>
       <p id="vipExpiry"></p>
@@ -172,7 +158,7 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
   </div>
 </div>
 </section>
-<nav class="nav" aria-label="主导航"><button class="active" data-id="near" aria-current="page" onclick="go('near')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>附近</button><button data-id="discover" onclick="go('discover')"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.2 5.8L8 16l2.2-5.8z"/></svg>发现</button><button data-id="messages" onclick="go('messages')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.9-3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h7"/></svg><span>消息<span id="unreadBadge" hidden></span></span></button><button data-id="me" onclick="go('me')"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1a4.5 4.5 0 0 1 4.5-4.5h5A4.5 4.5 0 0 1 19 19v1"/></svg>我的</button></nav></div><div id="toast" role="status" style="display:none;position:fixed;z-index:3000;bottom:85px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:var(--space-10) var(--space-16);border-radius:var(--radius-control);font-size:var(--text-caption)"></div>
+<nav class="nav" aria-label="主导航"><button class="active" data-id="near" aria-current="page" onclick="go('near')"><span class="nt-nav-symbol"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 5a10 10 0 1 0 10-2.5 M12 4v3 M20 4l-6 6 M12 9a3 3 0 1 0 .1 0"/></svg></span>附近</button><button data-id="discover" onclick="go('discover')"><span class="nt-nav-symbol"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 1-.01 0 M17 7l-3 7-7 3 3-7z"/></svg></span>发现</button><button data-id="messages" onclick="go('messages')"><span class="nt-nav-symbol"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 11.5c0 5.5-4.1 9-9.5 9a11 11 0 0 1-4.4-.9L3 21l1.3-4.9A9 9 0 0 1 2.5 11.5C2.5 6.1 6.8 3 12 3s9.5 3.1 9.5 8.5Z M8.5 11.6h.2m3.2 0h.2m3.2 0h.2"/></svg></span><span>消息<span id="unreadBadge" hidden></span></span></button><button data-id="me" onclick="go('me')"><span class="nt-nav-symbol"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.6a4.6 4.6 0 1 1-.01 0 M3.5 21c0-9.8 17-9.8 17 0"/></svg></span>我的</button></nav></div><div id="toast" role="status" style="display:none;position:fixed;z-index:3000;bottom:85px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:var(--space-10) var(--space-16);border-radius:var(--radius-control);font-size:var(--text-caption)"></div>
 <div class="overlay account-overlay" id="profileSettings" role="dialog" aria-modal="true" aria-labelledby="profileEditorTitle">
   <div class="account-page">
     <div class="account-page-header">

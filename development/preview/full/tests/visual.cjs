@@ -42,10 +42,12 @@ module.exports=async({page,tokens,errors})=>{
     if(main.scrollWidth>main.clientWidth+1)issues.push('ops overflow')
    }
    if(['near','radar','discover','messages','me'].includes(name)){
+    if((boxes.header&&!query('.nt-wordmark')?.clientWidth)||!query('.nav .active .nt-nav-symbol')?.clientWidth)issues.push('missing tab art')
     const nav=[...document.querySelectorAll('.nav button')].map(rect)
     if(nav.length!==4||nav.some(([x,y,w,h])=>x<0||x+w>innerWidth+1||y+h>innerHeight+1||h<48||Math.abs(w-nav[0][2])>1))issues.push('navigation alignment')
    }
    if(name==='near'||name==='radar'){
+    if([...document.querySelectorAll('#ntRangeBox button')].some(el=>el.scrollWidth>el.clientWidth+1))issues.push('distance labels overflow')
     const pull=boxes['#ntPull'],nav=boxes['.nav']
     if(!pull||Math.abs(pull[1]+pull[3]-nav[1])>1)issues.push('drawer / navigation overlap or gap')
     if(boxes['#toast'])issues.push('floating unread notice over radar')
@@ -83,7 +85,31 @@ module.exports=async({page,tokens,errors})=>{
  await p.tap('#ntSizes button[value="30"]')
  await p.waitForFunction(()=>document.querySelectorAll('.nt-dot').length===9)
  await snap('radar')
+ await size(320,640);await snap('radar')
  await tab('discover')
+ await p.tap('#openPost')
+ await p.fill('#postText','今天的晚霞，值得绕远路回宿舍。')
+ // Exercise the image picker and post renderer with local, generated test pixels.
+ const png=await p.evaluate(()=>{
+  const c=document.createElement('canvas');c.width=600;c.height=300
+  const ctx=c.getContext('2d'),sky=ctx.createLinearGradient(0,0,0,235)
+  sky.addColorStop(0,'#5c669c');sky.addColorStop(.65,'#ffae92');sky.addColorStop(1,'#ffdc9e')
+  ctx.fillStyle=sky;ctx.fillRect(0,0,600,300)
+  ctx.fillStyle='#fff9d7';ctx.beginPath();ctx.arc(375,185,38,0,2*Math.PI);ctx.fill()
+  for(let layer=0;layer<3;layer++){
+   ctx.fillStyle=['#94657b','#644e72','#373451'][layer]
+   for(let x=0;x<600;x++)ctx.fillRect(x,190+layer*34+Math.sin(x/76+layer)*32,1,200)
+  }
+  return c.toDataURL().split(',')[1]
+ })
+ await p.setInputFiles('#imageInput',{name:'sunset.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')})
+ await p.waitForSelector('#composer .social-image')
+ await p.tap('#postArea');await p.fill('#areaManual','济南市 · 长清区');await p.tap('#areaUse')
+ await p.waitForSelector('#postAreaLabel:text("长清区")')
+ await p.tap('#postSubmit')
+ await p.waitForSelector('#postFeed .post-actions .post-locality')
+ await p.waitForSelector('#postFeed .social-image')
+ await p.waitForSelector('#toast',{state:'hidden'})
  for(const [width,height] of [[320,640],[390,844],[840,940]]){
   await size(width,height);await snap('discover')
  }

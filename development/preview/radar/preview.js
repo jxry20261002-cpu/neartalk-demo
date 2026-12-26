@@ -1,18 +1,28 @@
 // Lab-only density preview. These IDs never enter data.peers or an RPC.
 let ntDemo=null,ntPriorView=null
-function ntPortrait(i){
- const bg=['#b2ebe0','#f7d4e4','#f9dfad','#bcd8fe','#c7bdf5','#ffc3af'][i%6]
- const hair=['#332c43','#864c3f','#263544','#674838','#58384a'][i%5]
- const top=['#275d9b','#e66557','#007d71','#844fa6','#ee8725','#276574','#dc587f'][i%7]
- const skin=['#ffdab9','#f4bd93','#ffe1c8','#d6936d'][i%4]
- const style=i%3===0?'M13 33Q9 8 32 8T51 34L46 26Q33 25 25 18L17 31Z':i%3===1?'M12 35Q5 7 30 9Q52 3 52 33L47 31L40 21L37 26L22 24L16 34Z':'M13 34Q7 9 28 10Q32 3 44 13Q55 13 50 35L45 25L40 21L31 24L32 19L17 28Z'
- const glasses=i%4===1?'<g fill="none" stroke="#2f3541" stroke-width="1.6"><circle cx="24" cy="33" r="6"/><circle cx="40" cy="33" r="6"/><path d="M30 33h4"/></g>':''
- const art='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path fill="'+bg+'" d="M0 0h64v64H0z"/>'+
- (i%2?'<path fill="'+hair+'" d="M11 53V28a21 21 0 1 1 42 0v25Z"/>':'')+
- '<path fill="'+top+'" d="M7 67Q8 47 32 47T57 67Z"/><path fill="'+skin+'" d="M26 43h12v8q-6 7-12 0Z"/><circle fill="'+skin+'" cx="32" cy="31" r="17"/><path fill="'+hair+'" d="'+style+'"/><g fill="#352839"><ellipse cx="24" cy="33" rx="1.6" ry="2.3"/><ellipse cx="40" cy="33" rx="1.6" ry="2.3"/></g>'+glasses+
- '<path stroke="#a34b4b" d="M29 40q3 3 6 0" stroke-linecap="round" fill="none" stroke-width="1.6"/></svg>'
- return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(art)
+const ntIllustrations=[
+ ['a2eee4','242939','197364'],['ffd095','5f322a','f37756'],['b6d5ff','212434','465e93'],['f5b5c7','352137','fff2ed'],['ffe8aa','24212e','393953'],['c0c2ff','44312f','9971cb'],['d0ecc9','ac522e','558358'],['f9b18c','211e28','283452'],['f0c4e3','292437','be465f'],['90dad9','8a4534','e7ac3b']]
+function ntIllustratedFace(i){
+ const [bg,h,t]=ntIllustrations[i].map(s=>'#'+s), f=[1,3,5,6,8].includes(i), skin=['#ffd4af','#ffdbbf','#eab086','#ffdec3'][i%4],hair=[
+ 'M20 42L15 32 22 20 17 18Q33 16 39 6L40 14Q64 4 74 20L83 20 78 28Q88 35 79 51L70 39 70 48 57 30 58 43 48 36 39 46 40 36 27 45 28 37 21 53Z',
+ 'M18 46Q9 11 45 12T81 51Q66 44 61 27Q52 41 25 43L23 56Z',
+ 'M17 50Q7 21 25 18Q33 5 54 12L63 7 65 12 79 11 76 17Q88 26 79 53L74 37 57 33 52 25Q43 39 28 39L22 53Z',
+ 'M18 49Q11 12 48 11T82 47L73 53 68 37 64 44 54 43 48 31 48 43 29 44 26 36 22 54Z'
+ ][i%4]
+ return `<svg xmlns="http://www.w3.org/2000/svg" class="portrait" viewBox="0 0 100 100" aria-hidden="true"><path fill="${bg}" d="M0 0h100v100H0z"/><circle cx="27" cy="25" r="48" fill="#fff" opacity=".18"/><g transform="rotate(${[-5,-10,8,6,-6,7][i%6]} 50 50)">
+ ${f?`<path fill="${h}" d="M6 85C24 68-2 8 48 9S76 63 96 84Q62 96 6 85"/>${i===1||i===6?`<circle cx="30" cy="16" r="14" fill="${h}"/><path d="M17 24Q30 13 40 19" stroke="#fff2b7" stroke-width="5" fill="none"/>`:''}`:''}
+ <path fill="${t}" d="M4 110Q10 74 41 74H59Q92 75 97 111"/><path fill="#fff" opacity=".74" d="M29 78Q50 69 71 78L59 91 50 84 41 91Z"/>
+ <rect x="41" y="61" rx="8" width="18" height="22" fill="${skin}"/><path fill="#c86b56" opacity=".55" d="M41 74q11 10 18 0V64H41Z"/>
+ <g fill="${skin}"><circle cx="21" cy="54" r="7"/><circle cx="79" cy="54" r="7"/><rect x="22" y="19" width="56" height="56" rx="25"/></g>
+ <path fill="${h}" d="${hair}"/><path fill="none" stroke="#fff" opacity=".13" stroke-linecap="round" stroke-width="4" d="M29 26Q38 18 48 19"/>
+ <g fill="#ec8365" opacity=".5"><ellipse cx="32" cy="58" rx="6" ry="3"/><ellipse cx="68" cy="58" rx="6" ry="3"/></g>
+ <g fill="#271d28">${[1,7,8].includes(i)?'<path d="M32 52q5-8 10 0m16 0q5-8 10 0" stroke="#312331" fill="none" stroke-width="3" stroke-linecap="round"/>':'<ellipse cx="37" cy="51" rx="2.6" ry="3.8"/><ellipse cx="63" cy="51" rx="2.6" ry="3.8"/>'}</g>
+ <path d="M44 61Q50 66 56 61${i%3?'Q51 74 44 61':''}" stroke="#8d433d" fill="${i%3?'#c56050':'none'}" stroke-linecap="round" stroke-width="2"/>
+ ${[2,5,9].includes(i)?'<g fill="none" stroke="#34293a" stroke-width="2.5"><circle cx="36" cy="52" r="10"/><circle cx="64" cy="52" r="10"/><path d="M46 51h8M26 51l-7-3m55 3 7-3"/></g>':''}
+ ${[0,3,7].includes(i)?'<path d="M16 47C10-5 90-5 84 47" fill="none" stroke="#fff" stroke-width="6"/><g fill="#f8fffd" stroke="#65758c" stroke-width="1.4"><rect x="9" y="41" width="13" height="23" rx="6"/><rect x="78" y="41" width="13" height="23" rx="6"/></g>':''}
+ ${[4,8].includes(i)?`<path d="M20 35Q18 7 50 7Q81 7 80 35Z" fill="${i===4?'#ea632e':'#e24965'}"/><rect x="15" y="29" width="69" height="12" rx="5" fill="${i===4?'#ff804d':'#f76a85'}"/><rect x="43" y="31" width="14" height="7" rx="1" fill="white"/>`:''}</g></svg>`
 }
+function ntPortrait(i){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ntIllustratedFace([0,1,2,3,4,5,7,6,9,8][i%10]))}
 function ntPreviewSize(n){
  if(!data||activeTab!=='near')return
  if(n&&!ntDemo)ntPriorView=[ntZoom,ntX,ntY,ntPhase,ntStart,ntPicked,$('nearOnline').value,$('nearGender').value]
