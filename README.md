@@ -8,7 +8,7 @@
 
 | 分支 | 最新提交 | 隔离开发验证 | 内测部署任务 |
 |---|---|---|---|
-| main | [`f58311c8`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/f58311c82b89e18de4bb7b4ac20d98d25b9e2e4d) | [进行中](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51973808253) | 不适用 |
+| main | [`f58311c8`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/f58311c82b89e18de4bb7b4ac20d98d25b9e2e4d) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51973808253) | 不适用 |
 | ntlab03 | [`d191bebc`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/d191bebc634551e6f679a035eff435ffd3838a7d) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51948317768) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51948317738) |
 
 ## main 最近变更
