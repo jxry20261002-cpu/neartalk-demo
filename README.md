@@ -9,7 +9,7 @@
 | 分支 | 最新提交 | 隔离开发验证 | 内测部署任务 |
 |---|---|---|---|
 | main | [`a64a8cce`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/a64a8cced7c47a8deaf4b0ea60d1900abe90fecd) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51918974963) | 不适用 |
-| ntlab03 | [`22c8975b`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/22c8975bce0016878fd249550d2b19277c790bfa) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51918437396) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51918437398) |
+| ntlab03 | [`5dafa219`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/5dafa21934f031d9114e817cb1d1124b394c97fb) | [进行中](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51927436787) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51927436990) |
 
 ## main 最近变更
 
@@ -28,6 +28,7 @@
 
 | 提交日期 | 代码差异 | 涉及范围 |
 |---|---|---|
+| 2026-12-26 | [`5dafa219`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/5dafa21934f031d9114e817cb1d1124b394c97fb) | 内测服务 |
 | 2026-12-26 | [`22c8975b`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/22c8975bce0016878fd249550d2b19277c790bfa) | 更新包 |
 | 2026-12-26 | [`3c0a34d4`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/3c0a34d44766fd065c1623cbac4b382c71641b08) | 其他、内测服务、自动化 |
 | 2026-12-26 | [`6257cbad`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/6257cbad834af9665db045ccdb336fe13cf6a71e) | 更新包 |
@@ -35,4 +36,3 @@
 | 2026-12-26 | [`86ee255e`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/86ee255e40a445fb9c23f0dd36df1a431e06cd6b) | 内测服务 |
 | 2026-12-26 | [`cd9578b0`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/cd9578b08efb998c20e8b4da87a3611eee7039bd) | 内测服务 |
 | 2026-12-26 | [`08756e14`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/08756e1416ef3b02d212e8e75d31bba50bc6c307) | 内测服务 |
-| 2026-12-26 | [`1b13b4e0`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/1b13b4e032a4254e319608d03737e1970d88be9a) | 内测服务 |
