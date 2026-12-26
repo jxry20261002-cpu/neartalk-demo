@@ -1,0 +1,38 @@
+'use strict'
+const assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite')
+const {create}=require('./inspection.cjs'),db=new DatabaseSync(':memory:')
+let now=Date.UTC(2026,0,1)
+const ok=()=>({mem:89.9,disk:84.9,storage:[{key:'room_media',used:79,cap:100}],posts:799,users:159})
+const hot=()=>({mem:90,disk:85,storage:[{key:'room_media',used:80,cap:100}],posts:800,users:160})
+const m=create(db)
+assert(!m.ready(now))
+m.inspect(now,ok)
+assert(m.ready(now))
+assert(!m.ready(now+150000))
+assert.deepEqual(m.report(now).history,[])
+for(let t=0;t<2;t++){
+ now+=60000
+ for(let n=0;n<12;n++)m.observe(85,85,{state:'ok',warning:n===3})
+ m.failure()
+ m.inspect(now,hot)
+ const r=m.report(now)
+ assert.equal(r.active.length,9)
+ assert(r.active.some(x=>x.includes('群聊图片')))
+ assert(r.history.every(h=>h.hits===t+1))
+}
+now+=60000
+m.inspect(now,ok)
+assert.deepEqual(m.report(now).active,[])
+assert.equal(create(db).report(now).history.length,9)
+for(let n=0;n<12;n++)m.observe(n===1?100:0,20,{state:'missing'})
+m.inspect(now,ok)
+assert.deepEqual(m.report(now).active,['网卡采样不可用'])
+m.inspect(now,()=>{throw Error('sensitive fixture')})
+assert(!m.ready(now))
+assert(!JSON.stringify(m.report(now)).includes('sensitive'))
+now+=168*3600000
+m.inspect(now,ok)
+assert(m.ready(now))
+assert.equal(db.prepare('SELECT COUNT(*) n FROM inspection_hour').get().n,0)
+db.close()
+console.log('PASS sampler thresholds, transient spikes, stale heartbeat, recovery, privacy, restart and expiry')
