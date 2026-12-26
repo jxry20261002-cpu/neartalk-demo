@@ -102,6 +102,26 @@ module.exports=async({page,tokens,errors})=>{
  await tab('me')
  for(const [width,height] of [[320,640],[390,844]]){
   await size(width,height);await snap('me')
+  // A tap between the identity and the right edge must not open the sheet.
+  const row=await p.locator('#myProfile').boundingBox()
+  await p.touchscreen.tap(row.x+row.width-6,row.y+row.height-8)
+  assert.equal(await p.isVisible('#profileSheet'),false,'profile opened from whitespace')
+  for(const target of ['#myName','#myTier','#ntNumber','#myStats']){
+   await p.tap(target)
+   assert.equal(await p.isVisible('#profileSheet'),false,'profile opened from '+target)
+  }
+  const face=p.getByRole('button',{name:'查看个人主页',exact:true})
+  assert.equal(await face.getAttribute('id'),'myFace')
+  await face.tap()
+  await p.waitForSelector('#profileSheet.show .profile-top')
+  await snap('self-profile')
+  await p.tap('#profileSheet .sheettop button')
+  await p.waitForSelector('#profileSheet',{state:'hidden'})
+  await p.tap('#editMyProfile')
+  await p.waitForSelector('#profileSettings.show')
+  assert.equal(await p.isVisible('#profileSheet'),false)
+  await p.tap('#closeMyProfile')
+  await p.waitForSelector('#profileSettings',{state:'hidden'})
  }
  await p.tap('#opsLaunch')
  await p.waitForSelector('#ntOps h1')

@@ -277,7 +277,7 @@ window.openSocialProfile=async id=>{
  drawProfile(r.profile)
  await loadProfile()
 }
-get('myProfile').onclick=()=>data&&openSocialProfile(data.me.id)
+get('myFace').onclick=()=>data&&openSocialProfile(data.me.id)
 function renderComments(r){
  if(commentPost!==r.post.id)return
  currentComments=r;get('commentTitle').textContent='评论 · '+r.post.comments

@@ -84,14 +84,14 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 <section class="page" id="me">
 <div class="my-dashboard">
   <div class="my-identity">
-    <button type="button" id="myProfile" aria-label="查看个人主页">
-      <span id="myFace" class="avatar"></span>
+    <div id="myProfile">
+      <button type="button" id="myFace" class="avatar" aria-label="查看个人主页"></button>
       <span class="identity-name">
-        <b id="myName"></b><span aria-hidden="true">›</span><span id="myTier"></span>
+        <b id="myName"></b><span id="myTier"></span>
       </span>
       <span id="profileBio" hidden></span>
       <span class="my-stats" id="myStats" hidden><b id="myFollowing">—</b> 关注 <i></i> <b id="myFollowers">—</b> 粉丝</span>
-    </button>
+    </div>
     <div class="interest-list" id="myTags" hidden></div>
     <button type="button" id="editMyProfile" class="my-edit-button">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 3a2.9 2.9 0 0 1 4 4L8 20l-5 1 1-5ZM15 5l4 4M14 21h7"/></svg>编辑资料

@@ -657,6 +657,13 @@ body { background: var(--canvas); padding: 0; }
   font: inherit;
 }
 #myFace {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   grid-row: 1/4;
   width: 76px;
   height: 76px;
