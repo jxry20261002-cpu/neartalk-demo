@@ -210,7 +210,7 @@ function mount(host,bridge,close,demo=false){
    inspection()+box('业务容量',(data.slots==null?'':meter('账号编号',100*data.slots/(data.memberLimit||200),data.slots+' / '+(data.memberLimit||200)+' ·'))+meter('可见动态',c.posts/10,c.posts+' / 1000 ·')+storage.map(x=>meter(x.name,Math.round(100*x.used/x.cap),size(x.used)+' / '+size(x.cap)+' ·')+
     '<small>'+(x.retained?'隐藏保留 '+size(x.retained)+' · ':'')+
     (x.weekGrowth==null?'近 7 天数据积累中':'7 天净变化 '+(x.weekGrowth<0?'−':'+')+size(Math.abs(x.weekGrowth)))+
-    (x.daysLeft!=null?' · 预计可用 '+x.daysLeft+' 天':'')+'</small>').join('')+'<small>主机数据由服务进程采样，不含云账单、云快照和公网带宽计费。</small>')+'</div>'
+    (x.daysLeft!=null?' · 预计可用 '+x.daysLeft+' 天':'')+'</small>').join('')+'<br><small>主机数据由服务进程采样，不含云账单、云快照和公网带宽计费。</small>')+'</div>'
   return '<div class="grid">'+box('当前内测通道',row('发布版本',versionLabel()+' · '+meta.code)+row('安装包',size(meta.size))+row('状态',tag(meta.prestage?'准备中':'可检查更新'))+'<p>'+esc(meta.notes)+'</p>')+
   box('更新覆盖',meter('已上报新版',users?Math.round(meta.updated*100/users):null,meta.updated+' / '+users+' ·')+row('近一小时下载请求成功',t.downloads)+row('传输量',size(t.bytes))+'<small>按最近上报版本统计。下载包含续传，不能视为安装成功。发布仍走现有签名和验证流程。</small>')+'</div>'+box('版本分布',row(versionLabel(),meta.updated)+row('早期双群版本',items.filter(m=>m.build===70).length)+row('未上报 / 未识别',items.filter(m=>!m.build).length))
  }
