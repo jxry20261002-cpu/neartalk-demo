@@ -1,1 +1,1 @@
-{"format":2,"code":96,"abi":"arm64-v8a","size":214182,"wire":214210,"sha256":"f85667b67544c934c47ec43e63bd1bef298f257541010c7700bcb74486a76bf2","digest":"9b384edc26d54f290e6e3ee32dbbb9af4d6afc497f20ff895a549c7381eb3974","notes":"内测 0.9.64 · 优化菜单收起、图片预览和返回操作，保护聊天、评论与动态草稿。"}
+{"format":2,"code":97,"abi":"arm64-v8a","size":214182,"wire":214210,"sha256":"1dc04abcd58e7b6a791e3002a2148553133449d10acae0cbe584ce364b34dd26","digest":"bb2cd8eea3b860771cd05ce966b13e09db1e2871521c471efc8260cd253d6214","notes":"内测 0.9.65 · 附近雷达新增在线统计与大致方位，优化动态发布、地点填写和评论输入体验。"}
