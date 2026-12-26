@@ -603,7 +603,7 @@ function admin(id,x,peer){
 // One short-lived acknowledgement per authenticated member. Cache only IDs
 // and digests, never messages, coordinates, photos or bearer tokens.
 const baselines=new Map()
-const hasRoomPhotos=build=>build===83||build===84||build===85||build===86||build===87
+const hasRoomPhotos=build=>build===83||build===84||build===85||build===86||build===87||build===88
 const hasDelta=build=>build===75||build===76||build===82||hasRoomPhotos(build)
 function syncPeers(x,id,session,out,now){
  const previous=baselines.get(id)
