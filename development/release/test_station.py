@@ -1,5 +1,5 @@
 """Local throwaway APK with a distinct, non-NearTalk package. No network, no real credentials."""
-import os, subprocess, tempfile, zipfile, unittest, shutil
+import os, tempfile, unittest
 from pathlib import Path as P
 from unittest.mock import patch
 from cryptography.exceptions import InvalidTag

@@ -13,6 +13,7 @@ test -s "$service/lab/release.cjs"
 echo '::group::Android build and Java update checks'
 bash build-ci.sh "$work/android"
 /usr/bin/python3 -B release/test_station.py
+/usr/bin/python3 -B release/test_private.py
 node preview/full/tests/notification-icons.cjs "$work/android/verify.apk" "${NT_VISUAL_DIR:-build/visual}"
 echo '::endgroup::'
 assets=$work/android/apk/assets

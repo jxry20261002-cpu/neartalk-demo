@@ -1,5 +1,5 @@
 """NearTalk offline signing station. All inputs are files, no release or deploy API."""
-import base64, hashlib, io, json, os, re, subprocess, sys, tempfile, zipfile
+import hashlib, io, os, re, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization as ser

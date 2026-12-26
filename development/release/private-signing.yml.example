@@ -1,0 +1,50 @@
+name: NearTalk private 92 (no distribution)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: neartalk-private-92
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.repository == 'jxry20261002-cpu/neartalk-signing' && github.ref == 'refs/heads/main' && github.event.repository.private == true
+    runs-on: ubuntu-24.04
+    environment: android-signing
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify system tools before signing
+        run: |
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          /usr/bin/python3 -c 'import cryptography; assert int(cryptography.__version__.split(".")[0]) >= 42'
+      - name: Sign reviewed candidate and encrypt verified output
+        env:
+          NT_VISIBILITY: "${{ github.event.repository.visibility }}"
+          NT92_OUTPUT: "${{ secrets.NT92_OUTPUT }}"
+          NT92_KEY: "${{ secrets.NT92_KEY }}"
+          NT92_0: "${{ secrets.NT92_0 }}"
+          NT92_1: "${{ secrets.NT92_1 }}"
+          NT92_2: "${{ secrets.NT92_2 }}"
+          NT92_3: "${{ secrets.NT92_3 }}"
+          NT92_4: "${{ secrets.NT92_4 }}"
+          NT92_5: "${{ secrets.NT92_5 }}"
+          NT92_6: "${{ secrets.NT92_6 }}"
+          NT92_7: "${{ secrets.NT92_7 }}"
+          NT92_8: "${{ secrets.NT92_8 }}"
+          NT92_9: "${{ secrets.NT92_9 }}"
+          NT92_10: "${{ secrets.NT92_10 }}"
+          NT92_11: "${{ secrets.NT92_11 }}"
+          NT92_12: "${{ secrets.NT92_12 }}"
+          NT92_13: "${{ secrets.NT92_13 }}"
+          NT92_14: "${{ secrets.NT92_14 }}"
+          NT92_15: "${{ secrets.NT92_15 }}"
+        run: /usr/bin/python3 -B private_ci.py hosted
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: encrypted-92
+          path: "${{ runner.temp }}/result.ntsealed"
+          retention-days: 1
+          if-no-files-found: error
