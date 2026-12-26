@@ -1,6 +1,6 @@
 'use strict'
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
-module.exports=async({page,tokens,errors})=>{
+module.exports=async({page,tokens,errors,db})=>{
  const out=process.env.NT_VISUAL_DIR, report=[],failures=[]
  const p=await page(tokens[0],390)
  const size=async(width,height)=>{
@@ -161,7 +161,13 @@ module.exports=async({page,tokens,errors})=>{
  for(const [width,height] of [[320,640],[390,844],[760,960],[761,960],[768,960],[1080,960],[1081,960],[1440,960]]){
   await size(width,height);await snap('ops')
  }
+ await size(390,844)
+ await p.tap('#ntOps [data-act="tab"][data-key="5"]')
+ await p.waitForSelector('#ntOps :text("业务容量")')
+ await p.locator('#ntOps :text("业务容量")').first().scrollIntoViewIfNeeded()
+ await snap('storage')
  await p.close()
+ await require('./reliability.cjs')({page,tokens,db,out,report})
  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({report,failures},null,2))
  console.log('Rendered',report.length,'screens:',out)
  assert.deepEqual(errors,[])

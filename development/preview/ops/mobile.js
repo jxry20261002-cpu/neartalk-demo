@@ -28,17 +28,30 @@ window.updateFull=d=>{
  $('opsLaunch').hidden=!d.me.admin
  if(!d.me.admin)leave()
  $('exitRequest').hidden=!!d.me.admin
- show('exitRequest',d.exit==='pending'?'撤销注销申请':d.exit==='review'?'注销申请核验中':'申请注销账号')
+ const labels={pending:'撤销注销申请',review:'注销核验中',approved:'核验通过 · 确认注销',rejected:'申请已退回 · 重新申请'}
+ show('exitRequest',labels[d.exit]||'申请注销账号')
  $('exitRequest').disabled=d.exit==='review'
+ $('exitCancel').hidden=d.me.admin||!['review','approved'].includes(d.exit)
 }
-$('exitRequest').onclick=async()=>{
- const cancel=data.exit==='pending'
- if(!confirm(cancel?'撤销本次申请？':'提交后由组织者人工核验，再联系你确认数据删除范围。提交申请不会立刻删除账号，核验前可撤销。'))return
+async function requestExit(cancel){
+ const approved=!cancel&&data.exit==='approved',opened=data.exitOpened
+ const number=data.me.number
+ if(approved){
+  if(!confirm('最终确认后账号将无法登录，公开资料将匿名化，动态和评论会隐藏。历史通信、举报和必要审计记录按规则保留。确认注销 '+number+'？'))return
+  if(prompt('输入本人完整 NT 号以确认注销')!==number)return toast('号码未确认，账号未注销')
+ }else if(!confirm(cancel?'撤销本次注销申请？':'提交后由组织者核验。最终确认前可撤销，提交申请不会注销账号。'))return
  try{
   await waitIdle()
+  if(approved){
+   const r=await rpc('confirmExit',{opened,number})
+   if(r.closed){localStorage.removeItem(pref());location.reload()}
+   return
+  }
   const r=await rpc('exitRequest',{cancel})
   data.exit=r.exit;window.updateFull(data)
-  toast(cancel?'已撤销':'已提交管理员核验')
+  toast(r.exit==='cancelled'?'已撤销':'已提交管理员核验')
  }catch{toast('提交未确认，请刷新后核对状态')}
 }
+$('exitRequest').onclick=()=>requestExit(data.exit==='pending')
+$('exitCancel').onclick=()=>requestExit(true)
 })()

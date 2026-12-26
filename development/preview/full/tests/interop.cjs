@@ -1,7 +1,7 @@
 // Run against the disposable SQLite server created by full/check.cjs.
 const assert=require('node:assert/strict'),fs=require('node:fs')
 module.exports=async({browser,ca,errors,tokens,page})=>{
- const oldPage=require('./page.cjs')({browser,ca,errors,assets:process.env.NT_PREVIOUS_ASSETS,build:87})
+ const oldPage=require('./page.cjs')({browser,ca,errors,assets:process.env.NT_PREVIOUS_ASSETS,build:88})
  const current=await page(tokens[0],390),legacy=await oldPage(tokens[1],360)
  async function inbox(p){
   await p.tap('.nav [data-id="messages"]')
@@ -41,7 +41,18 @@ module.exports=async({browser,ca,errors,tokens,page})=>{
  const upgraded=await page(tokens[1],360)
  await inbox(upgraded)
  await upgraded.waitForSelector('#thread :text("新端回复")')
+ await upgraded.waitForFunction(()=>!pending&&!requesting)
+ await upgraded.evaluate(()=>{
+  const original=NearLink.connectPair
+  NearLink.connectPair=(id,code,body)=>{
+   if(JSON.parse(body).op!=='voice')return original(id,code,body)
+   NearLink.connectPair=original
+   setTimeout(()=>ntReply(id,btoa('503'),Date.now()),50)
+  }
+ })
+ await upgraded.locator('#thread .voice-play').last().tap()
+ await upgraded.waitForSelector('#thread .voice-play[aria-label*="点击重试"]')
  await replay(upgraded)
  assert.deepEqual(errors,[])
- console.log('PASS mixed 87/88 sessions, text, full 30s AAC playback before and after simulated UI upgrade')
+ console.log('PASS mixed 88/92 sessions, text, full 30s AAC playback before and after simulated UI upgrade')
 }

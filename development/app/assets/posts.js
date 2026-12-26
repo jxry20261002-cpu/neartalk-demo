@@ -22,6 +22,18 @@ function putPhoto(id,jpeg){
  cache.delete(id);cache.set(id,'data:image/jpeg;base64,'+jpeg);failed.delete(id)
  while(cache.size>18)cache.delete(cache.keys().next().value)
 }
+function cacheSize(){
+ const bytes=items=>items.reduce((n,src)=>n+Math.max(0,src.length-src.indexOf(',')-1)*.75,0)
+ const dm=bytes([...chatImages.values()].map(v=>v.src)),feed=bytes([...cache.values()])
+ get('cacheSize').textContent='私聊约 '+Math.ceil(dm/1024)+' KB · 动态约 '+Math.ceil(feed/1024)+' KB'
+}
+get('mediaSettings').ontoggle=cacheSize
+get('clearMedia').onclick=()=>{
+ if(pending||requesting)return toast('正在同步，请稍后重试')
+ stopVoicePlayback();chatImages.clear();cache.clear();failed.clear();pendingImages.clear()
+ get('largeChatImage').removeAttribute('src')
+ threadKey='';redraw();renderChat();cacheSize();toast('已清理，浏览时将按需加载')
+}
 function preview(src){get('largeChatImage').src=src;get('chatImageSheet').classList.add('show')}
 function redraw(){
  if(get('discover').classList.contains('active'))drawFeed()
@@ -282,6 +294,19 @@ function renderComments(r){
  if(commentPost!==r.post.id)return
  currentComments=r;get('commentTitle').textContent='评论 · '+r.post.comments
  const box=get('commentList');box.replaceChildren()
+ if(r.hasEarlier&&r.comments.length){
+  const more=btn('查看更早评论',async()=>{
+   more.disabled=true
+   const page=await api('comments',{postId:r.post.id,before:r.comments[0].id})
+   more.disabled=false
+   if(!page?.post||currentComments!==r||commentPost!==r.post.id||!more.isConnected)return
+   const scroller=box.scrollHeight>box.clientHeight?box:box.closest('.sheet')
+   const previous=scroller.scrollHeight,top=scroller.scrollTop
+   renderComments({...page,comments:[...page.comments,...r.comments]})
+   scroller.scrollTop=top+scroller.scrollHeight-previous
+  },'btn earlier-comments')
+  box.append(more)
+ }
  if(!r.comments.length)box.append(make('div','feed-empty','还没有评论'))
  for(const c of r.comments){
   if(!permitted(c.author.id))continue

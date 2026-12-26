@@ -11,7 +11,12 @@ const ca=fs.readFileSync('cert.pem'),db=new DatabaseSync('db/devices.sqlite')
 db.exec('PRAGMA busy_timeout=5000')
 db.exec('CREATE TABLE users(id INTEGER PRIMARY KEY,name TEXT UNIQUE,session TEXT UNIQUE,expires INTEGER,used INTEGER DEFAULT 0,day INTEGER,mute INTEGER DEFAULT 0);CREATE TABLE msgs(seq INTEGER PRIMARY KEY AUTOINCREMENT,id INTEGER,peer INTEGER,text TEXT,time INTEGER,report INTEGER DEFAULT 0)')
 const tokens=[1,2].map(()=>c.randomBytes(32).toString('hex'))
-tokens.forEach((t,i)=>db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?,0)').run(i+1,['陈遥','林夏'][i],c.createHash('sha256').update(t).digest('hex'),Date.now()+86400000,180000,Math.floor((Date.now()+28800000)/86400000)))
+const online=Number(process.env.NT_LOCAL_ONLINE||0)
+if(online){
+ assert([20,50,100,200].includes(online))
+ while(tokens.length<online)tokens.push(c.randomBytes(32).toString('hex'))
+}
+tokens.forEach((t,i)=>db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?,0)').run(i+1,['陈遥','林夏'][i]||'test'+i,c.createHash('sha256').update(t).digest('hex'),Date.now()+86400000,180000,Math.floor((Date.now()+28800000)/86400000)))
 db.prepare("INSERT INTO msgs(id,peer,text,time) VALUES(1,2,'历史私聊',?),(2,0,'历史群聊',?)").run(Date.now(),Date.now())
 const manifest=path.join(path.dirname(release),'large.json')
 if(fs.existsSync(manifest)){
@@ -32,10 +37,12 @@ const errors=[]
   if(i===99)throw Error('Isolated service startup timeout')
   await new Promise(resolve=>setTimeout(resolve,150))
  }
+ if(online)return await require('./tests/online.cjs')({ca,tokens})
  if(process.env.NT_RECOVERY_ONLY==='1')return await require('./tests/recovery.cjs')({ca,tokens,proc})
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',args:['--no-sandbox']})
  const page=require('./tests/page.cjs')({browser,assets,ca,errors})
- if(process.env.NT_VISUAL_ONLY==='1')return await require('./tests/visual.cjs')({page,tokens,errors})
+ if(process.env.NT_VISUAL_ONLY==='1')return await require('./tests/visual.cjs')({page,tokens,errors,db})
+ if(process.env.NT_EXTRA_RECOVERY==='1')return await require('./tests/recovery-extra.cjs')({page,tokens,errors})
  if(process.env.NT_PREVIOUS_ASSETS)return await require('./tests/interop.cjs')({browser,ca,errors,tokens,page})
  const a=await page(tokens[0],390),b=await page(tokens[1],360)
  assert(await a.evaluate(()=>data.quota.left<=3420&&data.quota.left>=3400))

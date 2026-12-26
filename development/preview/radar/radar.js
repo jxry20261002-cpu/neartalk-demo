@@ -81,7 +81,7 @@ function ntRadarDraw(){
  const peers=ntPeers(),sharing=!!ntDemo||geoSharing(),waiting=!ntDemo&&sharing&&!data.cell
  $('ntCenter').dataset.ring=ntRing(data.me.gender)
  paintFace($('ntSelf'),data.me)
- const key=JSON.stringify([ntStart,ntPhase,ntRadius(),peers.map(p=>[p.id,p.name,p.range,p.rev,p.online,p.gender])])
+ const key=JSON.stringify([ntStart,ntPhase,ntRadius(),peers.map(p=>[p.id,p.name,p.range,p.rev,photos.has(p.id),p.online,p.gender])])
  if(ntLayoutKey!==key){
   ntLayoutKey=key
   const slots=ntPositions(peers)
@@ -119,7 +119,7 @@ function ntRadarDraw(){
  else $('ntPickedName').hidden=true
  $('ntContact').hidden=!p;$('ntQuiet').hidden=!!p
  $('ntField').classList.toggle('quiet',!sharing||!ntDemo&&ntExpired)
- show('ntTotal',ntDemo?'模拟 · '+peers.length+'人':!sharing?(data.cell?'停展待确认':'展示已关闭'):waiting?'等待定位':ntExpired?'连接中断':'附近 '+peers.filter(q=>q.online).length+' 人在线')
+ show('ntTotal',ntDemo?'模拟 · '+peers.length+'人':!sharing?(data.cell?'停展待确认':'展示已关闭'):ntExpired?'连接中断':waiting?'等待定位':'附近 '+peers.filter(q=>q.online).length+' 人在线')
  if(p){
   $('ntMini').dataset.ring=ntRing(p.gender)
   paintFace($('ntMini'),p,p.portrait)
@@ -133,8 +133,8 @@ function ntRadarDraw(){
   (localStorage.getItem(ntOldPref())==='on'?
     ['请重新确认附近展示','离线后，距离档位最多展示 1 小时','查看说明',toggleGeo]:
     ['看看谁在附近','开启后，附近成员也能看到你的距离档位','开启展示',toggleGeo]):
-  waiting?['等待大致位置','请确认系统定位已开启','重新定位',()=>{if(!locating)locateForSharing()}]:
-  !ntDemo&&ntExpired?['正在恢复连接','暂时收不到附近成员的信息','重试',()=>sync()]:
+  !ntDemo&&ntExpired?['正在恢复连接','暂时收不到附近成员的信息','重试',()=>{if(!pending&&!requesting)void sync()}]:
+  waiting?['等待大致位置','请检查定位开关和应用权限','重新定位',()=>{if(!locating)locateForSharing()}]:
   filtered?['这个范围还没有人','试试扩大范围或清除筛选','查看全部',()=>{
    $('nearOnline').value=$('nearGender').value='all';ntZoomTo(1);renderNearby(data);ntRadarDraw()
   }]:['附近暂时很安静','也可以逛逛大家的动态','去发现',()=>go('discover')]

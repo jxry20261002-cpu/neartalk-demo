@@ -360,7 +360,7 @@ function manage(command,args={}){
    decide(card,'完成处理','done',opts)
   }
   if(window.ntCampus)el(people,'small','禁言仅限当前群。会员、暂停账号和动态举报适用于整个账号。')
-  el(people,'h3','内测成员 · '+r.people.length+' / 200')
+  el(people,'h3','内测成员 · '+r.people.length+' / '+(r.memberLimit||200))
   for(const m of r.people){
    const card=el(people,'article',''),opts={uid:m.id}
    el(card,'div',m.name+' · NT'+(100000+m.id)+(m.vip?' · 会员':''))
@@ -392,6 +392,7 @@ function refresh(attempt=0){
 }
 window.streamEvent=event=>{
  streamReady=event.type!=='down'
+ if(event.type==='ready'||!streamReady)window.ntNotifyStatus?.()
  if(!streamReady){cancelRead();return}
  if(event.type==='ready'){
   ntRoomChanged()
@@ -404,7 +405,7 @@ window.streamEvent=event=>{
   // their next scheduled foreground read instead of polling per event.
   ntRoomChanged()
   if(screen==='ntRoom'&&peer===(roomId===2?-1:0))queueRead(70)
- }else queueRead(70)
+ }else{ntRoomChanged();queueRead(70)}
 }
 window.addEventListener('pageshow',diagnostic)
 const oldStatus=window.ntNotifyStatus
@@ -425,3 +426,5 @@ setInterval(()=>{if(screen==='ntRoom')room()},4500)
  for(const el of fields)watch.observe(el,{attributes:true,attributeFilter:['hidden','class']})
  window.ntScreenPrivacy()
 })()
+
+window.ntSessionCheck=()=>{if(foreground&&!document.hidden&&!pending&&!requesting)void sync()}

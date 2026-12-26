@@ -1,4 +1,7 @@
 package app.neartalk.lab04;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.webkit.*;
 import android.os.Bundle;
 import com.neovisionaries.ws.client.*;
@@ -236,7 +239,7 @@ public class Main extends android.app.Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.56");
+  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.60");
   web.addJavascriptInterface(new Geo(),"Geo");
   web.addJavascriptInterface(new VoiceBridge(),"NativeVoice");
   web.addJavascriptInterface(new NoticeBridge(),"NativeNotice");
@@ -318,7 +321,22 @@ public class Main extends android.app.Activity {
  static Main visible;
  static ReceiverService receiver;
  static final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
- static int icon(Context c){return c.getResources().getIdentifier("ic_notify","drawable",c.getPackageName());}
+ // Small icons are alpha-only. Rasterize the actual adaptive launcher icon once
+ // for notification panels that display a full-colour bitmap instead.
+ private static Bitmap notificationLogo;
+ static Notification.Builder notification(Context c,String channel){
+  int small=c.getResources().getIdentifier("ic_notify","drawable",c.getPackageName());
+  if(notificationLogo==null){
+   Drawable launcher=c.getDrawable(c.getApplicationInfo().icon);
+   int size=Math.min(256,Math.round(64*c.getResources().getDisplayMetrics().density));
+   Bitmap logo=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+   launcher.setBounds(0,0,size,size);
+   launcher.draw(new Canvas(logo));
+   notificationLogo=logo;
+  }
+  return new Notification.Builder(c,channel).setSmallIcon(small)
+   .setColor(0xff125b4c).setLargeIcon(notificationLogo);
+ }
  static PendingIntent open(Context c,int from){
   Intent i=new Intent(c,Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
   if(from>=0)i.putExtra("conversation",from);
@@ -343,9 +361,10 @@ public class Main extends android.app.Activity {
   public int onStartCommand(Intent i,int f,int id){
    channels(this);
    PendingIntent stop=PendingIntent.getService(this,99,new Intent(this,ReceiverService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
-   Notification n=new Notification.Builder(this,LINK).setSmallIcon(icon(this)).setContentTitle("NearTalk · 后台接收已开启")
+   Notification n=notification(this,LINK).setOnlyAlertOnce(true).setContentTitle("NearTalk · 后台接收已开启")
     .setContentText("聊天计时仅在前台进行").setContentIntent(open(this,-1)).setOngoing(true)
     .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,"停止后台接收",stop).build()).build();
+   // Refresh in place on service restart after upgrade. Keep the channel and stop action.
    startForeground(STATUS,n);
    android.content.SharedPreferences p=getSharedPreferences("device",MODE_PRIVATE);
    if(i!=null&&"stop".equals(i.getAction()))p.edit().putBoolean("background",false).apply();
@@ -373,7 +392,7 @@ public class Main extends android.app.Activity {
    String session=context.getSharedPreferences("device",0).getString("session",null);
    if(session==null)return;
    try{
-    socket=client.createSocket("wss://"+HOST+":18443/events").addHeader("X-NearTalk-Rooms","2").addHeader("X-NearTalk-Unread","1").addHeader("Authorization","Bearer "+session)
+    socket=client.createSocket("wss://"+HOST+":18443/events").addHeader("X-NearTalk-Rooms","2").addHeader("X-NearTalk-Unread","1").addHeader("X-NearTalk-MaxPeer","500").addHeader("Authorization","Bearer "+session)
      .setPingInterval(18000).addListener(new WebSocketAdapter(){
      public void onTextMessage(WebSocket s,String msg){
       handler.post(()->{
@@ -388,7 +407,10 @@ public class Main extends android.app.Activity {
       });
      }
      public void onDisconnected(WebSocket s,WebSocketFrame a,WebSocketFrame b,boolean remote){handler.post(()->lost(s,false));}
-     public void onConnectError(WebSocket s,WebSocketException e){handler.post(()->lost(s,false));}
+     public void onConnectError(WebSocket s,WebSocketException e){
+      StatusLine status=e instanceof OpeningHandshakeException?((OpeningHandshakeException)e).getStatusLine():null;
+      lost(s,status!=null&&status.getStatusCode()==401);
+     }
     });
     socket.connectAsynchronously();
    }catch(Exception e){socket=null;lost(null,false);}
@@ -398,7 +420,13 @@ public class Main extends android.app.Activity {
     if(s!=socket)return;
     socket=null;ready=false;record(context,"lost");
     if(visible!=null)visible.web.evaluateJavascript("window.streamEvent&&streamEvent({type:'down'})",null);
-    if(expired){if(receiver!=null)receiver.stopSelf();return;}
+    if(expired){
+     // Reconfirm via authenticated HTTP before clearing a session or its drafts.
+     handler.removeCallbacks(retry);
+     if(receiver!=null)receiver.stopSelf();
+     if(visible!=null)visible.web.evaluateJavascript("window.ntSessionCheck?.()",null);
+     return;
+    }
     long delay=1000L<<Math.min(failures++,4);
     handler.postDelayed(retry,delay+ThreadLocalRandom.current().nextLong(1000L+delay/2));
    });
@@ -561,13 +589,13 @@ public class Main extends android.app.Activity {
  // Snapshot follows the authenticated ready event and precedes live events.
  // Parse and validate the whole frame before changing any local notification state.
  static void recoverUnread(Context c,org.json.JSONArray rows)throws org.json.JSONException{
-  if(rows.length()>202)throw new org.json.JSONException("Too many conversations");
+  if(rows.length()>502)throw new org.json.JSONException("Too many conversations");
   java.util.Map<Integer,JSONObject> incoming=new java.util.HashMap<>();
   for(int i=0;i<rows.length();i++){
    JSONObject row=rows.getJSONObject(i);
    int peer=row.getInt("peer"),from=peer==-1?LILAC:peer;
    long seq=row.getLong("seq");int count=row.getInt("unread");
-   if(peer< -1||peer>200||seq<=0||count<=0||incoming.put(from,row)!=null)
+   if(peer< -1||peer>500||seq<=0||count<=0||incoming.put(from,row)!=null)
     throw new org.json.JSONException("Invalid unread snapshot");
   }
   SharedPreferences a=stats(c);
@@ -599,7 +627,7 @@ public class Main extends android.app.Activity {
  }
  static void postUnread(Context c,int from,int count,boolean alert){
   if(!allowed(c))return;
-  Notification n=new Notification.Builder(c,chatId(c)).setSmallIcon(icon(c))
+  Notification n=notification(c,chatId(c))
    .setOnlyAlertOnce(!alert).setContentTitle("NearTalk").setContentText((from==0?"附近热聊·长清 01厅":from==LILAC?"附近热聊·长清 02厅":"私聊")+" · "+count+" 条未读")
    .setNumber(count).setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE)
    .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open(c,from)).build();
@@ -608,7 +636,7 @@ public class Main extends android.app.Activity {
  }
  @JavascriptInterface public void viewed(int from,long seq){
   runOnUiThread(()->{
-   if(visible!=this||from<0||(from>200&&from!=LILAC))return;
+   if(visible!=this||from<0||(from>500&&from!=LILAC))return;
    SharedPreferences a=stats(this);
    long latest=a.getLong("seq_"+from,0);
    if(seq<=0||seq<latest)return;
@@ -638,7 +666,7 @@ public class Main extends android.app.Activity {
  static void testAlert(Context c){
   if(!allowed(c))return;
   PendingIntent dismissed=PendingIntent.getBroadcast(c,TEST,new Intent(c,TestDismissed.class),PendingIntent.FLAG_IMMUTABLE);
-  Notification n=new Notification.Builder(c,chatId(c)).setSmallIcon(icon(c)).setContentTitle("NearTalk · 角标测试")
+  Notification n=notification(c,chatId(c)).setContentTitle("NearTalk · 角标测试")
    .setContentText("测试角标 +1，点开或划掉此通知即可清除")
    .setNumber(1).setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true)
    .setDeleteIntent(dismissed).setContentIntent(open(c,-1)).build();
@@ -727,12 +755,27 @@ public class Main extends android.app.Activity {
  @JavascriptInterface public synchronized int takeTarget(){int t=target;target=-1;return t;}
  @JavascriptInterface public void listen(){runOnUiThread(this::enable);}
  @JavascriptInterface public boolean connected(){return stream.ready;}
+ @JavascriptInterface public String pendingPeers(){
+  org.json.JSONArray ids=new org.json.JSONArray();
+  for(String key:DraftVault.store(this).getAll().keySet())
+   if(key.matches("q[1-9][0-9]{0,5}"))ids.put(Integer.parseInt(key.substring(1)));
+  return ids.toString();
+ }
+ @JavascriptInterface public boolean savePending(int id,String value){
+  return value!=null&&"ok".equals(DraftVault.access(this,"q"+id,value));
+ }
  @JavascriptInterface public String loadDraft(String peer){return DraftVault.access(this,peer,null);}
  @JavascriptInterface public void saveDraft(String peer,String value){if(value!=null)DraftVault.access(this,peer,value);}
+ @JavascriptInterface public int takeSessionExit(){
+  int status=prefs.getInt("sessionExit",0);
+  if(status!=0)prefs.edit().remove("sessionExit").apply();
+  return status;
+ }
  @JavascriptInterface public boolean paired(){return prefs.contains("session");}
  public class NoticeBridge {
   @JavascriptInterface public boolean enabled(){return backgroundEnabled();}
   @JavascriptInterface public boolean running(){return receiver!=null;}
+  @JavascriptInterface public boolean connected(){return stream.ready;}
   @JavascriptInterface public boolean permitted(){return Main.allowed(Main.this);}
   @JavascriptInterface public void change(boolean on){
    runOnUiThread(()->{
@@ -778,13 +821,13 @@ public class Main extends android.app.Activity {
       String session=new JSONObject(result).getString("session");
       if(!session.matches("[a-f0-9]{64}"))throw new IOException();
       DraftVault.clear(this);
-      prefs.edit().putString("session",session).commit();
+      prefs.edit().remove("sessionExit").putString("session",session).commit();
       runOnUiThread(()->{stream.stop();resetAlerts(this);if(visible==this)enable();});
       result="{\"ok\":true}";
      }
     }
-    if(!login&&(status==401||status==423||op.equals("logout")&&status==200)){
-     prefs.edit().remove("session").commit();
+    if(!login&&(status==401||status==423||(op.equals("logout")||op.equals("confirmExit"))&&status==200)){
+     prefs.edit().remove("session").putInt("sessionExit",status).commit();
      DraftVault.clear(this);
      runOnUiThread(()->{stream.stop();stopService(new Intent(this,ReceiverService.class));resetAlerts(this);});
     }

@@ -1,6 +1,6 @@
 'use strict'
 const ws=require('ws'),https=require('node:https'),path=require('node:path')
-module.exports=({browser,assets,ca,errors,build=88})=>{
+module.exports=({browser,assets,ca,errors,build=92})=>{
  async function page(token,width,port=18443){
  const p=await browser.newPage({viewport:{width,height:780},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
@@ -32,7 +32,7 @@ module.exports=({browser,assets,ca,errors,build=88})=>{
   if(!p.isClosed())await p.evaluate(([id,b])=>ntReply(id,b,Date.now()),[id,Buffer.from(JSON.stringify(status===200?reply:status)).toString('base64')]).catch(()=>{})
  })
  await p.addInitScript(()=>{
-  window.NearLink={connectPair:window.bridge};window.Lab={saveDraft(k,v){if(v)sessionStorage.setItem(k,v);else sessionStorage.removeItem(k)},loadDraft(k){return sessionStorage.getItem(k)||""},protectScreen(on){window.privateScreen=on},viewed(){},alertInfo:()=>'本地通知模拟',alertAction(){},checkUpdate(){window.checkedUpdate=true}}
+  window.NearLink={connectPair:window.bridge};window.Lab={pendingPeers:()=>JSON.stringify(Object.keys(sessionStorage).filter(k=>/^q[0-9]+$/.test(k)).map(k=>Number(k.slice(1)))),saveDraft(k,v){if(v)sessionStorage.setItem(k,v);else sessionStorage.removeItem(k)},loadDraft(k){return sessionStorage.getItem(k)||""},protectScreen(on){window.privateScreen=on},viewed(){},alertInfo:()=>'本地通知模拟',alertAction(){},checkUpdate(){window.checkedUpdate=true}}
   window.NativeNotice={enabled:()=>true,running:()=>true,permitted:()=>true,displayed:()=>true,takePeer:()=>-1}
  })
  await p.goto('https://appassets.androidplatform.net/index.html')

@@ -230,7 +230,9 @@ function personRow(p,near=false){
  face.onclick=()=>showPeer(p.id)
  const info=document.createElement('button');info.type='button';info.className='info chat-entry';info.setAttribute('aria-label','与 '+p.name+' 聊天');const name=document.createElement('b');name.textContent=entry(p)
  const meta=document.createElement('div');meta.className='meta';meta.textContent=(near?'约 '+p.range+' 公里内 · ':'')+(p.online?'在线':'暂未在线')
- if(!near&&p.recent){
+ if(!near&&threads.get(p.id)?.outbox.size){
+  const hint=document.createElement('div');hint.className='preview';hint.textContent='有待确认消息';info.append(hint)
+ }else if(!near&&p.recent){
   face.setAttribute('aria-label','查看 '+p.name+' 的资料，'+meta.textContent)
   face.classList.add('conversation-avatar')
   const preview=document.createElement('div');preview.className='preview';if(['image','voice'].includes(p.recent.kind)){
@@ -265,8 +267,33 @@ function shortTime(ts){
  return date.toDateString()===now.toDateString()?date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):date.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})
 }
 function activePeer(){return data?.peers.find(p=>p.id===selected)}
+// Persist only text. An ambiguous write keeps its nonce and needs explicit retry.
+function persistPending(id,st){
+ const entries=[...st.outbox.values()].filter(m=>m.kind==='text').map(({text,ts,clientId})=>({text,ts,clientId}))
+ try{
+  if(!entries.length){window.Lab?.saveDraft?.('q'+id,'');return true}
+  const value=JSON.stringify(entries)
+  if(window.Lab?.savePending)return Lab.savePending(id,value)
+  window.Lab?.saveDraft?.('q'+id,value)
+  return window.Lab?.loadDraft?.('q'+id)===value
+ }catch{return false}
+}
+function restorePending(id,st){
+ try{
+  const entries=JSON.parse(window.Lab?.loadDraft?.('q'+id)||'[]')
+  for(const m of entries.slice(0,5)){
+   if(!/^[a-f0-9]{32}$/.test(m.clientId)||typeof m.text!=='string'||m.text.length>500||
+      !Number.isSafeInteger(m.ts)||Date.now()-m.ts>604800000||m.ts>Date.now())continue
+   st.outbox.set(m.clientId,{kind:'text',text:m.text,clientId:m.clientId,ts:m.ts,state:'failed',restored:true})
+  }
+  if(entries.length!==st.outbox.size)persistPending(id,st)
+ }catch{}
+}
 function chatState(id){
- if(!threads.has(id))threads.set(id,{items:new Map(),outbox:new Map(),hasMore:false,loaded:false,peerRead:0,readThrough:0,failedMedia:new Set(),draft:'',visibilityRevision:0})
+ if(!threads.has(id)){
+  threads.set(id,{items:new Map(),outbox:new Map(),hasMore:false,loaded:false,peerRead:0,readThrough:0,failedMedia:new Set(),draft:'',visibilityRevision:0})
+  restorePending(id,threads.get(id))
+ }
  return threads.get(id)
 }
 function rememberedPhoto(id,peer,src){
@@ -283,6 +310,7 @@ function invalidateThread(peer,rev){
 function mergeBatch(d){
  if(!d.selected)return
  const st=chatState(d.selected),list=d.messages||[]
+ const priorSize=st.outbox.size
  invalidateThread(d.selected,d.chatRevision)
  // If many messages arrived while inactive, reset a disjoint recent window; history remains available.
  if(!st.loaded||(st.items.size&&list.length&&d.hasMore&&!list.some(m=>st.items.has(m.id)))){
@@ -299,6 +327,7 @@ function mergeBatch(d){
   const draft=st.outbox.get(d.ack.clientId);if(draft?.kind==='image'||draft?.kind==='voice')rememberedPhoto(d.ack.id,d.selected,draft.src)
   st.outbox.delete(d.ack.clientId)
  }
+ if(priorSize!==st.outbox.size)persistPending(d.selected,st)
 }
 function atBottom(){
  const box=$('thread')
@@ -378,8 +407,16 @@ function messageNode(m,st,peer,showTime=true){
   const b=document.createElement('button');b.type='button';b.className='voice-play';b.setAttribute('aria-label',sec?'播放 '+sec+' 秒语音':'播放语音');b.style.minWidth=sec?Math.min(210,92+sec*7)+'px':'108px'
   const glyph=document.createElement('span');glyph.className='voice-glyph';glyph.textContent='◖)))';glyph.setAttribute('aria-hidden','true')
   const time=document.createElement('span');time.className='voice-length';time.textContent=sec?sec+'″':'语音'
+  if(!src&&st.failedMedia.has(m.id)){
+   time.textContent='点击重试'
+   b.setAttribute('aria-label','语音加载失败，点击重试')
+  }
   b.append(glyph,time);b.classList.toggle('playing',voicePlaying===key);voiceButtons.set(key,b)
-  b.onclick=async()=>{if(src)return playVoice(key,src);const url=await fetchVoice(peer,m.id);if(url&&selected===peer&&foreground&&!document.hidden&&$('messages').classList.contains('active')&&chatState(peer).items.get(m.id)?.kind==='voice')playVoice(key,url)}
+  b.onclick=async()=>{if(src)return playVoice(key,src)
+   b.disabled=true;time.textContent='加载中…'
+   let url
+   try{url=await fetchVoice(peer,m.id)}finally{b.disabled=false;time.textContent=st.failedMedia.has(m.id)?'点击重试':'语音'}
+   if(url&&selected===peer&&foreground&&!document.hidden&&$('messages').classList.contains('active')&&chatState(peer).items.get(m.id)?.kind==='voice')playVoice(key,url)}
   bubble.append(b)
  }else if(m.kind==='image'){
   const src=m.src||chatImages.get(m.id)?.src
@@ -394,11 +431,18 @@ function messageNode(m,st,peer,showTime=true){
  const meta=document.createElement('div');meta.className='message-meta'
  if(showTime){const time=document.createElement('span');time.textContent=shortTime(m.ts);meta.append(time)}
  if(m.state){
-  const status=document.createElement('span');status.textContent=m.state==='queued'?'等待发送…':m.state==='sending'?'发送中…':'发送失败';meta.append(status)
+  const status=document.createElement('span');status.textContent=m.state==='queued'?'等待发送…':m.state==='sending'?'发送中…':m.restored?'待确认':'发送失败';meta.append(status)
   if(m.state==='failed'){
    meta.classList.add('failed')
-   const retry=document.createElement('button');retry.type='button';retry.textContent='重试';retry.onclick=()=>sendItem(peer,m)
-   const remove=document.createElement('button');remove.type='button';remove.textContent='移除';remove.onclick=()=>{st.outbox.delete(m.clientId);renderChat()}
+   const retry=document.createElement('button');retry.type='button';retry.textContent='重试';retry.onclick=async()=>{
+    if(requesting||pending)return toast('正在同步，请稍后重试')
+    if(m.restored){
+     if(!await sync()||selected!==peer||!st.outbox.has(m.clientId))return
+     m.restored=false
+    }
+    await sendItem(peer,m)
+   }
+   const remove=document.createElement('button');remove.type='button';remove.textContent='移除';remove.onclick=()=>{ask('移除待发消息？','移除后无法再从这里重试。',()=>{st.outbox.delete(m.clientId);persistPending(peer,st);renderChat();renderConversations()},'移除')}
    meta.append(retry,remove)
   }
  }else if(m.mine){
@@ -509,8 +553,8 @@ async function fetchImage(peer,id,open=false){
 async function fetchVoice(peer,id,quiet=false){
  if(requesting||pending){if(!quiet)toast('正在同步，请稍候');return null}
  requesting=true
- try{await waitIdle();const r=await rpc('voice',{target:peer,messageId:id});if(r.messageId!==id||typeof r.audio!=='string'||r.audio.length>135000||! /^[A-Za-z0-9+/]+=*$/.test(r.audio))throw 503;const src='data:audio/mp4;base64,'+r.audio;if(chatState(peer).items.get(id)?.kind!=='voice')return null;rememberedPhoto(id,peer,src);return src}
- catch(e){chatState(peer).failedMedia.add(id);if(!quiet)toast('语音无法加载');return null}finally{requesting=false;if(selected===peer)renderChat()}
+ try{await waitIdle();const r=await rpc('voice',{target:peer,messageId:id});if(r.messageId!==id||typeof r.audio!=='string'||r.audio.length>135000||! /^[A-Za-z0-9+/]+=*$/.test(r.audio))throw 503;const src='data:audio/mp4;base64,'+r.audio;if(chatState(peer).items.get(id)?.kind!=='voice')return null;chatState(peer).failedMedia.delete(id);rememberedPhoto(id,peer,src);return src}
+ catch(e){chatState(peer).failedMedia.add(id);if(!quiet)toast(e===404?'语音已不可用':'语音加载失败，点击重试');return null}finally{requesting=false;if(selected===peer)renderChat()}
 }
 setInterval(()=>{
  if(!selected||pending||requesting||!foreground||document.hidden||!$('messages').classList.contains('active')||!atBottom())return
@@ -622,14 +666,16 @@ window.ntNotifyStatus=()=>{
  try{enabled=NativeNotice.enabled();running=NativeNotice.running();permitted=NativeNotice.permitted()}catch{}
  const supported=data?.notificationSupport===true&&!!window.NativeNotice
  $('noticeToggle').disabled=!supported
- show('noticeToggle',!supported?'待升级':enabled&&running?'关闭':enabled?'恢复提醒':'开启')
- show('noticeStatus',!supported?'请先更新 0.9.15 服务端':!permitted?'请允许系统消息通知':running?'后台提醒运行中 · 锁屏时尝试接收消息':enabled?'已暂停 · 点击恢复提醒':'未开启 · 点击开启后可进行锁屏测试')
- show('noticeShortcut',running?'提醒已开启':'后台提醒')
- show('myNoticeStatus',!supported?'不可用':!permitted?'待授权':running?'已开启':enabled?'已暂停':'未开启')
+ const linked=window.NativeNotice?.connected?.()??window.ntStreamReady?.()
+ const label=!supported?'待升级':!permitted?'待授权':!enabled?'未开启':!running?'已暂停':linked===false?'重连中':'已开启'
+ show('noticeToggle',!supported?'待升级':!permitted?'去设置':enabled&&running?'关闭':enabled?'恢复提醒':'开启')
+ show('noticeStatus',!supported?'请先更新 0.9.15 服务端':!permitted?'请允许系统消息通知':enabled&&running&&linked===false?'网络连接恢复中':enabled&&running?'后台提醒运行中 · 锁屏时尝试接收消息':enabled?'已暂停 · 点击恢复提醒':'未开启 · 点击开启后可进行锁屏测试')
+ show('noticeShortcut','提醒'+label)
+ show('myNoticeStatus',label)
 }
 $('noticeToggle').onclick=()=>{
  if(!data?.notificationSupport||!window.NativeNotice)return toast('请先更新服务端')
- try{NativeNotice.change(!(NativeNotice.enabled()&&NativeNotice.running()))}catch{toast('通知设置不可用')}
+ try{if(!NativeNotice.permitted())return NativeNotice.settings();NativeNotice.change(!(NativeNotice.enabled()&&NativeNotice.running()))}catch{toast('通知设置不可用')}
 }
 $('noticeSettings').onclick=()=>{try{NativeNotice.settings()}catch{}}
 $('noticeShortcut').onclick=()=>{
@@ -700,6 +746,12 @@ $('chatContacts').onclick=()=>{contactsMode=true;manageChats=false;renderConvers
 function render(d){
  if(d.version!==12)throw 426
  const first=!data;data=d
+ if(first){
+  try{for(const id of JSON.parse(window.Lab?.pendingPeers?.()||'[]')){
+   if(d.peers.some(p=>p.id===id))chatState(id)
+   else window.Lab?.saveDraft?.('q'+id,'')
+  }}catch{}
+ }
  if(d.quota)sampleQuota(d.quota)
  $('clearChat').hidden=!d.deleteSupport
  for(const p of d.peers)invalidateThread(p.id,p.chatRevision)
@@ -708,7 +760,7 @@ function render(d){
  remember(me);for(const p of d.peers)remember(p)
  const allowed=new Set([me.id,...d.peers.map(p=>p.id)])
  photos.forEach((_,k)=>{if(!allowed.has(k))photos.delete(k)})
- for(const k of threads.keys())if(!allowed.has(k))threads.delete(k)
+ for(const k of threads.keys())if(!allowed.has(k)){threads.delete(k);window.Lab?.saveDraft?.('q'+k,'')}
  for(const [k,v] of chatImages)if(!allowed.has(v.peer))chatImages.delete(k)
  if(first){
   $('welcome').hidden=true;$('shell').hidden=false;show('error','')
@@ -751,7 +803,10 @@ async function sync(op='sync',args={}){
  catch(e){
  if((e===401||e===423)&&data){location.reload();return false}
  const msg=hints[e]||'连接异常，请重试'
- if(!data)show('error',e===401?'':msg)
+ if(!data){
+  const status=window.Lab?.takeSessionExit?.()
+  show('error',status===423?hints[423]:status===401?'登录已失效，请重新登录。若未在其他设备登录，请检查账号安全。':e===401?'':msg)
+ }
  else if(![429,402,451,426].includes(e)){
   $('status').classList.add('disconnected')
   show('status','连接异常')
@@ -828,6 +883,10 @@ $('compose').onsubmit=async e=>{
  if(st.outbox.size>=5)return toast('请先处理未发送成功的消息')
  const item={clientId:nonce(),kind:imageDraft?'image':'text',src:imageDraft||undefined,text:imageDraft?undefined:text,ts:Date.now(),state:'queued'}
  st.outbox.set(item.clientId,item)
+ if(item.kind==='text'&&!persistPending(peer,st)){
+  st.outbox.delete(item.clientId)
+  return toast('待发文字保存失败，内容已留在输入框，请重试')
+ }
  if(imageDraft)clearDraft();else{$('msg').value='';st.draft='';paintComposer()}
  forceBottom=true;renderChat();await pumpOutbox()
 }
@@ -1247,7 +1306,10 @@ $('submitReport').onclick=async()=>{
 $('block').onclick=()=>{const p=activePeer();if(p)ask('拉黑 '+p.name,'拉黑后双方无法聊天或查看彼此的资料。',()=>sync('block',{target:p.id}),'确定')}
 $('exit').onclick=()=>ask('退出登录？','退出后会停止本次会话及附近展示。',async()=>{
  if(pending)return toast('同步中，请稍后再试')
- try{await rpc('logout')}finally{location.reload()}
+ try{await rpc('logout');location.reload()}catch(e){
+  if(e===401||e===423)return location.reload()
+  toast('尚未确认退出，请检查网络后重试')
+ }
 },'退出登录')
 window.ntForeground=on=>{
  if(!data)return
@@ -1328,7 +1390,7 @@ let photoEdit,mapFocus=null,hideTimer,geoEpoch=0
 const pins=new Map()
 function remember(p){
  if(!p)return
- if(!p.rev)photos.delete(p.id)
+ if(!p.rev||!p.jpeg&&photos.get(p.id)?.rev!==p.rev)photos.delete(p.id)
  else if(p.jpeg)photos.set(p.id,{rev:p.rev,src:'data:image/jpeg;base64,'+p.jpeg})
 }
 function paintFace(el,p,override){

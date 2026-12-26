@@ -64,3 +64,8 @@
 #ntPhotoView div{display:flex;justify-content:center;gap:var(--space-16)}
 #ntPhotoView button{width:auto;padding:var(--space-12) var(--space-24)}
 #ntTip{position:relative;z-index:4}
+
+#thread .message-meta.failed{flex-wrap:wrap;gap:var(--space-8);align-items:center}
+#thread .message-meta.failed button,.earlier-comments{min-height:var(--size-touch);min-width:var(--size-touch);font-size:var(--text-small);padding:var(--space-8)}
+#thread .message-meta.failed button:last-child{color:var(--muted);background:var(--control-surface)}
+.earlier-comments{display:block;margin:auto;color:var(--action)}

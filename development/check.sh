@@ -12,6 +12,7 @@ test -x "$CHROME_BIN"
 test -s "$service/lab/release.cjs"
 echo '::group::Android build and Java update checks'
 bash build-ci.sh "$work/android"
+node preview/full/tests/notification-icons.cjs "$work/android/verify.apk" "${NT_VISUAL_DIR:-build/visual}"
 echo '::endgroup::'
 assets=$work/android/apk/assets
 echo '::group::Cold startup and mobile interaction'

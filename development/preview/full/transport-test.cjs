@@ -26,6 +26,13 @@ module.exports=async function transportTest(p){
    const patch=await rpc('sync')
    const error=await rpc('send').catch(e=>e)
    requesting=false
+   if(data?.capabilities?.idlePulse){
+    const count=calls.length
+    if(ntNextRead-performance.now()>9100)throw Error('Radar would expire before the next refresh')
+    await ntTick()
+    if(calls.length!==count)throw Error('Unexpected idle request')
+    ntNextPulse=0
+   }
    await ntTick()
    requesting=true
    const during=rpc('sync')
