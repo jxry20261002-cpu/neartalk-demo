@@ -1,1 +1,1 @@
-{"format":2,"code":94,"abi":"arm64-v8a","size":214182,"wire":214210,"sha256":"8a5760d66439eb63e24804973f6c871b1029af0d45e682048f75a94fc97fb5b9","digest":"2a3589dd1a3bca1a20cba2fce54897d5119be04eac1c70ed1cdb0ac9ce61af0c","notes":"内测 0.9.62 · 优化断线恢复、流量和状态栏，改进动态定位与菜单收起。"}
+{"format":2,"code":95,"abi":"arm64-v8a","size":210086,"wire":210114,"sha256":"5381ca5c354c2d07e997a53aea51be93c7fba1a455e6f753160233ca52af836c","digest":"a55d4794b03dcfbc69ba2fbfe487edef207cfec584e76adb89fadc55ce6705f8","notes":"内测 0.9.63 · 发布动态可手填地点，无需定位。附近雷达保持不变。"}
