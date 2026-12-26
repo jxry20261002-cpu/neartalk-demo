@@ -2,19 +2,20 @@
 
 [项目记忆](https://github.com/jxry20261002-cpu/neartalk-demo/blob/main/PROJECT_MEMORY.md) · [版本验收](https://github.com/jxry20261002-cpu/neartalk-demo/blob/main/development/LAUNCH_CHECKLIST.md) · [刷新记录](https://github.com/jxry20261002-cpu/neartalk-demo/actions/workflows/project-memory.yml)
 
-客户端 **0.9.63**（95），包名 `app.neartalk.lab04`。内测更新清单版本码 **95**。两端版本码一致。
+客户端 **0.9.64**（96），包名 `app.neartalk.lab04`。内测更新清单版本码 **95**。两端版本码不一致，需核对两端发布进度。
 
 以下结果只对应表中提交。部署成功不能证明手机已安装或真机已验收。
 
 | 分支 | 最新提交 | 隔离开发验证 | 内测部署任务 |
 |---|---|---|---|
-| main | [`1436d0e4`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/1436d0e4b7bb47c235fd05eb1f6e9b1f16910a13) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51948505955) | 不适用 |
+| main | [`f58311c8`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/f58311c82b89e18de4bb7b4ac20d98d25b9e2e4d) | [进行中](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51973808253) | 不适用 |
 | ntlab03 | [`d191bebc`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/d191bebc634551e6f679a035eff435ffd3838a7d) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51948317768) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51948317738) |
 
 ## main 最近变更
 
 | 提交日期 | 代码差异 | 涉及范围 |
 |---|---|---|
+| 2026-12-27 | [`f58311c8`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/f58311c82b89e18de4bb7b4ac20d98d25b9e2e4d) | 交互测试、内测验收、完整客户端、开发验证、界面资源、运营界面、雷达、项目记忆 |
 | 2026-12-26 | [`1436d0e4`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/1436d0e4b7bb47c235fd05eb1f6e9b1f16910a13) | 内测验收、开发验证、项目记忆 |
 | 2026-12-26 | [`ebdc1619`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/ebdc161991d42101a4d9d57f9f4f41ff518aa8ff) | 交互测试、内测验收、完整客户端、开发验证、雷达、项目记忆 |
 | 2026-12-26 | [`f5391d2e`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/f5391d2ed7528131f920f0a3a6a918e1e66f1aee) | 内测验收、开发验证、项目记忆 |
@@ -22,7 +23,6 @@
 | 2026-12-26 | [`16926804`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/16926804e4b57073507dfe64ee27248ae39822c3) | 内测验收、开发验证、项目记忆 |
 | 2026-12-26 | [`513a84f7`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/513a84f73cec90cf8a392b26de4fe2b2d484e2a1) | 交互测试、完整客户端、界面资源、雷达 |
 | 2026-12-26 | [`a64a8cce`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/a64a8cced7c47a8deaf4b0ea60d1900abe90fecd) | 内测验收、开发验证、项目记忆 |
-| 2026-12-26 | [`d6e3949b`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/d6e3949b5786d0259807e916fb5f98b92519df91) | 交互测试、内测验收 |
 
 ## ntlab03 最近变更
 
