@@ -128,11 +128,11 @@ const displayName=m=>m?.nickname||m?.login||'已注销用户'
 function publicInfo(m,known,rev,budget){
  const jpeg=rev&&!known.has(m.id+':'+rev)&&(!budget||budget.remaining-->0)?get('SELECT jpeg FROM portraits WHERE id=?',m.id)?.jpeg:undefined
  return {id:m.id,number:'NT'+(100000+m.id),rev:rev??undefined,jpeg,name:displayName(m),age:m.visible?m.age:null,face:m.face,gender:m.gender,bio:m.bio}}
-function distance(a,b){
+function distance(a,b,build){
  if(!a||!b)return null
  const d=Math.PI/180
  const km=12742*Math.asin(Math.min(1,Math.sqrt(Math.sin((a[0]-b[0])*d/2)**2+Math.cos(a[0]*d)*Math.cos(b[0]*d)*Math.sin((a[1]-b[1])*d/2)**2)))
- return [2,5,10,15,20].find(n=>km<=n)||null
+ return nearby.band(km,build)
 }
 const dateKey=n=>new Date(n+8*3600000).toISOString().slice(0,10)
 function quota(id,now,active){
@@ -498,10 +498,11 @@ function handle(x,id){
   WHERE m.id<>:viewer AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1)
   AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:viewer AND target=m.id) OR (target=:viewer AND owner=m.id)) ORDER BY m.id`,
   {viewer:id}).map(p=>{
-  const theirs=pos.get(p.id),range=distance(mine?.xy,theirs?.xy)
+  const theirs=pos.get(p.id),range=distance(mine?.xy,theirs?.xy,x.build)
+  const sector=range&&x.build>=97&&mine.directionEnabled&&theirs.directionEnabled?nearby.sector(mine.xy,theirs.xy):undefined
   const area=range&&mine?.shareArea&&theirs?.shareArea&&x.areas===true&&!(x.build>=73)?theirs.xy:undefined
   const recent=p.mid==null?undefined:{id:p.mid,body:p.body,ts:p.ts,sender:p.sender,kind:p.kind}
-  return {...publicInfo(p,known,p.rev,budget),online:now-seen.get(p.id)<nearby.ONLINE_MS,range,area,recent,unread:p.unread,pinnedAt:p.pinnedAt,chatRevision:p.chatRevision}
+  return {...publicInfo(p,known,p.rev,budget),online:now-seen.get(p.id)<nearby.ONLINE_MS,range,sector,area,recent,unread:p.unread,pinnedAt:p.pinnedAt,chatRevision:p.chatRevision}
  })
  const selected=peers.find(p=>p.id===x.target)
  const ownedBlocks=all('SELECT target FROM peer_blocks WHERE owner=?',id).map(b=>({id:b.target,name:displayName(member(b.target))}))

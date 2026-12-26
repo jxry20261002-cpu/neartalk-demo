@@ -71,3 +71,18 @@ try{
  absent()
  console.log('PASS real peer list before and at expiry, inactive notification check, old clients and logout')
 }finally{Date.now=realNow;db.close()}
+
+{
+ const {sector,band}=require('./nearby.cjs'),check=require('node:assert/strict')
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4
+  check.equal(sector([36,117],[36+.02*Math.cos(a),117+.02*Math.sin(a)]),i)
+ }
+ check.equal(sector([36,117],[36,117]),null)
+ check.equal(sector(null,[36,117]),null)
+ check.equal(sector([0,179.99],[0,-179.99]),2)
+ const distances=[0,1,1.01,2,4,9,12,20,20.01]
+ check.deepEqual(distances.map(k=>band(k,96)),[2,2,2,2,5,10,15,20,null])
+ check.deepEqual(distances.map(k=>band(k,97)),[1,1,2,2,5,10,20,20,null])
+ console.log('PASS coarse sectors, coincident cells, old and new bands')
+}

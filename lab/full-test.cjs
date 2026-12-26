@@ -84,6 +84,12 @@ async function rpc(t,op,props={},expected=200,path='/full'){
  await rpc(b,'loc',{cell:[3022,12000],shareArea:true,build:73,offlineHour:true})
  const legacyPeer=(await rpc(a,'sync',{areas:true})).peers[0]
  assert.equal(legacyPeer.range,2);assert.equal(legacyPeer.area,undefined)
+ assert.equal((await rpc(a,"sync",{build:97})).peers[0].sector,undefined)
+ await rpc(a,"loc",{cell:[3023,12000],build:97})
+ const modern=(await rpc(b,"loc",{cell:[3022,12000],build:97,areas:true})).peers[0]
+ assert.equal(modern.sector,0);assert.equal(modern.area,undefined)
+ assert.equal((await rpc(a,"sync",{build:97})).peers[0].sector,4)
+ assert.equal((await rpc(a,"sync",{build:96})).peers[0].sector,undefined)
  console.log('PASS upgrade clears legacy area sharing; distance bands only in both directions')
  await rpc(b,'hide')
  const hidden=(await rpc(a,'sync',{areas:true})).peers[0]
