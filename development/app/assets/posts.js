@@ -282,6 +282,19 @@ function renderComments(r){
  if(commentPost!==r.post.id)return
  currentComments=r;get('commentTitle').textContent='评论 · '+r.post.comments
  const box=get('commentList');box.replaceChildren()
+ if(r.hasEarlier&&r.comments.length){
+  const more=btn('查看更早评论',async()=>{
+   more.disabled=true
+   const page=await api('comments',{postId:r.post.id,before:r.comments[0].id})
+   more.disabled=false
+   if(!page?.post||currentComments!==r||commentPost!==r.post.id||!more.isConnected)return
+   const scroller=box.scrollHeight>box.clientHeight?box:box.closest('.sheet')
+   const previous=scroller.scrollHeight,top=scroller.scrollTop
+   renderComments({...page,comments:[...page.comments,...r.comments]})
+   scroller.scrollTop=top+scroller.scrollHeight-previous
+  },'btn earlier-comments')
+  box.append(more)
+ }
  if(!r.comments.length)box.append(make('div','feed-empty','还没有评论'))
  for(const c of r.comments){
   if(!permitted(c.author.id))continue

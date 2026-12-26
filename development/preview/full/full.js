@@ -392,6 +392,7 @@ function refresh(attempt=0){
 }
 window.streamEvent=event=>{
  streamReady=event.type!=='down'
+ if(event.type==='ready'||!streamReady)window.ntNotifyStatus?.()
  if(!streamReady){cancelRead();return}
  if(event.type==='ready'){
   ntRoomChanged()
@@ -425,3 +426,5 @@ setInterval(()=>{if(screen==='ntRoom')room()},4500)
  for(const el of fields)watch.observe(el,{attributes:true,attributeFilter:['hidden','class']})
  window.ntScreenPrivacy()
 })()
+
+window.ntSessionCheck=()=>{if(foreground&&!document.hidden&&!pending&&!requesting)void sync()}

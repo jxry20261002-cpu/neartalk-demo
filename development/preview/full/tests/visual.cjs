@@ -1,6 +1,6 @@
 'use strict'
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
-module.exports=async({page,tokens,errors})=>{
+module.exports=async({page,tokens,errors,db})=>{
  const out=process.env.NT_VISUAL_DIR, report=[],failures=[]
  const p=await page(tokens[0],390)
  const size=async(width,height)=>{
@@ -162,6 +162,7 @@ module.exports=async({page,tokens,errors})=>{
   await size(width,height);await snap('ops')
  }
  await p.close()
+ await require('./reliability.cjs')({page,tokens,db,out,report})
  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({report,failures},null,2))
  console.log('Rendered',report.length,'screens:',out)
  assert.deepEqual(errors,[])

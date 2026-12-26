@@ -35,7 +35,7 @@ const errors=[]
  if(process.env.NT_RECOVERY_ONLY==='1')return await require('./tests/recovery.cjs')({ca,tokens,proc})
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',args:['--no-sandbox']})
  const page=require('./tests/page.cjs')({browser,assets,ca,errors})
- if(process.env.NT_VISUAL_ONLY==='1')return await require('./tests/visual.cjs')({page,tokens,errors})
+ if(process.env.NT_VISUAL_ONLY==='1')return await require('./tests/visual.cjs')({page,tokens,errors,db})
  if(process.env.NT_PREVIOUS_ASSETS)return await require('./tests/interop.cjs')({browser,ca,errors,tokens,page})
  const a=await page(tokens[0],390),b=await page(tokens[1],360)
  assert(await a.evaluate(()=>data.quota.left<=3420&&data.quota.left>=3400))

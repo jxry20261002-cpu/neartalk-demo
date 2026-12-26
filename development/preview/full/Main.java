@@ -407,7 +407,10 @@ public class Main extends android.app.Activity {
       });
      }
      public void onDisconnected(WebSocket s,WebSocketFrame a,WebSocketFrame b,boolean remote){handler.post(()->lost(s,false));}
-     public void onConnectError(WebSocket s,WebSocketException e){handler.post(()->lost(s,false));}
+     public void onConnectError(WebSocket s,WebSocketException e){
+      StatusLine status=e instanceof OpeningHandshakeException?((OpeningHandshakeException)e).getStatusLine():null;
+      lost(s,status!=null&&status.getStatusCode()==401);
+     }
     });
     socket.connectAsynchronously();
    }catch(Exception e){socket=null;lost(null,false);}
@@ -417,7 +420,13 @@ public class Main extends android.app.Activity {
     if(s!=socket)return;
     socket=null;ready=false;record(context,"lost");
     if(visible!=null)visible.web.evaluateJavascript("window.streamEvent&&streamEvent({type:'down'})",null);
-    if(expired){if(receiver!=null)receiver.stopSelf();return;}
+    if(expired){
+     // Reconfirm via authenticated HTTP before clearing a session or its drafts.
+     handler.removeCallbacks(retry);
+     if(receiver!=null)receiver.stopSelf();
+     if(visible!=null)visible.web.evaluateJavascript("window.ntSessionCheck?.()",null);
+     return;
+    }
     long delay=1000L<<Math.min(failures++,4);
     handler.postDelayed(retry,delay+ThreadLocalRandom.current().nextLong(1000L+delay/2));
    });
@@ -746,12 +755,22 @@ public class Main extends android.app.Activity {
  @JavascriptInterface public synchronized int takeTarget(){int t=target;target=-1;return t;}
  @JavascriptInterface public void listen(){runOnUiThread(this::enable);}
  @JavascriptInterface public boolean connected(){return stream.ready;}
+ @JavascriptInterface public String pendingPeers(){
+  org.json.JSONArray ids=new org.json.JSONArray();
+  for(String key:DraftVault.store(this).getAll().keySet())
+   if(key.matches("q[1-9][0-9]{0,5}"))ids.put(Integer.parseInt(key.substring(1)));
+  return ids.toString();
+ }
+ @JavascriptInterface public boolean savePending(int id,String value){
+  return value!=null&&"ok".equals(DraftVault.access(this,"q"+id,value));
+ }
  @JavascriptInterface public String loadDraft(String peer){return DraftVault.access(this,peer,null);}
  @JavascriptInterface public void saveDraft(String peer,String value){if(value!=null)DraftVault.access(this,peer,value);}
  @JavascriptInterface public boolean paired(){return prefs.contains("session");}
  public class NoticeBridge {
   @JavascriptInterface public boolean enabled(){return backgroundEnabled();}
   @JavascriptInterface public boolean running(){return receiver!=null;}
+  @JavascriptInterface public boolean connected(){return stream.ready;}
   @JavascriptInterface public boolean permitted(){return Main.allowed(Main.this);}
   @JavascriptInterface public void change(boolean on){
    runOnUiThread(()->{

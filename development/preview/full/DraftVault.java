@@ -31,7 +31,7 @@ final class DraftVault {
  static SharedPreferences store(Context c){return c.getSharedPreferences("compose53",0);}
  static synchronized void clear(Context c){store(c).edit().clear().apply();}
  static synchronized String access(Context c,String peer,String value){
-  if(peer==null||!peer.matches("d[1-9][0-9]{0,5}|r[12]")||(value!=null&&value.length()>4096))return "";
+  if(peer==null||!peer.matches("[dq][1-9][0-9]{0,5}|r[12]")||(value!=null&&value.length()>(peer.startsWith("q")?16384:4096)))return "";
   String session=c.getSharedPreferences("device",0).getString("session",null);
   if(session==null)return "";
   SharedPreferences p=store(c);
@@ -45,7 +45,9 @@ final class DraftVault {
     cipher.init(Cipher.ENCRYPT_MODE,key());
     cipher.updateAAD(aad);
     byte[] body=cipher.doFinal((System.currentTimeMillis()+":"+value).getBytes(StandardCharsets.UTF_8));
-    p.edit().putString(peer,Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(body,Base64.NO_WRAP)).apply();
+    SharedPreferences.Editor edit=p.edit().putString(peer,Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(body,Base64.NO_WRAP));
+    if(peer.startsWith("q"))return edit.commit()?"ok":"";
+    edit.apply();
    }else{
     String[] parts=raw.split(":",2);
     cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));

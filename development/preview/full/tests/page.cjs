@@ -32,7 +32,7 @@ module.exports=({browser,assets,ca,errors,build=89})=>{
   if(!p.isClosed())await p.evaluate(([id,b])=>ntReply(id,b,Date.now()),[id,Buffer.from(JSON.stringify(status===200?reply:status)).toString('base64')]).catch(()=>{})
  })
  await p.addInitScript(()=>{
-  window.NearLink={connectPair:window.bridge};window.Lab={saveDraft(k,v){if(v)sessionStorage.setItem(k,v);else sessionStorage.removeItem(k)},loadDraft(k){return sessionStorage.getItem(k)||""},protectScreen(on){window.privateScreen=on},viewed(){},alertInfo:()=>'本地通知模拟',alertAction(){},checkUpdate(){window.checkedUpdate=true}}
+  window.NearLink={connectPair:window.bridge};window.Lab={pendingPeers:()=>JSON.stringify(Object.keys(sessionStorage).filter(k=>/^q[0-9]+$/.test(k)).map(k=>Number(k.slice(1)))),saveDraft(k,v){if(v)sessionStorage.setItem(k,v);else sessionStorage.removeItem(k)},loadDraft(k){return sessionStorage.getItem(k)||""},protectScreen(on){window.privateScreen=on},viewed(){},alertInfo:()=>'本地通知模拟',alertAction(){},checkUpdate(){window.checkedUpdate=true}}
   window.NativeNotice={enabled:()=>true,running:()=>true,permitted:()=>true,displayed:()=>true,takePeer:()=>-1}
  })
  await p.goto('https://appassets.androidplatform.net/index.html')
