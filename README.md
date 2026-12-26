@@ -9,7 +9,7 @@
 | 分支 | 最新提交 | 隔离开发验证 | 内测部署任务 |
 |---|---|---|---|
 | main | [`42968947`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/42968947d9b63449776cbaff1fa0478c1f6843f4) | 此提交暂无记录 | 不适用 |
-| ntlab03 | [`2025a984`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/2025a9843f6eccdecf06515b22da8416bf70ad5c) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51874928763) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51874928783) |
+| ntlab03 | [`91d309c7`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/91d309c72225a59acae253b893b2ecc302d19849) | [进行中](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51898766746) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/51898766749) |
 
 ## main 最近变更
 
@@ -28,11 +28,11 @@
 
 | 提交日期 | 代码差异 | 涉及范围 |
 |---|---|---|
+| 2026-12-26 | [`91d309c7`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/91d309c72225a59acae253b893b2ecc302d19849) | 内测服务 |
+| 2026-12-26 | [`86ee255e`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/86ee255e40a445fb9c23f0dd36df1a431e06cd6b) | 内测服务 |
+| 2026-12-26 | [`cd9578b0`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/cd9578b08efb998c20e8b4da87a3611eee7039bd) | 内测服务 |
+| 2026-12-26 | [`08756e14`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/08756e1416ef3b02d212e8e75d31bba50bc6c307) | 内测服务 |
+| 2026-12-26 | [`1b13b4e0`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/1b13b4e032a4254e319608d03737e1970d88be9a) | 内测服务 |
 | 2026-12-26 | [`2025a984`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/2025a9843f6eccdecf06515b22da8416bf70ad5c) | 内测服务、更新包 |
 | 2026-12-26 | [`6c9c4b49`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/6c9c4b4962ebdb116c390a52df6da2340652833a) | 更新包 |
 | 2026-12-26 | [`16adb38e`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/16adb38ed6a27e940625708f201bf88aa15857e8) | 内测服务、更新包 |
-| 2026-12-25 | [`2fccbbb9`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/2fccbbb97fe259d3513e51bccf08e6cb5442f7e2) | 内测服务、更新包 |
-| 2026-12-25 | [`2c20577e`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/2c20577e260ed8bb466d6982d3dc60d2e4d310da) | 内测服务、更新包 |
-| 2026-12-26 | [`31faff3b`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/31faff3b2dc0e5ae4554ca68ab0f725377a610e4) | 内测服务 |
-| 2026-12-25 | [`7164c311`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/7164c31118c9d17e5f562a1134876209c145bf8b) | 自动化 |
-| 2026-12-25 | [`d3678617`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/d3678617a68a4643531f18373918073c9be67dcb) | 内测服务、自动化 |
