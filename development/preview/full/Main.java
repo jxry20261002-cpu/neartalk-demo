@@ -821,7 +821,7 @@ public class Main extends android.app.Activity {
       result="{\"ok\":true}";
      }
     }
-    if(!login&&(status==401||status==423||op.equals("logout")&&status==200)){
+    if(!login&&(status==401||status==423||(op.equals("logout")||op.equals("confirmExit"))&&status==200)){
      prefs.edit().remove("session").commit();
      DraftVault.clear(this);
      runOnUiThread(()->{stream.stop();stopService(new Intent(this,ReceiverService.class));resetAlerts(this);});

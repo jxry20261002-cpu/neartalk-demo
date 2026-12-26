@@ -161,6 +161,11 @@ module.exports=async({page,tokens,errors,db})=>{
  for(const [width,height] of [[320,640],[390,844],[760,960],[761,960],[768,960],[1080,960],[1081,960],[1440,960]]){
   await size(width,height);await snap('ops')
  }
+ await size(390,844)
+ await p.tap('#ntOps [data-act="tab"][data-key="5"]')
+ await p.waitForSelector('#ntOps :text("业务容量")')
+ await p.locator('#ntOps :text("业务容量")').first().scrollIntoViewIfNeeded()
+ await snap('storage')
  await p.close()
  await require('./reliability.cjs')({page,tokens,db,out,report})
  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({report,failures},null,2))

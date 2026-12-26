@@ -85,7 +85,7 @@ function chart(series,fields){
  return svg+'</svg><div class="legend">'+fields.map(([,n],i)=>'<span><i class="dot" style="color:'+colors[i]+'"></i> '+n+'</span>').join('')+'</div>'
 }
 const names={group:'群消息',member:'成员举报',social:'社区内容',exit:'注销申请'}
-const verbs={mute:'禁言 10 分钟',unmute:'解除禁言',suspend:'暂停账号',resume:'恢复账号',vip:'开通 30 天会员',free:'取消会员',remove:'撤回/隐藏',resolve:'结案',details:'查阅举报',review:'开始核验',revoke:'撤销邀请码',pair:'生成登录码',invite:'发出邀请',hide:'群内撤回',dismiss:'举报结案',done:'完成处理'}
+const verbs={mute:'禁言 10 分钟',unmute:'解除禁言',suspend:'暂停账号',resume:'恢复账号',vip:'开通 30 天会员',free:'取消会员',remove:'撤回/隐藏',resolve:'结案',details:'查阅举报',review:'开始核验',approveExit:'核验通过并交本人确认',rejectExit:'退回注销申请',revoke:'撤销邀请码',pair:'生成登录码',invite:'发出邀请',hide:'群内撤回',dismiss:'举报结案',done:'完成处理'}
 function mount(host,bridge,close,demo=false){
  const root=host.shadowRoot||host.attachShadow({mode:'open'})
  let data,tab=0,days=7,auth='',busy=false,timer,disposed=false,query='',filter=0
@@ -95,7 +95,7 @@ function mount(host,bridge,close,demo=false){
  const jump=(i,label='查看全部')=>btn(label+' ›','tab',i,'flat')
  const fmtId=id=>'NT'+(100000+id)
  function list(cases){
-  return cases.length?cases.map(c=>row('<b>'+(c.kind==='group'?(c.peer===0?'01厅':'02厅'):names[c.kind])+'</b>　'+esc(c.reason)+'<br><small>'+fmtId(c.target)+' · '+date(c.ts)+'</small>',c.kind==='exit'?c.reason==='注销申请'?btn('开始核验','review',c.id):tag('人工核验中','warn'):btn('查看','details',c.kind+'-'+c.id))).join(''):'<small>暂无待办</small>'
+  return cases.length?cases.map(c=>row('<b>'+(c.kind==='group'?(c.peer===0?'01厅':'02厅'):names[c.kind])+'</b>　'+esc(c.reason)+'<br><small>'+fmtId(c.target)+' · '+date(c.ts)+'</small>',c.kind==='exit'?c.reason==='注销申请'?btn('开始核验','review','exit-'+c.id):'<div class="controls">'+btn('核验通过','approveExit','exit-'+c.id)+btn('退回','rejectExit','exit-'+c.id)+'</div>':btn('查看','details',c.kind+'-'+c.id))).join(''):'<small>暂无待办</small>'
  }
  let daily=false,polling=false,netTimer,received=0,failed=false
  const speed=v=>v==null?'—':v>0&&v<.001?'&lt;0.001':fmt(v)
@@ -205,7 +205,10 @@ function mount(host,bridge,close,demo=false){
   if(tab===5)return bandwidth()+'<div class="grid">'+box('主机资源',live()+row('逻辑核心 / 1 分钟负载',s.cores+' / '+s.load)+row('主机运行时间',up(s.hostUptime)))+
    box('应用服务',row('Node.js',esc(s.node))+row('服务运行时间',up(s.uptime))+row('事件循环占用',pct(s.loop))+(data.scale?row('PostgreSQL 数据库',size(s.db))+row('待发送通知',fmt(data.scale.pending))+row('等待数据库连接',fmt(data.scale.waiting))+row('慢连接断开',fmt(data.scale.overflows)):row('数据库 / WAL',size(s.db)+' / '+size(s.wal)))+row('WebSocket 连接',data.members.filter(m=>m.connected).length)+row('当前前台在线（含管理员）',data.members.filter(m=>m.online).length))+
    box(data.scale?'本节点近 60 分钟 · HTTPS':'近 60 分钟 · HTTPS',row('请求数',fmt(t.requests))+row('服务错误 / 中断',t.failed)+row('4xx 请求',t.client)+row('其中限流',t.limited)+row('平均响应时间',fmt(t.ms)+' ms')+'<small>按分钟累计，自服务启动起计算，不含健康探针。耗时含下载传输。</small>')+
-   syncPanel()+box('业务容量',data.scale?row('可见动态',fmt(c.posts))+storage.map(x=>row(({image:'私聊图片',voice:'私聊语音',post:'动态图片'})[x.name]||'附件',size(x.used))).join('')+'<small>仅统计新存储中仍关联的附件，不含历史库、备份及对象版本。</small>':meter('可见动态',c.posts/10,c.posts+' / 1000 ·')+storage.map(x=>meter(x.name,Math.round(100*x.used/x.cap),size(x.used)+' / '+size(x.cap)+' ·')).join('')+'<small>主机数据由服务进程采样，不含云账单、云快照和公网带宽计费。</small>')+'</div>'
+   syncPanel()+box('业务容量',data.scale?row('可见动态',fmt(c.posts))+storage.map(x=>row(({image:'私聊图片',voice:'私聊语音',post:'动态图片'})[x.name]||'附件',size(x.used))).join('')+'<small>仅统计新存储中仍关联的附件，不含历史库、备份及对象版本。</small>':meter('可见动态',c.posts/10,c.posts+' / 1000 ·')+storage.map(x=>meter(x.name,Math.round(100*x.used/x.cap),size(x.used)+' / '+size(x.cap)+' ·')+
+    '<small>'+(x.retained?'隐藏保留 '+size(x.retained)+' · ':'')+
+    (x.weekGrowth==null?'近 7 天数据积累中':'7 天净变化 '+(x.weekGrowth<0?'−':'+')+size(Math.abs(x.weekGrowth)))+
+    (x.daysLeft!=null?' · 预计可用 '+x.daysLeft+' 天':'')+'</small>').join('')+'<small>主机数据由服务进程采样，不含云账单、云快照和公网带宽计费。</small>')+'</div>'
   return '<div class="grid">'+box('当前内测通道',row('发布版本',versionLabel()+' · '+meta.code)+row('安装包',size(meta.size))+row('状态',tag(meta.prestage?'准备中':'可检查更新'))+'<p>'+esc(meta.notes)+'</p>')+
   box('更新覆盖',meter('已上报新版',users?Math.round(meta.updated*100/users):null,meta.updated+' / '+users+' ·')+row('近一小时下载请求成功',t.downloads)+row('传输量',size(t.bytes))+'<small>按最近上报版本统计。下载包含续传，不能视为安装成功。发布仍走现有签名和验证流程。</small>')+'</div>'+box('版本分布',row(versionLabel(),meta.updated)+row('早期双群版本',items.filter(m=>m.build===70).length)+row('未上报 / 未识别',items.filter(m=>!m.build).length))
  }
@@ -295,12 +298,13 @@ function mount(host,bridge,close,demo=false){
    const [op,key]=k.split(':')
    const [left,right]=key.split('-')
    const kind=names[left]?left:undefined
-   await call(op,{id:kind?+right:+left,kind,room:kind?undefined:+right||1})
+   const opened=kind==='exit'?data.cases.find(c=>c.kind==='exit'&&c.id===+right)?.ts:undefined
+   await call(op,{opened,id:kind?+right:+left,kind,room:kind?undefined:+right||1})
    await refresh();return
   }
   if(verbs[a]){
    const [left,right]=k.split('-')
-   const target=names[left]?'案件 #'+right:a==='revoke'?'邀请 #'+left:fmtId(+left)+(right?(right==='1'?' · 01厅':' · 02厅'):'')
+   const target=left==='exit'?fmtId(+right):names[left]?'案件 #'+right:a==='revoke'?'邀请 #'+left:fmtId(+left)+(right?(right==='1'?' · 01厅':' · 02厅'):'')
    modal('确认'+verbs[a]+'？','<p>'+esc(target)+'</p>'+btn('确认操作','confirm',a+':'+k,'primary'))
   }
  }

@@ -224,7 +224,8 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
       <button type="button" class="account-back" id="closeAccountSettings" aria-label="返回我的">‹ 返回</button>
       <h2 id="accountSettingsTitle">设置</h2>
     </div>
-<details id="loginAccount" class="card settings-group"><summary>登录账号</summary><div class="settings"><span>退出当前账号</span><button id="exit" class="btn">退出登录</button></div><div id="publishTools" hidden><p class="meta">仅本次内测管理员发布测试包</p><div class="line"><input class="field" id="publishCode" inputmode="numeric" maxlength="10" placeholder="发布授权码"><button class="btn" id="publishRelease">发布测试版</button></div></div></details>
+<details class="card settings-group" id="mediaSettings"><summary>媒体缓存</summary><p id="cacheSize" class="meta"></p><button class="btn" id="clearMedia" type="button">清理已加载媒体</button><p class="meta">仅清理本次打开的私聊媒体和动态图片缓存。保留账号、消息、草稿、待发内容与升级进度。</p></details>
+<details id="loginAccount"  class="card settings-group"><summary>登录账号</summary><div class="settings"><span>退出当前账号</span><button id="exit" class="btn">退出登录</button></div><div id="publishTools" hidden><p class="meta">仅本次内测管理员发布测试包</p><div class="line"><input class="field" id="publishCode" inputmode="numeric" maxlength="10" placeholder="发布授权码"><button class="btn" id="publishRelease">发布测试版</button></div></div></details>
 
 <details class="card settings-group"><summary>关于 NearTalk 0.9.26 · 隐私说明</summary><p>限受邀成年人测试。账号资料、聊天文字、图片和举报保存至管理员清理。退出登录会撤销会话并停止分享。注销和删除数据请联系本轮组织者。举报记录保存在内测服务器，需管理员人工查看。内测文字经过服务器规则审核。图片审核暂未启用；如有不当内容请举报。管理员可查看举报与内测内容，请勿上传个人敏感信息。</p><p>主动开启附近展示后，前台每 3 分钟尝试更新。20 公里内同样开启展示、且与你没有拉黑关系的内测成员可以看到你的头像和约 1 公里网格中心。后台不采集，最后位置最多保留 15 分钟。地图由 OpenStreetMap 提供，会接收网络地址与浏览区域。</p></details>
   </div>

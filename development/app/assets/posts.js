@@ -22,6 +22,18 @@ function putPhoto(id,jpeg){
  cache.delete(id);cache.set(id,'data:image/jpeg;base64,'+jpeg);failed.delete(id)
  while(cache.size>18)cache.delete(cache.keys().next().value)
 }
+function cacheSize(){
+ const bytes=items=>items.reduce((n,src)=>n+Math.max(0,src.length-src.indexOf(',')-1)*.75,0)
+ const dm=bytes([...chatImages.values()].map(v=>v.src)),feed=bytes([...cache.values()])
+ get('cacheSize').textContent='私聊约 '+Math.ceil(dm/1024)+' KB · 动态约 '+Math.ceil(feed/1024)+' KB'
+}
+get('mediaSettings').ontoggle=cacheSize
+get('clearMedia').onclick=()=>{
+ if(pending||requesting)return toast('正在同步，请稍后重试')
+ stopVoicePlayback();chatImages.clear();cache.clear();failed.clear();pendingImages.clear()
+ get('largeChatImage').removeAttribute('src')
+ threadKey='';redraw();renderChat();cacheSize();toast('已清理，浏览时将按需加载')
+}
 function preview(src){get('largeChatImage').src=src;get('chatImageSheet').classList.add('show')}
 function redraw(){
  if(get('discover').classList.contains('active'))drawFeed()
