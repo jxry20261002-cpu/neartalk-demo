@@ -1,1 +1,1 @@
-{"format":2,"code":92,"abi":"arm64-v8a","size":214182,"wire":214210,"sha256":"50ee08e4ec9cba128269e9e24c5f660aff3a7e2415e71543e9d6ad238596f891","digest":"ec7a976822fed2d4fd9a1d72b1c6e833722ea5d50e18e47b6d007a8b72f917bb","notes":"内测 0.9.60 · 证书过渡、通知图标、消息恢复和动态优化。请尽快完成更新。"}
+{"format":2,"code":93,"abi":"arm64-v8a","size":214182,"wire":214210,"sha256":"fd9edfbe9bfb47d18f6db06ceaf8263ddc4b66e34521484377f36196fac869c7","digest":"a96b3c5709d0e91a3df01fca8581d666a081a7cef9a029b10f6f3006a85d57e4","notes":"内测 0.9.61 · 优化未读提醒同步，支持撤销移除待发消息，改进附近隐私和注销回执。"}
