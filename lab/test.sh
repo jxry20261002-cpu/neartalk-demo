@@ -9,6 +9,7 @@ node lab/ops-test.cjs
 node lab/delta-test.cjs
 node lab/unread-test.cjs
 node lab/room-photo-test.cjs
+node lab/voice-preview-test.cjs
 tmp=$(mktemp -d)
 cp server/fixture.jpg server/fixture.m4a lab/full-test.cjs lab/net-test.cjs "$tmp/"
 cp lab/release.cjs "$tmp/server.cjs"

@@ -8,7 +8,7 @@ const now=Date.now()
 for(let id=1;id<=3;id++)db.prepare('INSERT INTO users(id,name,session,expires) VALUES(?,?,?,?)').run(id,'Test'+id,crypto.createHash('sha256').update(tokens[id]).digest('hex'),now+86400000)
 db.prepare("INSERT INTO msgs(id,peer,text,time,report) VALUES(2,0,'expired report',?,1)").run(now-86400001)
 const core=require('./core.cjs')(db,{sockets,notify(){}})
-const call=(id,op,extra={})=>core.request({version:12,build:86,campus:true,roomPreview:true,op,...extra},tokens[id],'127.0.0.1')
+const call=(id,op,extra={})=>core.request({version:12,build:87,campus:true,roomPreview:true,op,...extra},tokens[id],'127.0.0.1')
 const jpeg=require('node:fs').readFileSync(require('node:path').join(__dirname,'../server/fixture.jpg')).toString('base64')
 const send={command:'photo',jpeg,clientId:rand()}
 const r=call(2,'room',send)

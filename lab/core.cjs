@@ -423,7 +423,7 @@ function handle(x,id){
    if(typeof x.audio!=='string'||x.audio.length>135000||! /^[a-zA-Z0-9+/]+=*$/.test(x.audio))return 400
    audio=Buffer.from(x.audio,'base64')
    if(audio.length<100||audio.length>100000||audio.toString('base64')!==x.audio||audio.toString('ascii',4,8)!=='ftyp')return 400
-   body='[语音]';digest=hash(audio)
+   body=require('./voice-preview.cjs')(audio);digest=hash(audio)
   }else return 400
   const prior=get('SELECT id,recipient,kind,content_hash FROM direct WHERE sender=? AND client_id=?',id,x.clientId)
   if(prior){
@@ -603,7 +603,7 @@ function admin(id,x,peer){
 // One short-lived acknowledgement per authenticated member. Cache only IDs
 // and digests, never messages, coordinates, photos or bearer tokens.
 const baselines=new Map()
-const hasRoomPhotos=build=>build===83||build===84||build===85||build===86
+const hasRoomPhotos=build=>build===83||build===84||build===85||build===86||build===87
 const hasDelta=build=>build===75||build===76||build===82||hasRoomPhotos(build)
 function syncPeers(x,id,session,out,now){
  const previous=baselines.get(id)
