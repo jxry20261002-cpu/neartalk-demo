@@ -1,5 +1,12 @@
 # NearTalk 项目记忆
 
+## 0.9.73（105）直接升级候选，尚未推送到手机
+
+以 0.9.70（102）为已发布基线，合并 103 的节能、通知和雷达波纹改动，跳过 103、104 单独发行。源文件及复验步骤见 development/candidate105。此分支未更新线上清单或触发部署。
+
+保留原账号、资料、动态、历史私聊及举报。历史内容仍可由服务端读取，新私聊双方核对安全码后加密发送，服务器保存密文约 30 天。群聊和动态不适用私聊加密。未提供前向保密或换机恢复。旧端可同步历史和检查更新，迁移后无法新发私聊。附近热聊采用前台定位判断城市，取消自由选城。真机、线上数据库、原签名和新包分发仍待核验。
+
+
 [最新开发进度](https://github.com/jxry20261002-cpu/neartalk-demo/tree/project-memory) · [历次验收](development/LAUNCH_CHECKLIST.md) · [开发验证](https://github.com/jxry20261002-cpu/neartalk-demo/actions/workflows/neartalk-dev.yml) · [项目记忆刷新记录](https://github.com/jxry20261002-cpu/neartalk-demo/actions/workflows/project-memory.yml)
 
 **阶段**　面向成年人的附近社交，优先在大学城进行 Android 邀请内测。iOS、商业化和正式上线尚未排期。新对话从本文、[协作约定](AGENTS.md) 和最新验收记录开始。先对照远端两个分支的提交，再判断当前版本。

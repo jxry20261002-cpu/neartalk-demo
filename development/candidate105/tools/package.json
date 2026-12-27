@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "@lzxue/l7-tianditu-data": "0.2.0",
+    "libsql": "0.5.29"
+  }
+}
