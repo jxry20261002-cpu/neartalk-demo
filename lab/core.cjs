@@ -600,7 +600,7 @@ if(!get('SELECT 1 FROM upgrades WHERE v=27')){
 require('./schema40.cjs')(db)
 const upgraded=id=>!!get('SELECT 1 FROM full_clients WHERE uid=?',id)
 function credentials(x){
- if(typeof x.pass!=='string'||x.pass.length<10||x.pass.length>80||!/[A-Za-z]/.test(x.pass)||!/[0-9]/.test(x.pass)||
+ if(typeof x.pass!=='string'||x.pass.length<8||x.pass.length>80||!/[A-Za-z]/.test(x.pass)||!/[0-9]/.test(x.pass)||
   !Number.isInteger(x.age)||x.age<18||x.age>110||!['♂','♀',''].includes(x.gender)||x.agree!==true)fail(400,'请确认成年及密码要求')
  const salt=random()
  return {salt,pw:c.scryptSync(x.pass,salt,32)}

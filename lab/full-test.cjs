@@ -27,9 +27,11 @@ async function rpc(t,op,props={},expected=200,path='/full'){
  const a=(await rpc('','',{action:'pair',code:invite,name:'Owner'},200,'/sync')).token
  const info=await rpc(a,'sync')
  assert.equal(info.me.admin,true);assert.equal(info.me.bound,false)
- const user={name:'TestMember',age:23,gender:'',agree:true,visible:false,pass:'A2'+rand()}
+ const user={name:'TestMember',age:23,gender:'',agree:true,visible:false,pass:'A2'+rand().slice(0,6)}
+ await rpc(a,'bind',{...user,pass:user.pass.slice(0,7)},400)
  await rpc(a,'bind',user)
  const code=(await rpc(a,'manage',{command:'invite'})).code
+ for(const pass of [user.pass.slice(0,7),'12345678','abcdefgh','a2'+'b'.repeat(79)])await rpc('','register',{...user,invite:code,pass},400)
  const b=(await rpc('','register',{...user,invite:code})).session
  assert(b&&b.length===64)
  await rpc('','register',{...user,invite:code,name:'other'},410)
