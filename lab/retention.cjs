@@ -6,7 +6,7 @@ function maintainContent(db,now){
  const run=(sql,...args)=>db.prepare(sql).run(...args)
  db.exec('BEGIN IMMEDIATE')
  try{
-  run('DELETE FROM msgs WHERE seq IN (SELECT seq FROM msgs WHERE peer IN (0,-1) AND time<=? ORDER BY time LIMIT 500)',now-DAY)
+  run('DELETE FROM msgs WHERE seq IN (SELECT seq FROM msgs WHERE peer<=0 AND time<=? ORDER BY time LIMIT 500)',now-DAY)
   run('DELETE FROM room_media WHERE ts<=?',now-DAY)
   run('DELETE FROM group_sends WHERE ts<?',now-DAY)
   run('INSERT OR IGNORE INTO media_retire SELECT m.post,? FROM social_media m JOIN social_posts p ON p.id=m.post WHERE p.hidden=1',now)

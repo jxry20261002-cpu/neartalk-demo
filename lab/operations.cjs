@@ -119,10 +119,10 @@ function create(db,core,sockets,issue){
    return {...r,rate:percent(r.returned,r.base)}
   }
   const groups=[0,-1].map((peer,i)=>{
-   const row=one('SELECT COUNT(*) messages,COUNT(DISTINCT id) senders,MAX(time) last FROM msgs WHERE peer=? AND time>? AND id<>1',peer,now-DAY)
-   const active=users.filter(m=>m.online&&core.roomPresence.get(m.id)?.peer===peer&&now-core.roomPresence.get(m.id).at<=15000)
-   return {...row,online:active.length,name:i?'附近热聊·长清 02厅':'附近热聊·长清 01厅',
-    pending:one('SELECT COUNT(*) n FROM group_cases WHERE peer=? AND closed IS NULL',peer).n}
+   const row=one('SELECT COUNT(*) messages,COUNT(DISTINCT id) senders,MAX(time) last FROM msgs WHERE (peer=? OR (?=0 AND peer < -1)) AND time>? AND id<>1',peer,peer,now-DAY)
+   const active=users.filter(m=>m.online&&(core.roomPresence.get(m.id)?.peer===peer||peer===0&&core.roomPresence.get(m.id)?.peer< -1)&&now-core.roomPresence.get(m.id).at<=15000)
+   return {...row,online:active.length,name:i?'历史群聊':'附近热聊',
+    pending:one('SELECT COUNT(*) n FROM group_cases WHERE (peer=? OR (?=0 AND peer < -1)) AND closed IS NULL',peer,peer).n}
   })
   const cases=all(`SELECT 'group' kind,seq id,peer,target,opened ts,'群消息' reason FROM group_cases WHERE closed IS NULL
     UNION ALL SELECT 'social',id,0,target,ts,CASE kind WHEN 'post' THEN '动态 · ' ELSE '评论 · ' END||reason FROM social_reports WHERE status='pending'

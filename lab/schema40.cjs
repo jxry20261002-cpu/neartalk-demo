@@ -7,6 +7,7 @@ module.exports=db=>{
     UPDATE msgs SET retracted=1 WHERE peer IN(0,-1) AND text='已由管理员撤回'; COMMIT;`)
  }
  db.exec(`
+ CREATE TABLE IF NOT EXISTS city_room(uid INTEGER PRIMARY KEY,code INTEGER NOT NULL,cursor INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS group_cases(seq INTEGER PRIMARY KEY,peer INTEGER,target INTEGER,excerpt TEXT,opened INTEGER,closed INTEGER,decision TEXT,actor INTEGER);
  CREATE TABLE IF NOT EXISTS media_retire(post INTEGER PRIMARY KEY,since INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS media_usage(bucket INTEGER,kind TEXT,bytes INTEGER,PRIMARY KEY(bucket,kind));
@@ -41,6 +42,17 @@ module.exports=db=>{
  CREATE TRIGGER IF NOT EXISTS daily_group AFTER INSERT ON msgs WHEN NEW.peer IN(0,-1) AND NEW.id<>1 BEGIN
  INSERT INTO traffic_day(day,rose,lilac) VALUES(date(NEW.time/1000,'unixepoch','+8 hours'),NEW.peer=0,NEW.peer=-1)
  ON CONFLICT(day) DO UPDATE SET rose=rose+excluded.rose,lilac=lilac+excluded.lilac; END;
+ CREATE TRIGGER IF NOT EXISTS city_media_delete AFTER DELETE ON msgs WHEN OLD.peer < -1
+ BEGIN DELETE FROM room_media WHERE seq=OLD.seq; END;
+ CREATE TRIGGER IF NOT EXISTS city_media_recall AFTER UPDATE OF text ON msgs WHEN NEW.peer < -1 AND NEW.text<>OLD.text
+ BEGIN DELETE FROM room_media WHERE seq=NEW.seq; END;
+ CREATE TRIGGER IF NOT EXISTS city_report AFTER UPDATE OF report ON msgs WHEN NEW.report=1 AND NEW.peer < -1 BEGIN
+ INSERT INTO group_cases(seq,peer,target,excerpt,opened) VALUES(NEW.seq,NEW.peer,NEW.id,NEW.text,unixepoch()*1000)
+ ON CONFLICT(seq) DO UPDATE SET excerpt=excluded.excerpt,opened=excluded.opened,closed=NULL,decision=NULL,actor=NULL WHERE closed IS NOT NULL;
+ END;
+ CREATE TRIGGER IF NOT EXISTS daily_city AFTER INSERT ON msgs WHEN NEW.peer < -1 AND NEW.id<>1 BEGIN
+ INSERT INTO traffic_day(day,rose) VALUES(date(NEW.time/1000,'unixepoch','+8 hours'),1)
+ ON CONFLICT(day) DO UPDATE SET rose=rose+1; END;
  CREATE TRIGGER IF NOT EXISTS daily_dm AFTER INSERT ON direct WHEN NEW.sender<>1 BEGIN
  INSERT INTO traffic_day(day,dm) VALUES(date(NEW.ts/1000,'unixepoch','+8 hours'),1) ON CONFLICT(day) DO UPDATE SET dm=dm+1; END;
  CREATE TRIGGER IF NOT EXISTS track_join AFTER INSERT ON users BEGIN INSERT OR IGNORE INTO joins VALUES(NEW.id,unixepoch()*1000); END;

@@ -103,6 +103,41 @@ function request(localAddress,auth,body={},path='/full'){
  assert.deepEqual(frames[4].rows.map(r=>r.peer),[0,-1])
  console.log('PASS live delete corrects recipient snapshot, both rooms preserved')
  recovery.terminate()
+ // Two real TLS sessions: only the currently selected city may deliver events.
+ const regional=new WebSocket('wss://127.0.0.1:18443/events',{ca,localAddress:mobile,headers:{Authorization:'Bearer '+session,'X-NearTalk-Region':'1','X-NearTalk-Unread':'1'}})
+ const changes=[]
+ regional.on('message',raw=>changes.push(JSON.parse(raw)))
+ async function cityCall(user,op,body){
+  const result=await request(wifi,user,{...opts,regional:true,op,...body})
+  assert.equal(result.status,200)
+  return JSON.parse(result.raw)
+ }
+ const until=async fn=>{
+  for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,30))}
+  assert.fail('city event timeout')
+ }
+ try{
+  await until(()=>changes.length>=2)
+  assert(!changes[1].rows.some(x=>x.peer<=0))
+  await cityCall(owner,'citySelect',{code:370100,previous:0})
+  await cityCall(session,'citySelect',{code:310000,previous:0})
+  const sendCity=async text=>{
+   await new Promise(r=>setTimeout(r,500))
+   await cityCall(owner,'cityRoom',{city:370100,roomId:1,command:'send',text,clientId:c.randomBytes(16).toString('hex')})
+  }
+  await sendCity('isolated text')
+  await cityCall(session,'citySelect',{code:370100,previous:310000})
+  await sendCity('local text')
+  await until(()=>changes.some(e=>e.msg))
+  const delivered=changes.filter(e=>e.msg)
+  assert.equal(delivered.length,1)
+  assert.equal(delivered[0].msg.peer,0)
+  assert(!delivered[0].msg.text)
+  assert.equal((await cityCall(session,'sync',{})).roomUnread,1)
+  await cityCall(session,'citySelect',{code:0,previous:370100})
+  assert.equal((await cityCall(session,'sync',{})).roomUnread,0)
+  console.log('PASS real WSS city isolation, same-city event, cursor on switch, leave')
+ }finally{regional.terminate()}
  console.log('PASS opt-in reconnect unread metadata over WSS')
 
  for(const ip of [wifi,mobile,wifi]){

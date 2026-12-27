@@ -636,6 +636,32 @@ function fullAuth(x,addr){
 }
 // peer=0 retains the original room and cursor. Positive peers are legacy DMs.
 const roomPresence=new Map()
+const {cities,suggest}=require('./city-room.cjs')
+const changes=new Map()
+windows.push(changes)
+function selectedCity(uid){return get('SELECT code FROM city_room WHERE uid=?',uid)?.code||0}
+function cityInfo(code){return code?{code,name:cities[code]}:null}
+function cursorFor(id,peer){
+ if(peer< -1)return get('SELECT cursor FROM city_room WHERE uid=? AND code=?',id,-peer)?.cursor||0
+ return get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
+}
+function changeCity(id,x){
+ const code=x.code,prior=selectedCity(id)
+ if(!Number.isSafeInteger(code)||code!==0&&!Object.hasOwn(cities,code))return 400
+ if(prior===code)return {city:cityInfo(code)}
+ if(x.previous!==prior)return 409
+ if(code&&!take(changes,id,6,600000))return 429
+ if(code){
+  // Existing conversations remain readable but are never replayed as new alerts.
+  const last=get('SELECT MAX(seq) seq FROM msgs WHERE peer=?',-code).seq||0
+  run('INSERT INTO city_room VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET code=excluded.code,cursor=excluded.cursor',id,code,last)
+ }else run('DELETE FROM city_room WHERE uid=?',id)
+ roomPresence.delete(id)
+ const socket=sockets.get(id)
+ if(socket?.regional)socket.city=code
+ notify({type:'refresh',reconcile:true},id)
+ return {city:cityInfo(code)}
+}
 function viewers(id,peer,now,allowed){
  const ids=[]
  for(const [uid,v] of roomPresence){
@@ -645,7 +671,7 @@ function viewers(id,peer,now,allowed){
  return ids
 }
 function muteRoom(id,peer,until){
- if(peer===0)run('UPDATE users SET mute=? WHERE id=?',until,id)
+ if(peer!==-1)run('UPDATE users SET mute=? WHERE id=?',until,id)
  else run('INSERT INTO lilac_state(uid,mute) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET mute=excluded.mute',id,until)
 }
 function admin(id,x,peer){
@@ -682,7 +708,7 @@ function admin(id,x,peer){
   notify({type:'refresh',reconcile:op==='hide'})
  }
  return {memberLimit,people:all("SELECT m.id,COALESCE(NULLIF(m.nickname,''),m.login) name, CASE WHEN ?=-1 THEN COALESCE(l.mute,0) ELSE u.mute END > ? muted,p.until_ms>? vip,p.suspended FROM members m JOIN users u ON m.id=u.id LEFT JOIN privileges p ON p.uid=m.id LEFT JOIN lilac_state l ON l.uid=m.id",peer,now,now),
- reports:all("SELECT seq,target id,excerpt text,opened FROM group_cases WHERE peer=? AND closed IS NULL ORDER BY opened LIMIT 50",peer),
+ reports:x.regional===true?all("SELECT seq,target id,excerpt text,opened FROM group_cases WHERE peer < -1 AND closed IS NULL ORDER BY opened LIMIT 50"):all("SELECT seq,target id,excerpt text,opened FROM group_cases WHERE peer=? AND closed IS NULL ORDER BY opened LIMIT 50",peer),
  cases:all(`SELECT id,target,reason,note,0 social,NULL content FROM moderation WHERE status='pending'
   UNION ALL SELECT id,target,reason,note,1 social,CASE WHEN kind='post' THEN (SELECT body FROM social_posts WHERE id=content_id) ELSE (SELECT body FROM social_comments WHERE id=content_id) END content
   FROM social_reports WHERE status='pending' LIMIT 60`)}
@@ -746,6 +772,7 @@ function request(x,token,addr){
    run('UPDATE users SET session=NULL,expires=0,name=? WHERE id=?','closed:'+id,id)
    run("UPDATE members SET login=?,nickname='已注销用户',pw=NULL,salt=NULL,age=NULL,gender='',face='',visible=0,bio='',tags='[]',session=NULL WHERE id=?",'closed:'+id,id)
    run('INSERT INTO privileges(uid,suspended) VALUES(?,1) ON CONFLICT(uid) DO UPDATE SET suspended=1,until_ms=0',id)
+   run('DELETE FROM city_room WHERE uid=?',id)
    run('DELETE FROM portraits WHERE id=?',id)
    run('DELETE FROM follows WHERE owner=? OR target=?',id,id)
    run('UPDATE social_posts SET hidden=1 WHERE author=?',id)
@@ -774,6 +801,17 @@ function request(x,token,addr){
   if(member(id).pw)return 409
   bind(id,x,credentials(x));return {ok:true}
  }
+ if(['cityList','citySelect','cityRoom'].includes(x.op)){
+  if(!take(reqMember,id,90,60000))return 429
+  if(x.op==='cityList')return {cities,suggested:x.suggest===true?suggest(pos.get(id),Date.now()):null}
+  if(x.op==='citySelect')return changeCity(id,x)
+  const code=selectedCity(id)
+  if(!code||x.city!==code||x.roomId!==1)return 409
+  const result=room(id,{...x,campus:true},-code)
+  if(typeof result==='object')result.city=code
+  return result
+ }
+ if(x.regional===true&&['room','room2'].includes(x.op))return 409
  if(x.op==='manage2'||x.op==='room2'){
   if(x.roomId!==2)return 400
   x={...x,op:x.op.slice(0,-1)}
@@ -784,6 +822,11 @@ function request(x,token,addr){
  if(x.op==='logout'||x.op==='pause'||x.op==='sync'&&!x.viewingRoom)roomPresence.delete(id)
  if(x.op==='manage'){
   if(!take(reqMember,id,90,60000))return 429
+  if(x.regional===true&&['dismiss','hide'].includes(x.command)){
+   const ref=get('SELECT peer FROM group_cases WHERE seq=? AND closed IS NULL',x.seq)
+   if(!ref||ref.peer>=-1)return 404
+   return admin(id,x,ref.peer)
+  }
   return admin(id,x,peer)
  }
  if(x.op==='room'){
@@ -802,9 +845,9 @@ function request(x,token,addr){
   run('INSERT INTO activity VALUES(?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET stamp=excluded.stamp,build=excluded.build WHERE stamp<excluded.stamp-60000 OR build<>excluded.build',id,dateKey(now),now,build)
   const allowed=new Set([id,...response.peers.map(p=>p.id)])
   function snapshot(peer){
-   const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
+   const cursor=cursorFor(id,peer)
    const unread=get('SELECT COUNT(*) n FROM msgs WHERE peer=? AND id<>? AND retracted=0 AND seq>? AND time>? AND NOT EXISTS (SELECT 1 FROM peer_blocks WHERE (owner=? AND target=msgs.id) OR (target=? AND owner=msgs.id)) AND NOT EXISTS (SELECT 1 FROM privileges WHERE uid=msgs.id AND suspended=1)',peer,id,cursor,now-86400000,id,id).n
-   const result={roomId:peer===0?1:2,unread}
+   const result={roomId:peer===-1?2:1,unread}
    if(x.roomPreview===true){
     const latest=roomWindow(id,now,1,peer)[0]
     result.preview=latest?{id:latest.id,text:Array.from(latest.text).slice(0,80).join('')}:null
@@ -815,12 +858,20 @@ function request(x,token,addr){
    }
    return result
   }
-  const first=snapshot(0)
-  response.roomUnread=first.unread
-  if(x.roomPreview===true)response.roomPreview=first.preview
-  if(x.campus===true){
-   response.rooms=[first,snapshot(-1)]
-   response.roomUnread+=response.rooms[1].unread
+  if(x.regional===true){
+   const code=selectedCity(id)
+   response.city=cityInfo(code)
+   response.rooms=code?[snapshot(-code)]:[]
+   response.roomUnread=response.rooms[0]?.unread||0
+   response.roomPreview=response.rooms[0]?.preview||null
+  }else{
+   const first=snapshot(0)
+   response.roomUnread=first.unread
+   if(x.roomPreview===true)response.roomPreview=first.preview
+   if(x.campus===true){
+    response.rooms=[first,snapshot(-1)]
+    response.roomUnread+=response.rooms[1].unread
+   }
   }
   syncPeers(x,id,session,response,now)
   if(x.op==='nickname')notify({type:'refresh'})
@@ -829,7 +880,7 @@ function request(x,token,addr){
 }
 // Authenticated WSS reconnect: authoritative unread metadata only (no bodies,
  // no location, no mutations of presence, quota or read marks).
-function unreadSnapshot(id,campus,now=Date.now(),limit=maxPeer){
+function unreadSnapshot(id,campus,now=Date.now(),limit=maxPeer,regional=false){
  if(!member(id)||suspended(id))return []
  const rows=all(`SELECT d.sender AS peer,MAX(d.id) AS seq,COUNT(*) AS unread
   FROM direct d JOIN members m ON m.id=d.sender
@@ -838,13 +889,14 @@ function unreadSnapshot(id,campus,now=Date.now(),limit=maxPeer){
   AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=d.sender AND suspended=1)
   AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:viewer AND target=d.sender) OR (target=:viewer AND owner=d.sender))
   GROUP BY d.sender ORDER BY d.sender`,{viewer:id,limit})
- for(const peer of campus?[0,-1]:[0]){
-  const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
+ const city=regional?selectedCity(id):0
+ for(const peer of regional?(city?[-city]:[]):campus?[0,-1]:[0]){
+  const cursor=cursorFor(id,peer)
   const row=get(`SELECT MAX(r.seq) AS seq,COUNT(*) AS unread FROM msgs r
    JOIN members m ON m.id=r.id WHERE r.peer=? AND r.id<>? AND r.seq>? AND r.time>? AND r.retracted=0
    AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1)
    AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id))`,peer,id,cursor,now-86400000,id,id)
-  if(row.unread)rows.push({peer,...row})
+  if(row.unread)rows.push(regional?{regional:true,peer:0,...row}:{peer,...row})
  }
  return rows
 }
@@ -861,7 +913,7 @@ function room(id,x,peer){
   if(!Number.isSafeInteger(x.seq))return 400
   const media=get('SELECT r.id,m.jpeg FROM room_media m JOIN msgs r ON r.seq=m.seq WHERE r.seq=? AND r.peer=? AND r.time>? AND m.ts>?',x.seq,peer,now-86400000,now-86400000)
   if(!media||!visibleMember(id,media.id))return 404
-  return {roomId:1-peer,seq:x.seq,jpeg:Buffer.from(media.jpeg).toString('base64')}
+  return {roomId:peer===-1?2:1,seq:x.seq,jpeg:Buffer.from(media.jpeg).toString('base64')}
  }
  markActive(id,now)
  roomPresence.set(id,{peer,at:now})
@@ -871,7 +923,7 @@ function room(id,x,peer){
   if(!msg||!visibleMember(id,msg.id))return 403
   run('UPDATE msgs SET report=1 WHERE seq=?',x.seq);notify({type:'refresh'},1)
  }
- let muted=(get(peer===0?'SELECT mute FROM users WHERE id=?':'SELECT mute FROM lilac_state WHERE uid=?',id)?.mute||0)>now
+ let muted=(get(peer!==-1?'SELECT mute FROM users WHERE id=?':'SELECT mute FROM lilac_state WHERE uid=?',id)?.mute||0)>now
  const photo=x.command==='photo',sending=photo||x.command==='send'
  if(!photo&&x.jpeg!==undefined)return 400
  let duplicate=false,bytes=null,digest,text,photoSeq
@@ -927,11 +979,12 @@ function room(id,x,peer){
   }
  }
  if(Number.isSafeInteger(x.readSeq)&&get('SELECT 1 FROM msgs WHERE seq=? AND peer=?',x.readSeq,peer)){
-  if(peer===-1)run('INSERT INTO lilac_state(uid,seq) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET seq=MAX(seq,excluded.seq)',id,x.readSeq)
+  if(peer< -1)run('UPDATE city_room SET cursor=MAX(cursor,?) WHERE uid=? AND code=?',x.readSeq,id,-peer)
+  else if(peer===-1)run('INSERT INTO lilac_state(uid,seq) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET seq=MAX(seq,excluded.seq)',id,x.readSeq)
   else run('INSERT INTO room_marks VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET seq=MAX(seq,excluded.seq)',id,x.readSeq)
  }
  // Start at the oldest unseen page. Require an explicit advance when a backlog spans pages.
- const cursor=get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
+ const cursor=cursorFor(id,peer)
  const first=x.paged===true?all(`SELECT seq,id,text,time FROM msgs r WHERE peer=? AND seq>? AND time>? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=r.id AND suspended=1) AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=r.id) OR (target=? AND owner=r.id)) ORDER BY seq LIMIT 51`,peer,cursor,now-86400000,id,id):[]
  const more=first.length>50
  const messages=(more?first.slice(0,50):roomWindow(id,now,50,peer).reverse()).map(m=>({...m,name:displayName(member(m.id))}))
@@ -941,8 +994,8 @@ function room(id,x,peer){
    if(row)m.imageBytes=row.raw_bytes
   }
  }
- return {roomPhotos:hasRoomPhotos(x)&&!manualImages,photoSeq,messages,more,muted,quota:q,roomId:peer===0?1:2,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
+ return {roomPhotos:hasRoomPhotos(x)&&!manualImages,photoSeq,messages,more,muted,quota:q,roomId:peer===-1?2:1,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
 }
-return {admin,seen,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review,unreadSnapshot}
+return {admin,seen,selectedCity,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review,unreadSnapshot}
 }
 

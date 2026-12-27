@@ -79,12 +79,15 @@ function service(db,release=require('./update.json')){
  const ops=require('./operations.cjs')(db,core,sockets,issue)
  const hub=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false})
  function notify(event,target=0,skip=0){
-  const raw=JSON.stringify(event)
+  const group=event.msg?.peer<=0,cityEvent=event.msg?.peer< -1
+  const raw=JSON.stringify(cityEvent?{type:'message',msg:{regional:true,peer:0,id:event.msg.id,seq:event.msg.seq,time:event.msg.time}}:event)
   // Direct messages and private refreshes must not scan every connected socket.
   const recipient=target?sockets.get(target):null
   const destinations=target?(recipient?[[target,recipient]]:[]):sockets
   for(const [id,s] of destinations){
    if(id===skip)continue
+   if(group&&Boolean(s.regional)!==cityEvent)continue
+   if(cityEvent&&s.city!==-event.msg.peer)continue
    if(event.msg?.peer===-1&&!s.campus)continue
    if(event.msg&&core.blocked(event.msg.id,id))continue
    if(s.expires<=Date.now()||s.bufferedAmount>131072){s.terminate();continue}
@@ -92,7 +95,7 @@ function service(db,release=require('./update.json')){
      if(event.msg?.peer>0&&event.msg.id>s.maxPeer)s.send('{"type":"refresh"}')
      else s.send(raw)
      if(event.reconcile&&s.recovery){
-      try{s.send(JSON.stringify({type:'unread',rows:core.unreadSnapshot(id,s.campus,Date.now(),s.maxPeer)}))}
+      try{s.send(JSON.stringify({type:'unread',rows:core.unreadSnapshot(id,s.campus,Date.now(),s.maxPeer,s.regional)}))}
       catch{s.terminate()}
      }
     }
@@ -116,6 +119,8 @@ function service(db,release=require('./update.json')){
     const id=user.id
     sockets.get(id)?.terminate()
     s.maxPeer=req.headers['x-neartalk-maxpeer']===String(maxPeer)?maxPeer:200
+    s.regional=req.headers['x-neartalk-region']==='1'
+    if(s.regional)s.city=core.selectedCity(id)
     s.campus=req.headers['x-neartalk-rooms']==='2'
     sockets.set(id,s);s.expires=user.expires;s.alive=true
     s.on('error',()=>s.terminate())
@@ -127,7 +132,7 @@ function service(db,release=require('./update.json')){
     try{
      const recovery=req.headers['x-neartalk-unread']==='1'&&core.upgraded(id)
      s.recovery=recovery
-     const rows=recovery?core.unreadSnapshot(id,s.campus,Date.now(),s.maxPeer):null
+     const rows=recovery?core.unreadSnapshot(id,s.campus,Date.now(),s.maxPeer,s.regional):null
      s.send(JSON.stringify(recovery?{type:'ready',unread:true}:{type:'ready'}))
      if(recovery)s.send(JSON.stringify({type:'unread',rows}))
     }catch{s.terminate()}
@@ -283,7 +288,7 @@ function service(db,release=require('./update.json')){
     const raw=JSON.stringify(value)
     // Opt in by encoding, never compress login/registration or credential responses.
     if((d.op==='sync'||d.op==='loc'||d.op==='send')&&value.me||
-       ['feed','postImage','comments','history','voice','image','room','room2'].includes(d.op)&&!value.session){
+       ['feed','postImage','comments','history','voice','image','room','room2','cityRoom','cityList'].includes(d.op)&&!value.session){
      res.setHeader('Vary','Accept-Encoding')
      if(raw.length>1024&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')){
       return gzip(raw,{level:3},(err,bytes)=>{
