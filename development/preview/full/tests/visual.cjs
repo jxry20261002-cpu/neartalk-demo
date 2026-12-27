@@ -28,7 +28,7 @@ module.exports=async({page,tokens,errors,db})=>{
     return [x,y,width,height].map(n=>Math.round(n*10)/10)
    }
    const boxes={}
-   for(const selector of ['#shell','header','header .brand','#nearNotice','#toast','#ntPull','.page.active .head','.nav','.nav button','#ntRadar','#locate','#chatSearch','#myProfile','#compose','#msg','#voiceBtn','#emojiBtn','#send-chat','.wrap','main','.metrics','.card']){
+   for(const selector of ['#shell','header','header .brand','#nearNotice','#toast','#skyScope','#ntQuiet','.page.active .head','.nav','.nav button','#ntRadar','#locate','#chatSearch','#myProfile','#compose','#msg','#voiceBtn','#emojiBtn','#send-chat','.wrap','main','.metrics','.card']){
     const el=root.querySelector(selector)
     if(el&&el.offsetWidth)boxes[selector]=rect(el)
    }
@@ -50,8 +50,8 @@ module.exports=async({page,tokens,errors,db})=>{
    }
    if(name==='near'||name==='radar'||name.startsWith('density')){
     if([...document.querySelectorAll('#ntRangeBox button')].some(el=>el.scrollWidth>el.clientWidth+1))issues.push('distance labels overflow')
-    const pull=boxes['#ntPull'],nav=boxes['.nav']
-    if(!pull||Math.abs(pull[1]+pull[3]-nav[1])>1)issues.push('drawer / navigation overlap or gap')
+    const pull=boxes['#skyScope']||boxes['#ntQuiet'],nav=boxes['.nav']
+    if(!pull||pull[1]+pull[3]>nav[1]+1||pull[1]<0)issues.push('scope overlaps navigation')
     if(boxes['#toast'])issues.push('floating unread notice over radar')
     if(boxes['#nearNotice']&&query('#nearNotice').scrollWidth>query('#nearNotice').clientWidth+1)issues.push('unread text clipped')
     if(name==='radar'||name.startsWith('density')){
@@ -83,8 +83,8 @@ module.exports=async({page,tokens,errors,db})=>{
   await snap('near')
  }
  await size(390,844)
- await p.tap('#ntDemoToggle')
- await p.tap('#ntSizes button[value="30"]')
+ await p.tap('#skyOptions');await snap('sky-settings');await p.tap('#ntDemoToggle')
+ await p.tap('#skyOptions');await p.tap('#ntSizes button[value="30"]')
  await p.waitForFunction(()=>document.querySelectorAll('.nt-dot').length===30)
  for(const w of [320,390,430]){
   await size(w,w===320?568:844)
@@ -97,22 +97,20 @@ module.exports=async({page,tokens,errors,db})=>{
    },n))
    if(n===20||n===200)await snap('density'+n)
    if(n===200){
-    const bubble=p.locator('.nt-dot.cluster').first(),total=Number(await bubble.textContent())
-    assert((await bubble.boundingBox()).width>=24)
-    await bubble.tap()
-    await p.waitForSelector("#ntList:not([hidden])")
-    assert.equal(await p.locator('.nt-demo-row:visible').count(),total)
-    await p.tap('#ntPull')
-    await p.tap('#ntPull')
-    assert.equal(await p.locator('.nt-demo-row:visible').count(),200)
-    await p.tap('#ntShade',{position:{x:10,y:10}})
-    await p.waitForSelector('#ntList',{state:'hidden'})
+    assert.equal(await p.locator('.nt-dot').count(),200)
+    await p.locator('.nt-dot').nth(4).tap()
+    await p.waitForSelector('#ntContact')
+    await snap('sky-member')
+    await p.tap('#skyBack',{position:{x:10,y:10}})
+    await p.waitForSelector('#ntContact',{state:'hidden'})
+    await p.tap('#skyOptions');await p.tap('#ntPull')
+    assert.equal(await p.locator('.nt-dot').count(),200)
    }
   }
  }
- await size(390,844);await p.tap('#ntSizes button[value="30"]')
+ await size(390,844);await p.tap('#skyOptions');await p.tap('#ntSizes button[value="30"]')
  await snap('radar')
- assert((await p.locator('#ntMore').boundingBox()).height>=48)
+ await p.locator('.nt-dot').first().tap();assert((await p.locator('#ntMore').boundingBox()).height>=48);await p.tap('#skyGrip')
  await size(320,640);await snap('radar')
  await tab('discover')
  await p.waitForSelector('#topicStart')
@@ -271,6 +269,22 @@ module.exports=async({page,tokens,errors,db})=>{
  await p.waitForSelector('#ntOps :text("业务容量")')
  await p.locator('#ntOps :text("业务容量")').first().scrollIntoViewIfNeeded()
  await snap('storage')
+ await p.tap('#ntOps [data-act="tab"][data-key="7"]')
+ if(await p.isVisible('#ntOps [data-act="merchant"]')){
+  await p.tap('#ntOps [data-act="merchant"]')
+  for(const [width,height] of [[320,520],[390,844],[1000,850]]){
+   await size(width,height);await snap('sky-draft')
+   assert(await p.locator('#ntOps .modal').evaluate(m=>m.scrollWidth<=m.clientWidth+1))
+  }
+  await p.fill('#ntOps #bizName','云边咖啡')
+  await p.fill('#ntOps #bizPlace','商业街')
+  await p.fill('#ntOps #bizPromo','午后时光')
+  await p.tap('#ntOps [data-act="saveMerchant"]')
+  await p.waitForSelector('#ntOps [data-act="archiveMerchant"]')
+  await snap('sky-drafts')
+  await p.tap('#ntOps [data-act="archiveMerchant"]')
+  await p.waitForSelector('#ntOps :text("恢复")')
+ }
  await p.tap('#ntOps [data-act="tab"][data-key="6"]')
  await p.waitForSelector('#ntOps :text("双证书版本")')
  for(const [width,height] of [[320,640],[390,844],[760,940],[761,940],[1080,920],[1081,920],[1440,960]]){

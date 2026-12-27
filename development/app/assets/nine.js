@@ -217,15 +217,7 @@ function nearbyPeople(d){
    .sort((a,b)=>Number(b.online)-Number(a.online)||a.range-b.range||a.id-b.id)
 }
 function renderNearby(d){
- const people=$('people')
- const sharing=geoSharing()
- $('nearFilters').hidden=!sharing||!d.cell
- people.replaceChildren()
- if(!sharing){people.textContent='附近展示已关闭。开启后可查看附近成员。';return}
- if(!d.cell){people.textContent='正在等待大致位置，可继续使用消息和发现。';return}
- for(const p of nearbyPeople(d))people.append(personRow(p,true))
- if(!people.childElementCount)people.textContent=d.peers.some(p=>p.range)
-   ?'没有符合筛选条件的成员，可调整筛选。':'附近暂时没有展示中的成员。'
+ $('nearFilters').hidden=!ntDemo&&(!geoSharing()||!d.cell)
 }
 for(const id of ['nearOnline','nearGender'])$(id).onchange=()=>{if(data){renderNearby(data);mapPerson(data)}}
 function entry(p){return p.name+' '+p.gender+(p.age?' · '+p.age+'岁':'')}
@@ -1419,7 +1411,7 @@ function geoLabel(){
 }
 function stopGeo(){
  lowAccuracy=false;fixFailed=false;manualFix=false
- localStorage.removeItem(pref());locating=false;queued=null;Geo.cancel()
+ localStorage.removeItem(pref()+'.sky');localStorage.removeItem(pref());locating=false;queued=null;Geo.cancel()
  retryHide=0;renderMap();renderNearby(data);geoLabel();geoTick()
 }
 function locateForSharing(manual=false){
@@ -1461,8 +1453,8 @@ window.addEventListener('online',()=>{
 function toggleGeo(){
  if(geoSharing())return stopGeo()
  if(data.radius!==20)return toast('服务端暂不支持附近展示')
- ask('开启附近展示？','20 公里内同样开启展示、且与你没有拉黑关系的内测成员，可以看到你的头像和约 1 公里网格的大致片区。可在「附近」或「我的」随时关闭。',()=>{
-  localStorage.setItem(pref(),'on');nextFix=0;locateForSharing();geoLabel();renderNearby(data)
+ ask('开启附近展示？','默认 20 公里内同样开启展示、且与你没有拉黑关系的内测成员，可以看到你的头像和约 1 公里网格的大致片区。可在「附近」或「我的」随时关闭。',()=>{
+  localStorage.removeItem(pref()+'.sky');localStorage.setItem(pref(),'on');nextFix=0;locateForSharing();geoLabel();renderNearby(data)
  },'开启展示')
 }
 $('privacy').onclick=toggleGeo

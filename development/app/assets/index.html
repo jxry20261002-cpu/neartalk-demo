@@ -44,7 +44,7 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 <label for="invite" class="meta">一次性邀请码（15 分钟内有效）</label>
 <input class="field" id="invite" type="password" inputmode="numeric" maxlength="10" placeholder="输入 10 位数字" autocomplete="off">
 <div id="hint" class="meta" role="status"></div>
-<details class="notice"><summary>查看内测与隐私说明</summary><p>仅限受邀成年人。成员可查看你的资料与在线状态；只有主动开启附近展示后，20 公里内的符合条件的成员才可见你的头像和大致片区。资料、消息和举报会保存在服务器，管理员可查看。请勿分享敏感信息或传播邀请码。</p></details>
+<details class="notice"><summary>查看内测与隐私说明</summary><p>仅限受邀成年人。成员可查看你的资料与在线状态；只有主动开启附近展示后，符合条件的成员（默认 20 公里内，双方同意且服务支持时最多 50 公里）才可见你的头像和大致片区。资料、消息和举报会保存在服务器，管理员可查看。请勿分享敏感信息或传播邀请码。</p></details>
 <label class="settings"><input type="checkbox" id="agree">我已满 18 周岁，已阅读并同意内测说明</label>
 </div>
 <button class="primary" id="submit" type="submit">登录</button></form>
@@ -59,8 +59,8 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 <div class="mapwrap"><div id="mapStatus" class="settings" hidden><span id="tileState" role="status"></span><button id="tileRetry" class="btn" hidden>重试地图</button><button id="jumpToNearby" class="btn" hidden>看列表</button></div><div class="map-frame"><div id="map"></div><span class="mapKey" id="mapKey" hidden>头像为片区中心 · 约 1 公里网格</span><div id="empty"><b>正在准备地图</b><p>附近展示关闭时仅显示区域概览。</p></div></div></div>
 <div id="roads" hidden><button id="aroundMe" class="btn">我的区域</button><button id="aroundPeer" class="btn">对方参考片区</button><span id="street"></span></div>
 <div class="head nearby-list-head" id="nearbyList" tabindex="-1"><h3>附近列表</h3></div>
-<div class="line near-filters" id="nearFilters" hidden><select aria-label="筛选在线状态" id="nearOnline" class="field"><option value="all">全部状态</option><option value="online">仅在线</option></select><select aria-label="筛选性别" id="nearGender" class="field"><option value="all">不限性别</option><option value="♂">男</option><option value="♀">女</option></select></div><div class="card" id="people"></div>
-<div class="note">主动开启附近展示后，符合条件的 20 公里内成员可以看到你的头像和大致区域。进入后台不再定位，最后位置最多展示 15 分钟。灰圈是我的大致区域。头像标在对方约 1 公里网格中心，可放大查看周围道路。定位有误差，不能据此确定所在街道。关闭位置不影响聊天。</div>
+<div class="line near-filters" id="nearFilters" hidden><select aria-label="筛选在线状态" id="nearOnline" class="field"><option value="all">全部状态</option><option value="online">仅在线</option></select><select aria-label="筛选性别" id="nearGender" class="field"><option value="all">不限性别</option><option value="♂">男</option><option value="♀">女</option></select></div>
+<div class="note">主动开启附近展示后，符合条件的成员（默认 20 公里内，双方同意且服务支持时最多 50 公里）可以看到你的头像和大致区域。进入后台不再定位，最后位置最多展示 15 分钟。灰圈是我的大致区域。头像标在对方约 1 公里网格中心，可放大查看周围道路。定位有误差，不能据此确定所在街道。关闭位置不影响聊天。</div>
 </section>
 <section class="page" id="discover"><div class="head"><div><h2>发现</h2></div><button class="btn accent-action" id="openPost">＋ 发布</button></div><div class="social-tabs"><button id="feedAll" class="btn selected" aria-pressed="true">全部动态</button><button id="feedFollowing" class="btn" aria-pressed="false">我和关注的人</button><button id="refreshFeed" class="btn">刷新</button></div><div id="feedStatus" role="status" hidden></div><button class="btn social-hint" id="newFeed" hidden>有新动态 · 点击查看</button><div id="postFeed"></div><div class="head"><button id="moreFeed" class="btn" hidden>加载更多</button></div></section>
 <section class="page" id="messages"><div id="inbox"><div class="head"><div><h2>消息</h2><div class="sub" id="inboxHint">内测成员与会话</div></div><button class="btn" id="noticeShortcut">后台提醒</button></div>
@@ -218,7 +218,7 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 <details class="card settings-group" id="mediaSettings"><summary>媒体缓存</summary><p id="cacheSize" class="meta"></p><button class="btn" id="clearMedia" type="button">清理已加载媒体</button><p class="meta">仅清理本次打开的私聊媒体和动态图片缓存。保留账号、消息、草稿、待发内容与升级进度。</p></details>
 <details id="loginAccount"  class="card settings-group"><summary>登录账号</summary><div class="settings"><span>退出当前账号</span><button id="exit" class="btn">退出登录</button></div><div id="publishTools" hidden><p class="meta">仅本次内测管理员发布测试包</p><div class="line"><input class="field" id="publishCode" inputmode="numeric" maxlength="10" placeholder="发布授权码"><button class="btn" id="publishRelease">发布测试版</button></div></div></details>
 
-<details class="card settings-group"><summary>关于 NearTalk 0.9.26 · 隐私说明</summary><p>限受邀成年人测试。账号资料、聊天文字、图片和举报保存至管理员清理。退出登录会撤销会话并停止分享。注销和删除数据请联系本轮组织者。举报记录保存在内测服务器，需管理员人工查看。内测文字经过服务器规则审核。图片审核暂未启用；如有不当内容请举报。管理员可查看举报与内测内容，请勿上传个人敏感信息。</p><p>主动开启附近展示后，前台每 3 分钟尝试更新。20 公里内同样开启展示、且与你没有拉黑关系的内测成员可以看到你的头像和约 1 公里网格中心。后台不采集，最后位置最多保留 15 分钟。地图由 OpenStreetMap 提供，会接收网络地址与浏览区域。</p></details>
+<details class="card settings-group"><summary>关于 NearTalk 0.9.26 · 隐私说明</summary><p>限受邀成年人测试。账号资料、聊天文字、图片和举报保存至管理员清理。退出登录会撤销会话并停止分享。注销和删除数据请联系本轮组织者。举报记录保存在内测服务器，需管理员人工查看。内测文字经过服务器规则审核。图片审核暂未启用；如有不当内容请举报。管理员可查看举报与内测内容，请勿上传个人敏感信息。</p><p>主动开启附近展示后，前台每 3 分钟尝试更新。同样开启展示且与你没有拉黑关系的内测成员（默认 20 公里内，双方同意且服务支持时最多 50 公里）可以看到你的头像和约 1 公里网格中心。后台不采集，最后位置最多保留 15 分钟。地图由 OpenStreetMap 提供，会接收网络地址与浏览区域。</p></details>
   </div>
 </div>
 <div class="overlay" id="panel"><div class="sheet"><div class="avatar" hidden id="panelFace"></div><h3 id="panelTitle"></h3><p id="panelText" style="white-space:pre-wrap"></p><button class="primary" id="yes">确定</button><button class="btn" style="margin-top:var(--space-10)" onclick="hide('panel')">取消</button></div></div>

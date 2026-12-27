@@ -292,3 +292,94 @@ body :where(b,strong,h1,h2,h3,h4,th) {font-weight:480}
 #me .my-shortcuts svg,#me .my-plan h3 svg {color:var(--ink)}
 #me #privacy[aria-pressed=true] .geo-switch {background:var(--accent-mark)}
 #me #myName {font-weight:480}
+
+/* Sky edition. The art stays below the shell, outside every scrolling region. */
+#shell{isolation:isolate;position:relative}
+#skyArt{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+#shell:not(.nt-wide) #skyArt{height:min(46vh,100%);opacity:.53;mask-image:linear-gradient(black,transparent);-webkit-mask-image:linear-gradient(black,transparent)}
+#shell:not(.nt-wide,.chat-screen){background:#f4f8fb}
+#shell.nt-wide{background:#afc7d6;padding-bottom:calc(var(--size-bar) + var(--space-24) + env(safe-area-inset-bottom))}
+#shell.nt-wide>header{display:flex;background:transparent}
+#shell.nt-wide #near.active{padding:0}
+#shell.nt-wide #ntRadar{display:flex;flex-direction:column}
+#shell.nt-wide #near>.head:first-child{pointer-events:none}
+#skyOptions,#shell.nt-wide #status:not(.disconnected){display:none}
+#shell.nt-wide #skyOptions{display:flex;align-items:center;gap:var(--space-6);background:#ffffffa8;font:440 var(--text-label) system-ui;border-radius:var(--radius-pill);min-height:var(--size-row);padding:0 var(--space-12);color:#263b4d;white-space:nowrap}
+#skyOptions:before{content:"";display:block;width:var(--size-mark);aspect-ratio:1;border-radius:50%;background:#149879}
+#skyOptions:after{content:"";width:var(--size-mark);aspect-ratio:1;transform:translateY(-15%) rotate(45deg);border:solid currentColor;border-width:0 1px 1px 0}
+#shell.nt-wide #ntField{background:transparent;width:100%;height:100%;border-radius:0;aspect-ratio:auto}
+#ntField:after{display:none}
+#ntRadar #ntField:before{inset:0;border:0;border-radius:0;background:repeating-radial-gradient(circle at center,transparent 0,transparent calc(14cqmin - 1px),#f5fbff42 14cqmin,transparent calc(14cqmin + 1px))}
+#ntField #ntCenter{width:var(--size-icon-lg);background:#1eb6eb;border:2px solid white;box-shadow:0 0 0 7px #def6ff40,0 2px 8px #27617b44;pointer-events:none}
+#ntField #ntCenter:before,#ntField #ntCenter:after,#ntRadar .nt-dot:before{display:none}
+#ntField #ntCenter b{padding:0;font:440 var(--text-caption) system-ui;white-space:nowrap;text-shadow:0 1px 3px #183447;background:none;border:0;bottom:auto;top:135%}
+#ntRadar .nt-dot{box-shadow:0 0 0 2px white,0 3px 10px #18374833;transform:translate(-50%,-50%) scale(var(--faceScale,1));border:none;min-height:0;min-width:0}
+#ntRadar .nt-dot.tiny{box-shadow:0 0 0 1px white}
+#ntRadar .nt-dot.tiny:after{border-width:1px}
+#skyScope{margin:var(--space-8) auto;min-height:var(--size-tool);background:#223e56ad;color:white;border-radius:var(--radius-pill);font-size:var(--text-label);padding:0 var(--space-16)}
+#skyScope:before{content:"◎";margin-right:var(--space-6)}
+#skyBack{position:absolute;inset:0;background:#0b22364a;z-index:2}
+.nt-wide #ntRadar #ntContact{position:absolute;z-index:3;inset:auto 0 0;display:grid;grid-template-columns:1fr 1fr;padding:0 var(--space-20) var(--space-16);margin:0 var(--space-8);background:white;gap:var(--space-8);max-height:100%;overflow:auto}
+#ntRadar #ntContact #ntBio,#skyGrip{grid-column:1/-1;width:100%}
+#skyGrip{height:var(--size-compact);touch-action:none;display:grid;place-items:center}
+#skyGrip:before{content:"";display:block;width:var(--size-tool);height:var(--space-4);border-radius:var(--radius-pill);background:#d3e0e8}
+#ntContact #ntBio{padding:0 var(--space-4) var(--space-12)}
+#ntContact #ntMini{width:var(--size-touch)}
+#ntContact #ntBio>span+span{grid-template-columns:minmax(0,1fr)}
+#ntContact #ntAbout{grid-column:1;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#ntContact #ntName{font-size:var(--text-section)}
+#ntContact #ntDist{font-size:var(--text-label)}
+#ntRadar #ntContact #ntMore,#ntRadar #ntContact #ntHello{position:static;min-height:var(--size-touch);border-radius:var(--radius-pill);display:flex;align-items:center;justify-content:center;font-size:var(--text-list)}
+#ntContact #ntMore{background:#edf4f9;color:#305570;grid-row:3;grid-column:1}
+#ntRadar #ntContact #ntHello{background:#233747;color:white;grid-row:3;grid-column:2}
+#ntContact #ntMore svg{display:none}
+#ntContact #ntMore[hidden]+*,#ntContact #ntHello:has(+ #ntMore[hidden]),#ntContact #ntHello[hidden]+#ntMore{grid-column:1/-1}
+#ntRadar #ntQuiet{margin-bottom:var(--space-10);background:#fffffff0}
+.nt-wide #ntDraw:not(.opened){display:none}
+.nt-wide #ntDraw.opened{height:auto;max-height:100%}
+.nt-wide #ntList{display:flex;flex-direction:column;gap:var(--space-12);padding:var(--space-12) var(--space-20) var(--space-20)}
+#ntList>*{flex:none}
+#ntDraw .nt-tools{height:auto;flex-wrap:wrap;gap:var(--space-8);padding:0}
+#ntDraw #ntTotal{position:static}
+#ntList button{font-size:var(--text-small);min-height:var(--size-row);padding:var(--space-8);background:#f0f5f9;border-radius:var(--radius-control);color:#263c50}
+#ntList #ntSizes,#ntList #ntRangeBox{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-6);border:0;margin:0;padding:0;min-width:0}
+#ntList #ntRangeBox button:after{content:' km'}
+#ntList #ntSizes button[aria-pressed=true],#ntList #ntRangeBox button[aria-pressed=true],#ntList #ntDemoToggle[aria-pressed=true]{background:#233747;color:white}
+#ntList #ntScale{padding:0;display:flex;flex-direction:column;align-items:stretch}
+#ntList #ntScale>div{display:flex;justify-content:space-around;gap:var(--space-8)}
+#ntList #ntScale>div button{flex:1}
+#ntList #ntHome{margin:0;width:100%;display:flex;gap:var(--space-6);align-items:center;justify-content:center;font-size:var(--text-small)!important}
+#ntList #ntHome svg{width:var(--size-icon);height:var(--size-icon)}
+#ntList #ntGuide{color:#465f74;font-size:var(--text-label);display:block}
+#ntList .note{padding:0;color:var(--muted)}
+#shell:not(.chat-screen)>.nav{border-radius:var(--radius-pill);width:calc(100% - var(--space-32));max-width:calc(var(--size-shell) - var(--space-32));bottom:calc(var(--space-10) + env(safe-area-inset-bottom));background:#fbfdfff5;box-shadow:0 4px 20px #203d5414;border:1px solid #edf3f7;overflow:visible}
+#shell:not(.nt-wide,.chat-screen){padding-bottom:calc(var(--size-bar) + var(--space-32) + env(safe-area-inset-bottom))}
+#shell #myProfile,#shell #messages:not(.chat-screen),#shell #discover{background:transparent}
+#shell.chat-screen #thread{background:linear-gradient(#e8f2fa,#f6f9fc)}
+#shell #discover .post,#shell #messages .card{background:white;border-radius:var(--radius-panel);margin:var(--space-12) var(--space-16);overflow:hidden}
+#shell #myProfile .membership-hero{background:linear-gradient(120deg,#284960,#356b88)}
+#ntRadar [hidden],#ntList [hidden],#ntDraw #ntList[hidden]{display:none!important}
+@media(max-width:360px){#shell.nt-wide #skyOptions{font-size:var(--text-caption);padding-inline:var(--space-8)}}
+#ntRadar #ntField:before{-webkit-mask:none;mask:none;opacity:.84}
+#ntRadar #skyScope{background:#233f5da6;color:white;border:0;padding:0 var(--space-16);font-size:var(--text-label)}
+#ntList button,#shell #skyOptions{border:0}
+#ntList #ntHome svg{fill:none;stroke:currentColor;stroke-width:1.5}
+#ntList #ntDemoToggle[aria-pressed=true]{background:#233747;color:white}
+#shell:not(.nt-wide) #skyArt{opacity:.42;height: min(32vh,100%)}
+#shell .nav button.active{color:var(--accent-ink)}
+#ntList #ntRangeBox button[hidden]{display:none}
+#ntList #ntRangeBox button{color:var(--ink)}
+#ntDraw #ntList #ntRangeBox button[aria-pressed=true]{color:white}
+#ntField .nt-dot:focus-visible{outline:2px solid white;outline-offset:2px}
+#ntList #ntScale>div,#ntList #ntRangeBox,#ntList #ntHome{box-shadow:none}
+#ntList #ntGuide,#ntList .note{line-height:1.65}
+#shell.nt-wide #skyOptions[aria-expanded=true]{background:white}
+#ntList #nearFilters select{min-width:0;flex:1}
+#ntRadar #skyGrip{display:flex;align-items:center;justify-content:center}
+#ntRadar #ntContact #ntBio{gap:var(--space-16)}
+#ntRadar #ntContact #ntAbout{font-size:var(--text-small);color:var(--muted)}
+#ntRadar #ntContact #ntDist{font-size:var(--text-label)}
+#ntRadar #ntContact #ntMini:before{display:none}
+#ntRadar #ntContact #ntMini{width:var(--size-row-lg)}
+#ntRadar #ntContact #ntBio>span+span{grid-template-columns:minmax(0,1fr)}
+#ntList #ntSizes button:focus-visible,#ntList button:focus-visible{outline:2px solid var(--accent-mark)}

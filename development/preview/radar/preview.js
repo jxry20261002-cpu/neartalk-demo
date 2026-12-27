@@ -25,23 +25,23 @@ function ntIllustratedFace(i){
 function ntPortrait(i){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ntIllustratedFace([0,1,2,3,4,5,7,6,9,8][i%10]))}
 function ntPreviewSize(n){
  if(!data||activeTab!=='near')return
- if(n&&!ntDemo)ntPriorView=[ntZoom,ntX,ntY,ntPhase,ntStart,ntPicked,$('nearOnline').value,$('nearGender').value]
- ntSheet(false);ntTouches.clear();ntLayoutKey=''
+ if(n&&!ntDemo)ntPriorView=[ntFilter,ntZoom,ntX,ntY,ntPhase,ntStart,ntPicked,$('nearOnline').value,$('nearGender').value]
+ ntDismiss();ntSheet(false);ntTouches.clear();ntLayoutKey=''
  if(n){
   const names='南星 梨子 阿川 可乐 星屿 小满 阿泽 夏禾 远山 月白 木木 叶子 方糖 小雨 北辰 梧桐 晨光 云朵 阿宁 桃子'.split(' ')
   ntDemo=Array.from({length:n},(_,i)=>({
-   id:-2000+i,online:i%5!==2,sector:(i*3)%8,range:[1,5,10,20,5,2,10,20,10][i%9],gender:i%2?'♀':'♂',
+   id:-2000+i,online:i%5!==2,sector:(i*3)%8,range:[1,5,10,20,5,2,10,50,10][i%9],gender:i%2?'♀':'♂',
    name:names[i%20]+(i>=20?' '+(Math.floor(i/20)+1):''),portrait:ntPortrait(i),
    bio:['周末骑行，喜欢看日落','在找一起看展的搭子','一起散步，顺便拍照','咖啡和独立书店','想约一场羽毛球'][i%5]
   }))
   ntPhase=22;ntStart=0;ntPicked=null
   $('nearOnline').value=$('nearGender').value='all'
-  ntZoomTo(1)
+  ntFilter=50;ntZoomTo(1)
  }else if(ntDemo){
   ntDemo=null
-  const [z,x,y,phase,start,picked,online,gender]=ntPriorView
+  const [radius,z,x,y,phase,start,picked,online,gender]=ntPriorView
   $('nearOnline').value=online;$('nearGender').value=gender
-  ntChange(z,x,y);ntPhase=phase;ntStart=start;ntPicked=picked;ntPriorView=null
+  ntFilter=radius;ntChange(z,x,y);ntPhase=phase;ntStart=start;ntPicked=picked;ntPriorView=null
  }
  $('ntDemoToggle').textContent=n?'退出模拟':'模拟预览'
  $('ntDemoToggle').setAttribute('aria-pressed',String(!!n))
@@ -53,18 +53,3 @@ function ntPreviewSize(n){
 }
 $('ntDemoToggle').onclick=()=>ntPreviewSize(ntDemo?0:30)
 for(const btn of $('ntSizes').children)btn.onclick=()=>ntPreviewSize(+btn.value)
-function ntDemoList(){
- $('nearFilters').hidden=false
- const items=nearbyPeople(data).map(p=>{
-  const b=document.createElement('button');b.className='nt-demo-row'
-  const pic=document.createElement('img');pic.alt='';pic.src=p.portrait
-  b.append(pic,p.name+' · '+ntDistance(p)+' · '+(p.online?'在线':'离线'))
-  b.onclick=()=>{
-   if(!ntDemo)return
-   ntStart=nearbyPeople(data).findIndex(q=>q.id===p.id);ntPicked=p.id
-   ntSheet(false);ntZoomTo(ntZoom);ntRadarDraw()
-  }
-  return b
- })
- $('people').replaceChildren(...(items.length?items:['暂无符合条件的模拟成员']))
-}

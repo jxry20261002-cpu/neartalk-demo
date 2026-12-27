@@ -1,8 +1,9 @@
 ;(()=>{
 'use strict'
 const icons=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 20V4m0 16h18M6 15l5-6 4 3 6-8','M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4q6 3 0 7m1 4q4 1 4 6','M4 4h16v13H9l-5 4zM8 9h8M8 13h5','M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM8 12l3 3 5-6','M3 3h18v7H3zM3 14h18v7H3zM7 6.5h1M7 17.5h1','M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5','M20 8a9 9 0 1 0 0 8M20 3v6h-6']
+icons.push('M3 10l2-6h14l2 6M5 12v8h14v-8M9 20v-5h6v5M3 10q3 5 6 0 3 5 6 0 3 5 6 0')
 const icon=i=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'
-const tabs=['运营总览','增长留存','成员管理','社交互动','审核待办','服务器','版本更新']
+const tabs=['运营总览','增长留存','成员管理','社交互动','审核待办','服务器','版本更新','商家草稿']
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const fmt=n=>n==null?'—':Number(n).toLocaleString('zh-CN')
 const pct=n=>n==null?'—':fmt(n)+'%'
@@ -202,6 +203,12 @@ function mount(host,bridge,close,demo=false){
   if(tab===3)return cards([['今日私聊',fmt(d.dm),'按发送条数统计',spark('dm')],['今日群消息',fmt(d.rose+d.lilac),'两群合计'],['今日动态',fmt(d.posts),'含后续隐藏',spark('posts')],['今日评论',fmt(d.comments),'含后续隐藏',spark('comments')]])+
   '<div class="spacer">'+box('群消息趋势',chart(trend,[['rose','01厅'],['lilac','02厅']]),period)+'</div><div class="grid">'+box('群聊活跃度',rooms())+box('互动存量',row('可见动态',c.posts)+row('可见评论',c.comments)+row('点赞 / 关注',c.likes+' / '+c.follows)+row('拉黑关系',c.blocks))+'</div>'+scope
   if(tab===4)return '<div class="spacer">'+box('待办 · '+cases.length,list(cases),tag('先处理最早受理的案件','gray'))+'</div>'+box('管理员操作记录',table(['时间','操作','对象','编号'],events.map(e=>[date(e.ts),esc(verbs[e.op]||e.op),e.target?fmtId(e.target):'—',e.ref||'—'])))
+  if(tab===7){
+   if(!data.merchantDrafts)return box('商家草稿','当前服务尚未启用草稿管理。商业推广已关闭。')
+   return box('商家草稿','<p>推广已关闭，资料仅运营人员可见。保存草稿不会投放。</p>'+btn('新增商家','merchant',0,'primary'))+
+    '<div class="grid spacer">'+data.merchantDrafts.items.map(m=>box(esc(m.title),'<p>'+esc(m.place)+' · '+m.km+' 公里</p><p>'+esc(m.promo)+'</p><div class="controls">'+
+     (m.archived?'已归档':btn('编辑','merchant',m.id))+btn(m.archived?'恢复':'归档','archiveMerchant',m.id)+'</div>')).join('')+'</div>'
+  }
   if(tab===5)return bandwidth()+'<div class="grid">'+box('主机资源',live()+row('逻辑核心 / 1 分钟负载',s.cores+' / '+s.load)+row('主机运行时间',up(s.hostUptime)))+
    box('应用服务',row('Node.js',esc(s.node))+row('服务运行时间',up(s.uptime))+row('事件循环占用',pct(s.loop))+(data.scale?row('PostgreSQL 数据库',size(s.db))+row('待发送通知',fmt(data.scale.pending))+row('等待数据库连接',fmt(data.scale.waiting))+row('慢连接断开',fmt(data.scale.overflows)):row('数据库 / WAL',size(s.db)+' / '+size(s.wal)))+row('WebSocket 连接',data.members.filter(m=>m.connected).length)+row('当前前台在线（含管理员）',data.members.filter(m=>m.online).length))+
    box(data.scale?'本节点近 60 分钟 · HTTPS':'近 60 分钟 · HTTPS',row('请求数',fmt(t.requests))+row('服务错误 / 中断',t.failed)+row('4xx 请求',t.client)+row('其中限流',t.limited)+row('平均响应时间',fmt(t.ms)+' ms')+'<small>按分钟累计，自服务启动起计算，不含健康探针。耗时含下载传输。</small>')+
@@ -281,6 +288,20 @@ function mount(host,bridge,close,demo=false){
    link.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));link.download='NearTalk-'+days+'d.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000)
    return
   }
+  if(['merchant','archiveMerchant','saveMerchant'].includes(a)){
+   const m=data.merchantDrafts.items.find(t=>t.id===id)||{id:0,km:3,revision:0}
+   if(a==='merchant'){
+    const field=(label,key,value,len)=>'<p><label>'+label+'<br><input style="width:100%;min-width:0" maxlength="'+len+'" id="'+key+'" value="'+esc(value)+'"></label></p>'
+    return modal(id?'编辑商家':'新增商家',field('名称','bizName',m.title,30)+field('商圈或公开地址','bizPlace',m.place,60)+field('宣传语','bizPromo',m.promo,80)+
+     '<p><label>计划半径 <select id="bizKm">'+[1,3,5,10].map(n=>'<option value="'+n+'" '+(m.km===n?'selected':'')+'>'+n+' 公里</option>').join('')+'</select></label></p><p role="status" id="bizError"></p>'+btn('保存草稿','saveMerchant',id,'primary'))
+   }
+   const fields={id,revision:m.revision}
+   if(a==='saveMerchant'){
+    Object.assign(fields,{title:get('#bizName').value.trim(),place:get('#bizPlace').value.trim(),promo:get('#bizPromo').value.trim(),km:Number(get('#bizKm').value)})
+    if([fields.title,fields.place,fields.promo].some(t=>!t||/[<>]/.test(t))){get('#bizError').textContent='请填写所有内容，避免使用尖括号。';return}
+   }
+   await call(a,fields);return refresh()
+  }
   if(a==='user'){
    const m=data.members.find(m=>m.id===id)
    return modal(esc(m.name)+' · '+fmtId(id),'<p>账号管理</p><div class="controls">'+[m.suspended?'resume':'suspend',m.vip?'free':'vip'].map(op=>btn(verbs[op],op,id)).join('')+'</div>'+['01厅','02厅'].map((n,i)=>'<p>'+n+'</p><div class="controls">'+btn(verbs.mute,'mute',id+'-'+(i+1))+btn(verbs.unmute,'unmute',id+'-'+(i+1))+'</div>').join(''))
@@ -312,6 +333,7 @@ function mount(host,bridge,close,demo=false){
   }
  }
  const click=async e=>{
+  if(e.target.classList.contains('shade')){e.target.remove();return}
   const b=e.target.closest('[data-act]')
   if(!b||busy)return
   busy=true
