@@ -6,7 +6,9 @@ export Z="$(cd "$(dirname "$0")" && pwd)"
 cd "$Z"
 export NT_VISUAL_DIR="$Z/after" NT105_BOUNDARIES="$Z/tools/node_modules/@lzxue/l7-tianditu-data"
 mkdir -p tmp after
-export TMPDIR="$Z/tmp"
+# Chromium needs a short Unix socket path even on deep checkouts.
+TMPDIR=$(mktemp -d /tmp/nt105.XXXXXXXX)
+export TMPDIR
 export NODE_PATH="$Z/tools/node_modules:$Z/lab/node_modules:$Z/api/lab/node_modules:$Z/../node_modules"
 unset GITHUB_SHA
 ref=7791729b06ecfbf91b64b6af7a1d6de7df186b57
