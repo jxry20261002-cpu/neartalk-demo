@@ -9,7 +9,7 @@ const paths=s=>Array.from(s.matchAll(/android:pathData\([^)]+\)="([^"]+)"/g),m=>
 const small=xml('ic_notify'),launcher=xml('bubble')
 const [mask]=paths(small),[bubble,letter,dot]=paths(launcher)
 const colors=Array.from(launcher.matchAll(/android:(?:fill|stroke)Color.*0xff([0-9a-f]{6})/gi),m=>'#'+m[1])
-assert.equal(colors.length,3)
+assert.deepEqual(colors.map(c=>c.toLowerCase()),['#24282d','#ffffff','#45ac9c'])
 assert.match(small,/android:fillType.*0x1$/m)
 assert(mask.startsWith(bubble)&&letter&&dot,'notification and launcher silhouettes diverged')
 ;(async()=>{
@@ -29,7 +29,7 @@ assert(mask.startsWith(bubble)&&letter&&dot,'notification and launcher silhouett
     ctx.fillStyle=dark?'#182220':'#f4f7f6';ctx.fillRect(0,0,424,108)
     for(const [x,size] of [[55,72],[143,24],[205,18],[269,16]]){
      ctx.save();ctx.translate(x-size/2,54-size/2);ctx.scale(size/48,size/48)
-     ctx.fillStyle=dark?'white':'#125b4c';ctx.fill(shape,'evenodd');ctx.restore()
+     ctx.fillStyle=dark?'white':'#24282d';ctx.fill(shape,'evenodd');ctx.restore()
     }
     ctx.translate(360,54);ctx.fillStyle='white';ctx.beginPath();ctx.arc(0,0,40,0,2*Math.PI);ctx.fill()
     ctx.scale(1.2,1.2);ctx.translate(-24,-24)

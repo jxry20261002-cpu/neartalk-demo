@@ -26,9 +26,7 @@ public class Main extends android.app.Activity {
   runOnUiThread(()->{
    if(isDestroyed()||tone==topTone||web==null)return;
    topTone=tone;
-   int[] colors=tone==1?new int[]{0xffdffaf3,0xffd7f6ed}:
-                tone==2?new int[]{0xfff4fff2,0xffd5f1fa}:
-                tone==3?new int[]{0xffe1faf3,0xffeffcf8}:new int[]{-1,-1};
+   int[] colors={android.graphics.Color.WHITE,android.graphics.Color.WHITE};
    if(android.os.Build.VERSION.SDK_INT>=30){
     topWash.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT);
     topWash.setColors(colors);
@@ -193,7 +191,7 @@ public class Main extends android.app.Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.66");
+  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.67");
   web.addJavascriptInterface(new Geo(),"Geo");
   web.addJavascriptInterface(new VoiceBridge(),"NativeVoice");
   web.addJavascriptInterface(new NoticeBridge(),"NativeNotice");
@@ -297,7 +295,7 @@ public class Main extends android.app.Activity {
    notificationLogo=logo;
   }
   return new Notification.Builder(c,channel).setSmallIcon(small)
-   .setColor(0xff125b4c).setLargeIcon(notificationLogo);
+   .setColor(0xff24282d).setLargeIcon(notificationLogo);
  }
  static PendingIntent open(Context c,int from){
   Intent i=new Intent(c,Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);

@@ -26,11 +26,13 @@ const assets=path.resolve(process.argv[2])
   const page=await ctx.newPage(),url=origin+'/index.html'
   page.setDefaultTimeout(5000)
   await page.goto(url)
-  assert.equal(await page.textContent('#mintStart p'),'世界很大，我们很近')
+  assert.equal(await page.textContent('#mintStart p'),'世界很大　我们很近')
   assert(await page.evaluate(()=>{
    const logo=document.querySelector('.mint-brand use'),word=document.querySelector('.mint-brand div')
    const slogan=document.querySelector('#mintStart p'),r=slogan.getBoundingClientRect()
-   return logo.getBBox().width>0&&logo.getAttribute('href')===document.querySelector('.nt-wordmark use').getAttribute('href')&&
+   return getComputedStyle(document.querySelector('#mintStart')).backgroundImage.includes('radial-gradient')&&
+    getComputedStyle(document.querySelector('#ntLogo path')).fill==='rgb(36, 40, 45)'&&
+    parseInt(getComputedStyle(word).fontWeight)<=500&&r.top>innerHeight*.8&&logo.getBBox().width>0&&logo.getAttribute('href')===document.querySelector('.nt-wordmark use').getAttribute('href')&&
     word.getBoundingClientRect().bottom<r.top&&r.bottom<innerHeight&&slogan.scrollWidth<=innerWidth
   }),'splash artwork or slogan geometry')
   const times=await page.locator('#mintStart').evaluate(n=>[getComputedStyle(n).animationDelay,getComputedStyle(n).animationDuration])
