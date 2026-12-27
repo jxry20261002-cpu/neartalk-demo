@@ -34,7 +34,7 @@ async function rpc(op,args={},code=''){
   if(!safe()||seq!==prior)throw e
   r=await send()
  }
- if((op==='send'&&r.ack)||((op==='room'||op==='room2')&&args.command==='send'&&!r.muted))
+ if((op==='send'&&r.ack)||((op==='room'||op==='cityRoom')&&args.command==='send'&&!r.muted))
   ntSendAfter=performance.now()+410
  if(op==='logout'||op==='login'||op==='register'){
   ntBaseline=null;ntSendAfter=0;clearTimeout(ntOutboxTimer);ntOutboxTimer=0

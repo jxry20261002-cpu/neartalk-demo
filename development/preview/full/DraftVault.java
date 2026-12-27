@@ -31,7 +31,7 @@ final class DraftVault {
  static SharedPreferences store(Context c){return c.getSharedPreferences("compose53",0);}
  static synchronized void clear(Context c){store(c).edit().clear().apply();}
  static synchronized String access(Context c,String peer,String value){
-  if(peer==null||!peer.matches("[dq][1-9][0-9]{0,5}|r[12]")||(value!=null&&value.length()>(peer.startsWith("q")?16384:4096)))return "";
+  if(peer==null||!peer.matches("[dq][1-9][0-9]{0,5}|r[12]|r[1-9][0-9]{5}")||(value!=null&&value.length()>(peer.startsWith("q")?16384:4096)))return "";
   String session=c.getSharedPreferences("device",0).getString("session",null);
   if(session==null)return "";
   SharedPreferences p=store(c);

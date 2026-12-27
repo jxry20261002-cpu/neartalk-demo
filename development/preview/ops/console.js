@@ -108,7 +108,7 @@ function mount(host,bridge,close,demo=false){
  const jump=(i,label='查看全部')=>btn(label+' ›','tab',i,'flat')
  const fmtId=id=>'NT'+(100000+id)
  function list(cases){
-  return cases.length?cases.map(c=>row('<b>'+(c.kind==='group'?(c.peer===0?'01厅':'02厅'):names[c.kind])+'</b>　'+esc(c.reason)+'<br><small>'+fmtId(c.target)+' · '+date(c.ts)+'</small>',c.kind==='exit'?c.reason==='注销申请'?btn('开始核验','review','exit-'+c.id):'<div class="controls">'+btn('核验通过','approveExit','exit-'+c.id)+btn('退回','rejectExit','exit-'+c.id)+'</div>':btn('查看','details',c.kind+'-'+c.id))).join(''):'<small>暂无待办</small>'
+  return cases.length?cases.map(c=>row('<b>'+(c.kind==='group'?(c.peer===-1?'历史群聊':'附近热聊'):names[c.kind])+'</b>　'+esc(c.reason)+'<br><small>'+fmtId(c.target)+' · '+date(c.ts)+'</small>',c.kind==='exit'?c.reason==='注销申请'?btn('开始核验','review','exit-'+c.id):'<div class="controls">'+btn('核验通过','approveExit','exit-'+c.id)+btn('退回','rejectExit','exit-'+c.id)+'</div>':btn('查看','details',c.kind+'-'+c.id))).join(''):'<small>暂无待办</small>'
  }
  let daily=false,polling=false,netTimer,received=0,failed=false
  const speed=v=>v==null?'—':v>0&&v<.001?'&lt;0.001':fmt(v)
@@ -192,7 +192,7 @@ function mount(host,bridge,close,demo=false){
    '<small>仅统计支持增量同步的请求。游标丢失、过期或会话更换时会重新同步。</small>')
  }
  function rooms(){
-  return data.groups.map((g,i)=>row('<b>'+esc('附近热聊·长清 '+(i?'02厅':'01厅'))+'</b><br><small>24 小时内 '+g.senders+' 人发言 · '+g.messages+' 条消息</small>',tag(g.online+' 人在线',i?'gray':''))).join('')
+  return data.groups.slice(0,1).map(g=>row('<b>'+esc('附近热聊')+'</b><br><small>24 小时内 '+g.senders+' 人发言 · '+g.messages+' 条消息</small>',tag(g.online+' 人在线'))).join('')
  }
  function members(){
   const rows=data.members.filter(m=>(fmtId(m.id)+m.name).toLowerCase().includes(query.toLowerCase())&&(!filter||[false,m.online,m.vip,m.suspended,m.used>=3600000][filter]))
@@ -208,12 +208,12 @@ function mount(host,bridge,close,demo=false){
   const scope='<small>北京时间 · 自 '+date(data.start)+' 开始采集，首日为部分数据。空白表示尚未采集。成员趋势、消息量与群访客均排除管理员。</small>'
   if(tab===0)return (alerts.length?'<div class="banner">'+alerts.map(esc).join('　·　')+'</div>':'')+cards([
    ['今日活跃',fmt(d.active),'累计成员 '+users+' 人',spark('active')],['当前在线',items.filter(m=>m.online).length,'实时连接 '+items.filter(m=>m.connected).length+' 人'],['今日消息',fmt(d.messages),'私聊 '+fmt(d.dm)+' · 群聊 '+fmt(d.rose+d.lilac),spark('messages')],['待处理',cases.length,'超过 24 小时 '+cases.filter(c=>data.now-c.ts>86400000).length+' 件']])+
-   '<div class="split">'+graph+box('服务器状态',live()+bandwidth(),jump(5,'详情'))+'</div><div class="grid">'+box('附近热聊·长清',rooms(),jump(3))+box('优先处理',list(cases.slice(0,3)),jump(4))+'</div>'+scope
+   '<div class="split">'+graph+box('服务器状态',live()+bandwidth(),jump(5,'详情'))+'</div><div class="grid">'+box('群聊概况',rooms(),jump(3))+box('优先处理',list(cases.slice(0,3)),jump(4))+'</div>'+scope
   if(tab===1)return cards([['今日新增',fmt(d.joined),'不含历史迁入',spark('joined')],['有效会员',items.filter(m=>m.vip&&!m.suspended).length,'内测授权 · 非营收'],...retention.map((r,i)=>[i?'7 日留存':'次日留存',pct(r.rate),r.returned+' 返访 / '+r.base+' 已到观察日'])])+
-   '<div class="spacer">'+graph+'</div>'+scope+'<p class="sub spacer">活跃按当天登录后前台同步的账号去重。留存分母为近 30 天新加入且完整度过观察日的成员，分子为其中当日活跃人数。</p>'+box('每日明细',table(['日期','新增','活跃','私聊','01厅','02厅','发布','评论'],[...trend].reverse().map(x=>[x.day,...['joined','active','dm','rose','lilac','posts','comments'].map(k=>fmt(x[k]))])),btn('导出 CSV','export'))
+   '<div class="spacer">'+graph+'</div>'+scope+'<p class="sub spacer">活跃按当天登录后前台同步的账号去重。留存分母为近 30 天新加入且完整度过观察日的成员，分子为其中当日活跃人数。</p>'+box('每日明细',table(['日期','新增','活跃','私聊','附近热聊','历史群聊','发布','评论'],[...trend].reverse().map(x=>[x.day,...['joined','active','dm','rose','lilac','posts','comments'].map(k=>fmt(x[k]))])),btn('导出 CSV','export'))
   if(tab===2)return '<div class="spacer">'+box('内测成员 · '+data.members.length+(data.scale?' 人':' / '+(data.memberLimit||200)),'<div class="controls spacer"><input id="search" placeholder="昵称 / NT 号" value="'+esc(query)+'">'+choices('filter','成员状态',['全部','在线','会员','已暂停','时长用完'],filter)+'</div><div id="rows">'+members()+'</div>',btn('生成邀请码','invite','','primary'))+'</div>'+box('邀请记录',table(['编号','生成时间','失效时间','状态'],passes.map(p=>[p.id,date(p.issued),date(p.expires),p.revoked?'已撤销':p.used?'已使用':p.expires<=data.now?'已过期':btn('撤销','revoke',p.id)])))
-  if(tab===3)return cards([['今日私聊',fmt(d.dm),'按发送条数统计',spark('dm')],['今日群消息',fmt(d.rose+d.lilac),'两群合计'],['今日动态',fmt(d.posts),'含后续隐藏',spark('posts')],['今日评论',fmt(d.comments),'含后续隐藏',spark('comments')]])+
-  '<div class="spacer">'+box('群消息趋势',chart(trend,[['rose','01厅'],['lilac','02厅']]),period)+'</div><div class="grid">'+box('群聊活跃度',rooms())+box('互动存量',row('可见动态',c.posts)+row('可见评论',c.comments)+row('点赞 / 关注',c.likes+' / '+c.follows)+row('拉黑关系',c.blocks))+'</div>'+scope
+  if(tab===3)return cards([['今日私聊',fmt(d.dm),'按发送条数统计',spark('dm')],['今日群消息',fmt(d.rose),'附近热聊'],['今日动态',fmt(d.posts),'含后续隐藏',spark('posts')],['今日评论',fmt(d.comments),'含后续隐藏',spark('comments')]])+
+  '<div class="spacer">'+box('群消息趋势',chart(trend,[['rose','附近热聊']]),period)+'</div><div class="grid">'+box('群聊活跃度',rooms())+box('互动存量',row('可见动态',c.posts)+row('可见评论',c.comments)+row('点赞 / 关注',c.likes+' / '+c.follows)+row('拉黑关系',c.blocks))+'</div>'+scope
   if(tab===4)return '<div class="spacer">'+box('待办 · '+cases.length,list(cases),tag('先处理最早受理的案件','gray'))+'</div>'+box('管理员操作记录',table(['时间','操作','对象','编号'],events.map(e=>[date(e.ts),esc(verbs[e.op]||e.op),e.target?fmtId(e.target):'—',e.ref||'—'])))
   if(tab===7){
    if(!data.merchantDrafts)return box('商家草稿','当前服务尚未启用草稿管理。商业推广已关闭。')
@@ -295,7 +295,7 @@ function mount(host,bridge,close,demo=false){
   }
   if(a==='export'){
    if(bridge)return modal('导出报表','<p>请在电脑网页中导出。表格仅包含每日统计。</p>')
-   const csv=['日期,新增,活跃,私聊,01厅,02厅,发布,评论',...data.series.slice(-days).map(x=>[x.day,x.joined,x.active,x.dm,x.rose,x.lilac,x.posts,x.comments].join(','))].join('\r\n')
+   const csv=['日期,新增,活跃,私聊,附近热聊,历史群聊,发布,评论',...data.series.slice(-days).map(x=>[x.day,x.joined,x.active,x.dm,x.rose,x.lilac,x.posts,x.comments].join(','))].join('\r\n')
    const link=document.createElement('a')
    link.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));link.download='NearTalk-'+days+'d.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000)
    return
@@ -321,7 +321,7 @@ function mount(host,bridge,close,demo=false){
   }
   if(a==='user'){
    const m=data.members.find(m=>m.id===id)
-   return modal(esc(m.name)+' · '+fmtId(id),'<p>账号管理</p><div class="controls">'+[m.suspended?'resume':'suspend',m.vip?'free':'vip'].map(op=>btn(verbs[op],op,id)).join('')+'</div>'+['01厅','02厅'].map((n,i)=>'<p>'+n+'</p><div class="controls">'+btn(verbs.mute,'mute',id+'-'+(i+1))+btn(verbs.unmute,'unmute',id+'-'+(i+1))+'</div>').join(''))
+   return modal(esc(m.name)+' · '+fmtId(id),'<p>账号管理</p><div class="controls">'+[m.suspended?'resume':'suspend',m.vip?'free':'vip'].map(op=>btn(verbs[op],op,id)).join('')+'</div>'+['附近热聊'].map((n,i)=>'<p>'+n+'</p><div class="controls">'+btn(verbs.mute,'mute',id+'-'+(i+1))+btn(verbs.unmute,'unmute',id+'-'+(i+1))+'</div>').join(''))
   }
   if(a==='details'){
    const [kind,num]=k.split('-')
@@ -345,7 +345,7 @@ function mount(host,bridge,close,demo=false){
   }
   if(verbs[a]){
    const [left,right]=k.split('-')
-   const target=left==='exit'?fmtId(+right):names[left]?'案件 #'+right:a==='revoke'?'邀请 #'+left:fmtId(+left)+(right?(right==='1'?' · 01厅':' · 02厅'):'')
+   const target=left==='exit'?fmtId(+right):names[left]?'案件 #'+right:a==='revoke'?'邀请 #'+left:fmtId(+left)+(right?(right==='1'?' · 附近热聊':' · 历史群聊'):'')
    modal('确认'+verbs[a]+'？','<p>'+esc(target)+'</p>'+btn('确认操作','confirm',a+':'+k,'primary'))
   }
  }

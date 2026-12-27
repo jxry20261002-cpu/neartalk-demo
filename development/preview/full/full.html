@@ -2,7 +2,8 @@
  <div class="nt-top"><button id="ntBack" aria-label="返回">‹</button><div><strong id="ntTitle"></strong><small id="ntSub"></small></div><button id="roomHi">招呼</button></div>
  <div id="ntTip" role="status" hidden></div>
  <div id="ntRoom" hidden>
-  <div class="nt-guide"><strong>小N助手</strong>　所有受邀成员均可进入，无需定位。消息可能在发现页展示，请保护个人隐私。</div>
+  <button id="citySwitch" type="button"><strong id="cityCurrent"></strong><span>切换城市 ›</span></button>
+  <div class="nt-guide">本群对选择该城市的内测成员开放，请勿透露住址或实时行程。</div>
   <div id="ntLog"></div>
   <button type="button" class="btn" id="ntNext" hidden>本页标为已读，查看下一页</button>
   <form id="ntCompose"><button type="button" id="ntSmile" aria-label="表情">☺︎</button><button hidden type="button" id="ntPhoto" aria-label="选择群聊图片"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="3" width="19" height="18" rx="5"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-5 3 3 5-6 5 6"/></svg></button><input class="field" id="ntText" maxlength="300" placeholder="说点什么…" autocomplete="off" required><button class="btn" id="ntSend">发送</button></form>
@@ -16,7 +17,7 @@
  <section hidden id="ntPhotoView" role="dialog" aria-modal="true" aria-labelledby="ntPhotoTitle">
   <strong id="ntPhotoTitle"></strong>
   <img id="ntPhotoImage" alt="群聊图片">
-  <small>所有受邀成员均可查看，最长保留 24 小时。请保护个人隐私。</small>
+  <small>选择该城市的内测成员均可查看，最长保留 24 小时。请保护个人隐私。</small>
   <div><button class="btn" id="ntPhotoClose">关闭</button><button class="primary" id="ntPhotoSend">发送图片</button></div>
  </section>
  <div id="ntAdmin" class="nt-body" hidden>
@@ -35,4 +36,16 @@
   <label><input type="checkbox" id="ntAdult" required> 我已年满 18 岁并同意内测说明</label>
   <button class="primary">保存登录信息</button>
  </form>
+</div>
+
+<div id="citySheet" hidden>
+ <section role="dialog" aria-modal="true" aria-labelledby="cityTitle">
+  <div class="city-heading"><strong id="cityTitle">选择聊天城市</strong><button id="cityCancel" type="button" aria-label="取消">×</button></div>
+  <p>按所选城市聊天，不验证常住地。选择会保存到账号，可随时切换或退出。</p>
+  <input type="search" id="cityQuery" placeholder="搜索城市名，如济南" aria-label="搜索城市" maxlength="30" autocomplete="off">
+  <button id="citySuggest" type="button">用雷达已有的大致位置推荐</button>
+  <small id="cityHint" role="status"></small>
+  <div id="cityList" aria-label="聊天城市"></div>
+  <div class="city-foot"><button type="button" id="cityLeave">退出群聊</button><button type="button" id="cityConfirm" disabled>选好城市后进入</button></div>
+ </section>
 </div>

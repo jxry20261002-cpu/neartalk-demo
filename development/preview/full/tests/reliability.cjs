@@ -60,7 +60,7 @@ module.exports=async({page,tokens,db,out,report})=>{
  const insert=db.prepare('INSERT INTO social_comments(post,author,body,ts,nonce) VALUES(?,?,?,?,?)')
  for(let i=1;i<=41;i++)insert.run(post,1,'评论 '+i,Date.now(),'demo'+i)
  await p.tap('.nav [data-id="discover"]')
- for(const selector of ['#pages button','#refreshFeed']){
+ for(const selector of ['#roomLaunch','#refreshFeed']){
   assert(await p.locator(selector).evaluateAll(nodes=>nodes.length>0&&nodes.every(n=>n.offsetHeight>=48&&n.offsetWidth>=48)),selector)
  }
  await p.tap('#postFeed .post-comment')

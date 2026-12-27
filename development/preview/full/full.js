@@ -2,10 +2,10 @@
 'use strict'
 const overlay=$('ntFull'),log=$('ntLog')
 let screen='',generation=0,inFlight=false,refreshQueued=false,previous='',readSeq=0,ackSeq=0
-let roomId=1,adminRoom=1
+const roomId=1
 const drafts=new Map(),attempts=new Map()
 let backlog=false
-const draftKey=()=>data.me.id+':'+roomId
+const draftKey=()=>data.me.id+':city:'+cityCode
 let draftTimer
 function storeRoomDraft(){
  clearTimeout(draftTimer)
@@ -13,13 +13,13 @@ function storeRoomDraft(){
  const key=draftKey(),value=$('ntText').value,attempt=attempts.get(key)
  drafts.set(key,value)
  const clientId=attempt?.text===value.trim()?attempt.clientId:undefined
- window.Lab?.saveDraft?.('r'+roomId,value?JSON.stringify({value,clientId}):'')
+ window.Lab?.saveDraft?.('r'+cityCode,value?JSON.stringify({value,clientId}):'')
 }
 function restoreRoomDraft(){
  const key=draftKey()
  if(!drafts.has(key)){
   try{
-   const {value,clientId}=JSON.parse(window.Lab?.loadDraft?.('r'+roomId)||'{}')
+   const {value,clientId}=JSON.parse(window.Lab?.loadDraft?.('r'+cityCode)||'{}')
    if(typeof value==='string'&&value.length<=300){
     drafts.set(key,value)
     if(/^[a-f0-9]{32}$/.test(clientId))attempts.set(key,{text:value.trim(),clientId})
@@ -115,17 +115,16 @@ function photoMessage(item,m){
  })
  btn.className='room-photo';btn.dataset.picture=m.seq
 }
-function close(){
+function close(refreshData=true){
  closePhoto()
  if(!screen)return false
  storeRoomDraft()
- window.ntCampus?.overlay(false)
  generation++;screen='';overlay.hidden=true;$('shell').inert=false
  $('ntBind').reset();$('ntCode').textContent='';$('ntEmoji').hidden=true
  document.body.style.overflow=''
  // Closing while the room acknowledgement is in flight used to leave the
  // previous unread badge visible until the next full foreground snapshot.
- if(data&&foreground){
+ if(refreshData&&data&&foreground){
   if(!pending&&!requesting)sync()
   else queueRead(120)
  }
@@ -134,7 +133,6 @@ function close(){
 function open(which,title,sub=''){
  closePhoto();$('ntPhoto').hidden=true
  if(!data)return
- window.ntCampus?.overlay(true)
  generation++;screen=which;overlay.hidden=false;tip('')
  $('shell').inert=true;document.body.style.overflow='hidden'
  for(const id of ['ntRoom','ntAdmin','ntBind'])$(id).hidden=id!==which
@@ -156,31 +154,124 @@ function foldRoomEmoji(){
  $('ntEmoji').hidden=true
  return true
 }
-window.closeFull=()=>closePhoto()||foldRoomEmoji()||close()
+window.closeFull=()=>dismissPicker()||closePhoto()||foldRoomEmoji()||close()
 $('ntText').addEventListener('focus',foldRoomEmoji)
 $('ntFull').addEventListener('click',e=>{
  if(e.target===viewer||e.target===$('ntPhotoImage'))closePhoto()
  if(!e.target.closest('#ntSmile,#ntEmoji,#ntBack'))foldRoomEmoji()
 },true)
+// A city is a deliberate choice. A radar fix can only suggest, never switch.
+const cityPanel=$('citySheet')
+let cityCode=0,choice=null,options={},pickerEpoch=0,saving=false
+function dismissPicker(){
+ if(cityPanel.hidden)return false
+ if(saving)return true
+ pickerEpoch++;cityPanel.hidden=true
+ $('shell').inert=!!screen;overlay.inert=false
+ document.body.style.overflow=screen?'hidden':''
+ return true
+}
+function chooseCity(code){
+ choice=code
+ for(const button of $('cityList').children)button.setAttribute('aria-pressed',String(+button.dataset.code===code))
+ $('cityConfirm').disabled=code===null||saving
+ show('cityConfirm',code===null?'选好城市后进入':code===0?'确认退出群聊':'进入'+options[code])
+}
+function cityRows(){
+ const query=$('cityQuery').value.trim()
+ const list=$('cityList')
+ list.replaceChildren()
+ const order=[data.city?.code,370100,370200,110000,310000,440100,440300,330100,320100,510100]
+ const codes=[...new Set([...order,...Object.keys(options).map(Number)])]
+ for(const code of codes){
+  if(!options[code]||!options[code].includes(query))continue
+  const b=el(list,'button',options[code],()=>{
+   if(saving)return
+   pickerEpoch++;$('cityQuery').blur()
+   show('cityHint','已选 · '+options[code]);chooseCity(code)
+  })
+  b.dataset.code=code;b.setAttribute('aria-pressed',String(code===choice))
+ }
+ list.scrollTop=0
+ if(!list.children.length)show('cityHint','没有找到，试试输入所在的地级市')
+}
+async function cityOptions(suggest=false){
+ const epoch=++pickerEpoch,initial=$('cityQuery').value
+ show('cityHint','正在读取城市…')
+ try{
+  await waitIdle()
+  if(epoch!==pickerEpoch)return
+  const result=await rpc('cityList',{suggest})
+  if(epoch!==pickerEpoch)return
+  if(!result.cities)throw 426
+  options=result.cities
+  const typed=$('cityQuery').value!==initial
+  const code=!typed&&result.suggested
+  if(code)$('cityQuery').value=options[code]
+  show('cityHint',code?'按大致位置推荐，请确认城市':typed?'点击选择聊天城市':suggest?'定位不够明确，请手选城市':data.city?'当前 · '+data.city.name:'可手动选择，不用开启定位')
+  cityRows();chooseCity(code||null)
+ }catch{
+  if(epoch===pickerEpoch)show('cityHint','城市列表暂时不可用，关闭后重试')
+ }
+}
+function pickCity(){
+ if(!cityPanel.hidden||!data)return
+ if(!('city' in data))return toast('当前服务暂不支持分城聊天')
+ $('cityTitle').textContent=data.city?'切换聊天城市':'选择聊天城市'
+ $('cityLeave').hidden=!data.city
+ $('citySuggest').hidden=!(data.cell&&data.minutes>0&&geoSharing())
+ options={};$('cityQuery').value='';$('cityList').replaceChildren();chooseCity(null)
+ $('shell').inert=true;overlay.inert=true;cityPanel.hidden=false
+ document.body.style.overflow='hidden'
+ cityOptions()
+}
+$('cityCancel').onclick=dismissPicker
+cityPanel.onclick=e=>{if(e.target===cityPanel)dismissPicker()}
+$('citySwitch').onclick=pickCity
+$('citySuggest').onclick=()=>{if(!saving)cityOptions(true)}
+$('cityQuery').oninput=()=>{chooseCity(null);if(!Object.keys(options).length)return;show('cityHint','点击选择聊天城市');cityRows()}
+$('cityLeave').onclick=()=>{
+ if(saving)return
+ pickerEpoch++;chooseCity(0);show('cityHint','退出后不再接收这个城市的群消息')
+}
+$('cityConfirm').onclick=async()=>{
+ if(saving||choice===null)return
+ const code=choice,prior=data.city?.code||0
+ if(code===prior){dismissPicker();return window.openRoom()}
+ saving=true;pickerEpoch++;$('cityConfirm').disabled=true;$('cityQuery').disabled=true
+ show('cityHint','正在更新…')
+ try{
+  await waitIdle()
+  const result=await rpc('citySelect',{code,previous:prior})
+  if(!('city' in result)||(result.city?.code||0)!==code)throw 409
+  if(screen)close(false)
+  data.city=result.city;data.rooms=[];data.roomUnread=0;data.roomPreview=null
+  ntRoomChanged()
+  window.ntCampus.update(data);renderConversations()
+  saving=false;dismissPicker()
+  if(code)window.openRoom()
+  else toast('已退出附近热聊')
+  queueRead(100)
+ }catch(e){
+  show('cityHint',e===429?'切换较频繁，请稍后再试':'未确认切换，请关闭后重试')
+  queueRead(100)
+ }finally{
+  saving=false;$('cityQuery').disabled=false;$('cityConfirm').disabled=choice===null
+ }
+}
 window.viewingRoom=()=>screen==='ntRoom'
 window.openRoom=(id=1)=>{
- if(!data)return
- if(screen==='ntRoom'&&roomId===id)return
+ if(!data||id!==roomId||screen==='ntRoom')return
+ if(!cityPanel.hidden)return
  if(screen)close()
- roomId=id===2?2:1
- window.ntCampus?.restore(roomId)
- open('ntRoom',window.ntCampus?.groups[roomId-1]||'附近群聊 01','正在连接')
+ if(!data.city)return pickCity()
+ cityCode=data.city.code
+ show('cityCurrent',data.city.name)
+ window.ntCampus?.restore()
+ open('ntRoom','附近热聊','正在连接')
 }
 $('ntBack').onclick=()=>window.closeFull()
 if(!$('campusInbox'))$('roomLaunch').onclick=$('roomInbox').onclick=()=>openRoom()
-const adminTabs=document.querySelectorAll('#ntGroupAdmin button')
-adminTabs.forEach((tab,i)=>tab.onclick=()=>{
- if(inFlight||adminRoom===i+1)return
- adminRoom=i+1
- adminTabs.forEach(t=>t.classList.toggle('selected',t===tab))
- $('ntCases').replaceChildren();$('ntPeople').replaceChildren()
- manage('list')
-})
 $('adminLaunch').onclick=()=>open('ntAdmin','内测管理','仅管理员可见 · 不涉及真实支付')
 $('ntPwd').oninput=()=>passwordHint($('ntPwd'),$('bindRule'))
 $('bindLaunch').onclick=()=>{open('ntBind','设置登录密码');$('ntPwd').oninput()}
@@ -189,13 +280,14 @@ function counts(n){
  show('roomUnread',n?n+' 条未读':'')
 }
 window.updateFull=d=>{
+ if(screen==='ntRoom'&&cityCode!==d.city?.code)close(false)
  if(window.ntCampus)ntCampus.update(d)
  else counts(d.roomUnread)
  show('ntNumber',d.me.number)
  show('ntAccount','登录账号　'+d.me.account+(d.me.bound?'':' · 请先设置登录密码'))
  $('bindLaunch').hidden=!!d.me.bound
  $('adminLaunch').hidden=!d.me.admin
- if(!window.ntCampus)show('roomCaption','01 · '+(d.peers.filter(p=>p.online).length+1)+' 人在线 · '+(streamReady?'实时连接':'定期同步'))
+ if(!window.ntCampus)show('roomCaption',(d.peers.filter(p=>p.online).length+1)+' 人在线 · '+(streamReady?'实时连接':'定期同步'))
  if(!backlog&&screen==='ntRoom'&&(d.rooms?.[roomId-1]?.unread??d.roomUnread)&&!inFlight&&readSeq>ackSeq)room()
 }
 async function operation(op,args,ok){
@@ -210,9 +302,9 @@ async function operation(op,args,ok){
  try{
   await waitIdle()
   if(ticket!==generation)return
-  // An older server must reject a second-room operation instead of defaulting to room one.
-  const method=args.roomId===2?op+'2':op
-  const r=await rpc(method,{...args,target:null,read:null,readThrough:0})
+  const regional=op==='room'
+  const r=await rpc(regional?'cityRoom':op,{...args,city:regional?cityCode:undefined,target:null,read:null,readThrough:0})
+  if(regional&&r.city!==cityCode)throw 409
   if(ticket===generation)ok(r)
  }catch(e){
   if(ticket===generation&&op==='bind'&&e===400&&args.pass.length<10)tip('设置未完成，请核对年龄或尝试 10 位以上密码')
@@ -281,7 +373,7 @@ window.ntChatState=({allowed,waiting,left,q,active})=>{
 }
 function viewed(){
  if(backlog||screen!=='ntRoom'||document.hidden||!foreground||!atEnd()||!readSeq)return
- window.Lab?.viewed(roomId===2?1000001:0,readSeq)
+ window.Lab?.viewed(0,readSeq)
  if(readSeq>ackSeq&&!inFlight)room()
 }
 log.onscroll=viewed
@@ -300,7 +392,7 @@ function room(command,extra={}){
   if(read)ackSeq=Math.max(ackSeq,read)
   const advancing=command==='advance'
   backlog=!!r.more;$('ntNext').hidden=!backlog
-  if(advancing)window.Lab?.viewed(roomId===2?1000001:0,read)
+  if(advancing)window.Lab?.viewed(0,read)
   if(command==='send'&&!r.muted){
    if(attempts.get(draftKey())?.clientId===extra.clientId)attempts.delete(draftKey())
    if($('ntText').value.trim()===extra.text)$('ntText').value=''
@@ -342,7 +434,7 @@ $('ntCompose').onsubmit=e=>{
  if(!text)return
  const key=draftKey()
  if(!localStorage.getItem('campus.notice.'+key)){
-  if(!confirm('所有受邀成员都能看到群消息，发现页也可能显示预览。请勿公开住址、联系方式和实时行程。确认发送？'))return
+  if(!confirm('选择该城市的内测成员都能看到群消息和会话预览。请勿公开住址、联系方式和实时行程。确认发送？'))return
   localStorage.setItem('campus.notice.'+key,'1')
  }
  if(attempts.get(key)?.text!==text)attempts.set(key,{text,clientId:nonce()})
@@ -359,7 +451,7 @@ $('ntSmile').onclick=()=>{
 }
 function manage(command,args={}){
  if(screen!=='ntAdmin')return
- operation('manage',{roomId:adminRoom,command,...args},r=>{
+ operation('manage',{roomId,command,...args},r=>{
   if(r.code){show('ntCode',r.code);return}
   const cases=$('ntCases'),people=$('ntPeople')
   cases.replaceChildren();people.replaceChildren()
@@ -367,7 +459,7 @@ function manage(command,args={}){
   const decide=(item,label,cmd,opts)=>el(item,'button',label,()=>{if(confirm('确认'+label+'？'))manage(cmd,opts)})
   for(const m of r.reports){
    const card=el(cases,'article','')
-   el(card,'div',(window.ntCampus?.groups[adminRoom-1]||'群聊')+' · NT'+(100000+m.id)+'　'+m.text)
+   el(card,'div','附近热聊 · NT'+(100000+m.id)+'　'+m.text)
    for(const [label,op] of [['撤回消息','hide'],['忽略举报','dismiss'],['禁言 10 分钟','mute']])decide(card,label,op,{uid:m.id,seq:m.seq})
   }
   for(const m of r.cases){
@@ -376,7 +468,7 @@ function manage(command,args={}){
    if(m.social)decide(card,'隐藏被举报内容','remove',opts)
    decide(card,'完成处理','done',opts)
   }
-  if(window.ntCampus)el(people,'small','禁言仅限当前群。会员、暂停账号和动态举报适用于整个账号。')
+  if(window.ntCampus)el(people,'small','禁言适用于各城市群聊。会员、暂停账号和动态举报适用于整个账号。')
   el(people,'h3','内测成员 · '+r.people.length+' / '+(r.memberLimit||200))
   for(const m of r.people){
    const card=el(people,'article',''),opts={uid:m.id}
@@ -419,11 +511,12 @@ window.streamEvent=event=>{
  // The snapshot following ready does not need a second immediate read.
  if(event.type==='unread'&&due!==Infinity)return
  const peer=event.msg?.peer
- if(event.type==='message'&&(peer===0||peer===-1)){
+ if(event.type==='message'&&peer===-1)return
+ if(event.type==='message'&&peer===0){
   // Most recipients are outside this room. Fold the whole burst into
   // their next scheduled foreground read instead of polling per event.
   ntRoomChanged()
-  if(screen==='ntRoom'&&peer===(roomId===2?-1:0))queueRead(70)
+  if(screen==='ntRoom')queueRead(70)
  }else{ntRoomChanged();queueRead(70)}
 }
 window.addEventListener('pageshow',diagnostic)

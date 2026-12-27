@@ -97,7 +97,7 @@ module.exports=async({page,tokens,errors,db})=>{
  await guest.screenshot({path:path.join(out,'d-register.png'),animations:'disabled'})
  await guest.close()
  await p.waitForFunction(()=>!requesting&&!pending)
- await p.evaluate(()=>{window.Geo={allowed:()=>true,precise:()=>true,once(){gotCell([3600,11700])},cancel(){}}})
+ await p.evaluate(()=>{window.Geo={allowed:()=>true,precise:()=>true,once(){gotCell([3665,11705])},cancel(){}}})
  await p.tap('#ntTry');await snap('d-privacy');await p.tap('#yes')
  await p.waitForFunction(()=>!!data.cell&&!requesting&&!pending)
  await p.tap('#skyOptions')
@@ -110,6 +110,15 @@ module.exports=async({page,tokens,errors,db})=>{
  await snap('d-online');await p.tap('#nearOnline')
  await p.evaluate(()=>demoBack())
  assert(!await p.isVisible('#ntList'))
+ await tab('discover')
+ await p.tap('#roomLaunch')
+ await p.waitForSelector('#cityList button')
+ await p.tap('#citySuggest')
+ await p.waitForSelector('#cityList [data-code="370100"][aria-pressed=true]')
+ assert(await p.evaluate(()=>!data.city))
+ await snap('city-suggest')
+ await p.tap('#cityCancel')
+ await tab('near')
  await p.tap('#skyOptions');await p.tap('#locate')
  await p.waitForFunction(()=>!data.cell&&!requesting&&!pending)
  for(const [width,height] of [[320,568],[320,640],[360,760],[390,844],[430,932],[600,900],[840,940],[740,360]]){
@@ -170,6 +179,70 @@ module.exports=async({page,tokens,errors,db})=>{
  await p.locator('.nt-dot').first().tap();assert((await p.locator('#ntHello').boundingBox()).height>=48);await p.tap('#skyGrip')
  await size(320,640);await snap('radar')
  await tab('discover')
+ await p.waitForSelector('#topicStart')
+ assert.equal(await p.locator('#roomLaunch').count(),1)
+ assert.equal(await p.locator('#pages,#ntRotate,#deck,#roomInbox2').count(),0)
+ assert.equal(await p.innerText('#roomLaunch strong'),'附近热聊')
+ for(const [w,h] of [[320,568],[360,740],[390,844],[430,932],[740,360]]){
+  await size(w,h)
+  assert(await p.evaluate(async()=>{
+   const card=$('roomLaunch'),box=card.getBoundingClientRect()
+   const src=getComputedStyle(card).backgroundImage.match(/url\("([^"]+)"\)/)
+   if(!src)return false
+   const img=new Image();img.src=src[1];await img.decode()
+   return img.naturalWidth>600&&box.left>=0&&box.right<=innerWidth&&box.height>=100&&
+    box.bottom<=document.querySelector('.social-tabs').getBoundingClientRect().top&&
+    card.scrollWidth<=card.clientWidth+1&&card.scrollHeight<=card.clientHeight+1
+  }))
+  await snap('lake')
+ }
+ await size(390,844)
+ await p.locator('#roomLaunch').tap({position:{x:300,y:42}})
+ await p.waitForSelector('#cityList [data-code="370100"]')
+ for(const [w,h] of [[320,568],[390,844],[740,360]]){
+  await size(w,h);await snap('city-pick')
+  assert(await p.evaluate(()=>$('cityConfirm').getBoundingClientRect().bottom<=innerHeight&&$('citySheet').scrollWidth<=innerWidth))
+ }
+ await size(390,844)
+ await p.fill('#cityQuery','济南')
+ await p.tap('#cityList [data-code="370100"]')
+ await snap('city-ready')
+ await p.tap('#cityConfirm')
+ await p.waitForSelector('#ntLog :text("还没有消息")')
+ await snap('city-chat')
+ await p.tap('#citySwitch')
+ await p.waitForSelector('#cityList button')
+ await p.tap('#cityLeave')
+ await p.tap('#cityConfirm')
+ await p.waitForFunction(()=>!data.city&&$('citySheet').hidden)
+ assert(!await p.isVisible('#roomInbox'))
+ // A slow city list must not erase the search typed while it is loading.
+ await p.evaluate(()=>{
+  const send=rpc
+  rpc=async(...args)=>{
+   if(args[0]==='cityList'){
+    rpc=send
+    await new Promise(resolve=>window.releaseCities=resolve)
+   }
+   return send(...args)
+  }
+ })
+ await p.tap('#roomLaunch')
+ await p.waitForFunction(()=>!!window.releaseCities)
+ await p.fill('#cityQuery','济南')
+ await p.evaluate(()=>window.releaseCities())
+ await p.waitForSelector('#cityList [data-code="370100"]')
+ assert.equal(await p.inputValue('#cityQuery'),'济南')
+ assert.equal(await p.locator('#cityList button').count(),1)
+ await p.tap('#cityList [data-code="370100"]')
+ await p.tap('#cityConfirm')
+ await p.waitForSelector('#ntLog :text("还没有消息")')
+ await p.tap('#citySwitch')
+ await p.waitForSelector('#cityList button')
+ await p.evaluate(()=>demoBack())
+ assert(await p.isVisible('#ntRoom')&&!await p.isVisible('#citySheet'))
+ assert.equal(await p.innerText('#ntTitle'),'附近热聊')
+ await p.tap('#ntBack')
  await p.waitForSelector('#topicStart')
  for(const [w,h] of [[320,568],[360,740],[361,740],[390,844]]){
   await size(w,h);await snap('topics')

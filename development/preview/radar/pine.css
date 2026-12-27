@@ -108,25 +108,6 @@
 #ntGuide{color:var(--muted)}
 #ntPull small{font-weight:400}
 
-/* Illustrated rooms. Status, count, latest message and faces come from the live room. */
-.mint,.sky{--bg:var(--control-surface);--accent:var(--action)}
-#roomLaunch{margin-block:0;overflow:visible}
-#deck{border-radius:var(--radius-panel)}
-#deck .local-card{padding-block:var(--space-10);padding-inline:var(--space-20);border-radius:var(--radius-panel)}
-.local-card:after,.local-card:before{content:"";position:absolute;right:-17%;width:62%;aspect-ratio:1;border:1px solid #fff9;border-radius:50%;z-index:-2;top:-15%}
-.local-card:before{right:-4%;top:-33%;background:#ffffff23}
-#deck .chat-art{width:39%;right:2%;height:97%}
-#deck .chat-art svg{position:absolute;width:78%;right:18%;top:6%;transform:rotate(-12deg);filter:none}
-#deck .chat-art svg+svg{width:48%;right:3%;top:42%;transform:rotate(14deg)}
-.chat-art:before{content:"✦";position:absolute;top:0;right:8%;font-size:var(--text-title);color:white}
-.nt-room-meta{display:block;white-space:nowrap;font-size:var(--text-caption);color:var(--dark);margin-top:var(--space-2)}
-#deck .campus-title{gap:var(--space-6)}
-#deck .campus-copy{font:400 var(--text-caption)/1.4 system-ui;margin:var(--space-2) 0 var(--space-6);max-width:58%}
-#deck .enter{order:-1;padding:var(--space-8) var(--space-12)}
-#roomLaunch #pages{position:static;transform:none;flex-direction:row;justify-content:center;height:var(--size-touch)}
-#pages button{width:var(--size-touch);height:var(--size-touch)}
-#pages button[aria-current=true]:after{height:var(--space-6);width:var(--space-16);background:var(--mint)}
-#roomLaunch #ntRotate{bottom:0;right:0;height:var(--size-touch);width:var(--size-touch);color:var(--muted)}
 #postFeed .social-post{border-color:var(--hair)}
 #postFeed .post-author{font-size:var(--text-body);font-weight:480}
 #postFeed .post-actions{justify-content:flex-end;gap:var(--space-20)}
@@ -238,16 +219,6 @@
 .reply-name{color:var(--action)}
 .post-text.clamped{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .social-post .fold-text{display:block;font-size:var(--text-small)}
-#deck .campus-copy{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
-@media(max-width:360px){
- #deck .local-card{padding-block:var(--space-6);padding-inline:var(--space-12)}
- #deck .campus-copy{margin-block:0}
- #deck .enter{padding-block:var(--space-4)}
-}
-@media(max-height:600px){
- #roomLaunch #pages{height:var(--size-tool)}
- #roomLaunch{margin-bottom:0}
-}
 #ntRadar .nt-tools #refreshFix,#ntRadar .nt-tools #improveFix{
  background:transparent;border:0;padding:var(--space-4);color:var(--action);font-size:var(--text-caption);min-height:var(--size-row)
 }
@@ -276,14 +247,8 @@ body :where(b,strong,h1,h2,h3,h4,th) {font-weight:480}
 #ntRadar #ntHome,#ntDemoToggle:not([aria-pressed=true]) {background:var(--control-surface);color:var(--ink)}
 #ntRadar #ntSizes button[aria-pressed=true],#ntDemoToggle[aria-pressed=true] {background:var(--action)}
 .nt-wide #ntContact,.nt-wide #ntQuiet {background:#f6f8f9;box-shadow:none}
-#deck .enter {background:var(--action);color:white}
-#deck .chat-art svg:first-child>path:first-child {fill:#429bd5}
-#deck .chat-art svg:first-child>path:not(:first-child)[stroke] {stroke:var(--brand)}
-#deck .chat-art svg g[stroke] {fill:#d5efff;stroke:var(--brand)}
-#deck .chat-art svg+svg>path:first-child {fill:var(--accent-surface)}
 #campusInbox .campus-icon {background:var(--accent-surface)}
 #campusInbox .campus-icon svg>path:first-child {fill:#317dae}
-#campusInbox .campus-row:nth-child(2) .campus-icon svg>path:first-child{fill:#506d98}
 #campusInbox .campus-icon svg>path[stroke] {stroke:white}
 #postFeed .post-like[aria-pressed=true]:before {color:#d4455b}
 #thread .chat-message.incoming .bubble,#ntLog article:not(.self) > p {background:var(--control-surface);color:var(--ink)}
@@ -406,7 +371,7 @@ html{--safe-top:var(--nt-inset,env(safe-area-inset-top,0px))}
 #shell:not(.nt-wide,.chat-screen) #skyArt{opacity:.54}
 #shell #myBenefits .quota-banner{background:linear-gradient(116deg,#24394e,#386b91)}
 #shell .nav button.active{color:var(--icon-active)}
-#ntRadar #ntContact #ntHello,#deck .enter{background:var(--action)}
+#ntRadar #ntContact #ntHello{background:var(--action)}
 #shell #openPost,#chatComposer #send-chat,#ntSend,#postSend,#commentSend{background:var(--accent-surface);color:var(--accent-ink)}
 /* Protect system glyphs while long feeds move past the top of the screen. */
 html[data-scrolled] #shell:not(.nt-wide,.chat-screen):before,

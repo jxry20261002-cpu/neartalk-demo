@@ -15,7 +15,6 @@ function edit(name,pairs){
 edit('assets/index.html',[
  [/<button id="roomInbox".*?<\/button>/g,'<div id="campusInbox"></div>'],
  ['placeholder="搜索昵称或 NT 号"','placeholder="搜索群名、昵称或 NT 号"'],
- ['<div id="ntAdmin" class="nt-body" hidden>','<div id="ntAdmin" class="nt-body" hidden><div id="ntGroupAdmin"><button class="btn selected">01厅</button><button class="btn">02厅</button></div>'],
  ['最后位置最多展示 15 分钟。','离线后，距离和方位最多展示 1 小时。灰点表示离线。'],
  ['最后位置最多保留 15 分钟。','离线后，距离和方位最多展示 1 小时。停止展示或退出账号后即移除。'],
  ['地图由 OpenStreetMap 提供，会接收网络地址与浏览区域。',''],
@@ -34,8 +33,8 @@ edit('assets/index.html',[
 ])
 fs.appendFileSync(path.join(out,'assets/full.css'),fs.readFileSync(path.join(__dirname,'radar.css')))
 const read=f=>fs.readFileSync(path.join(__dirname,f),'utf8')
-fs.appendFileSync(path.join(out,'assets/full.css'),'\n'+read('rooms.css'))
-const campus=read('discover.js').replace('// CAROUSEL',()=>read('../campus/carousel.js'))
+fs.appendFileSync(path.join(out,'assets/full.css'),'\n'+read('rooms.css').replace('__SKY_LAKE__',fs.readFileSync(path.join(__dirname,'sky-lake.webp')).toString('base64')))
+const campus=read('discover.js')
 fs.appendFileSync(path.join(out,'assets/full.js'),'\n'+campus)
 edit('assets/nine.js',[
  ["'nt9geo-consent.'","'nt97geo-consent.'"],
@@ -72,10 +71,10 @@ $('chatSearch').oninput=()=>{
  ['function bindConversationMenu(row,peer){','function bindConversationMenu(row,peer,onOpen=()=>openConversationMenu(peer)){'],
  ['suppressUntil=Date.now()+1200;openConversationMenu(peer)','suppressUntil=Date.now()+1200;onOpen()'],
  ['+(d.roomUnread||0)','+(window.ntCampus?.unread(d)??d.roomUnread??0)'],
- ['areas:true',"campus:true,build:101,features:'delta1-room1',search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.()"],
+ ['areas:true',"campus:true,regional:true,build:101,features:'delta1-room1',search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.()"],
  ["$('roomInbox').hidden=contactsMode||!!$('chatSearch').value.trim();","const hasRoom=window.ntCampus?.filter(contactsMode,$('chatSearch').value.trim());"],
  ["if(!peers.length){\n  const note=","if(!peers.length&&!hasRoom){\n  const note="],
- ['if(peer===0){window.openRoom?.();return}', 'if(peer===0||peer===1000001){window.openRoom?.(peer===0?1:2);return}'],
+ ['if(peer===0){window.openRoom?.();return}', 'if(peer===1000001)return;if(peer===0){window.openRoom?.();return}'],
  ['renderNearby(d)\n let nativeAnnounced','ntExpired=false;renderNearby(d)\n let nativeAnnounced'],
  ['if(!geoSharing())return []','if(!ntDemo&&(!geoSharing()||ntExpired))return []'],
  ['return d.peers.filter(p=>p.range&&','return (ntDemo||d.peers).filter(p=>p.range&&p.range<=ntRadius()&&'],

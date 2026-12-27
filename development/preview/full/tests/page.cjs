@@ -13,7 +13,7 @@ module.exports=({browser,assets,ca,errors,build=101})=>{
  })
  let socket
  function listen(){
-  socket=new ws('wss://127.0.0.1:'+port+'/events',{ca,headers:{Authorization:'Bearer '+token,'X-NearTalk-Rooms':'2'}})
+  socket=new ws('wss://127.0.0.1:'+port+'/events',{ca,headers:{Authorization:'Bearer '+token,...(build>=101?{'X-NearTalk-Region':'1'}:{'X-NearTalk-Rooms':'2'})}})
   socket.on('message',raw=>p.evaluate(e=>window.streamEvent?.(e),JSON.parse(raw)).catch(()=>{}))
   socket.on('error',()=>{})
  }

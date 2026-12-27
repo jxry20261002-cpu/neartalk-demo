@@ -154,6 +154,9 @@ public class Main extends android.app.Activity {
  public void onCreate(android.os.Bundle state){
   super.onCreate(state);
   channels(this);target=getIntent().getIntExtra("conversation",-1);
+  // An upgrade may leave a local notification for the retired room.
+  getSystemService(NotificationManager.class).cancel(500+RETIRED_ROOM);
+  stats(this).edit().remove("count_"+RETIRED_ROOM).apply();
   prefs=getSharedPreferences("device",MODE_PRIVATE);
   if(prefs.contains("map-privacy-1"))prefs.edit().remove("map-privacy-1").apply();
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -270,7 +273,7 @@ public class Main extends android.app.Activity {
    return factory;
  }
  static final String CHAT="messages07",LINK="connection07";
- static final int STATUS=301,TEST=302,LILAC=1000001;
+ static final int STATUS=301,TEST=302,RETIRED_ROOM=1000001;
  static Runnable scheduledTest;
  static boolean hasTest(Context c){
   for(android.service.notification.StatusBarNotification n:c.getSystemService(NotificationManager.class).getActiveNotifications()){
@@ -362,7 +365,7 @@ public class Main extends android.app.Activity {
    String session=context.getSharedPreferences("device",0).getString("session",null);
    if(session==null)return;
    try{
-    socket=client.createSocket("wss://"+HOST+":18443/events").addHeader("X-NearTalk-Rooms","2").addHeader("X-NearTalk-Unread","1").addHeader("X-NearTalk-MaxPeer","500").addHeader("Authorization","Bearer "+session)
+    socket=client.createSocket("wss://"+HOST+":18443/events").addHeader("X-NearTalk-Region","1").addHeader("X-NearTalk-Unread","1").addHeader("X-NearTalk-MaxPeer","500").addHeader("Authorization","Bearer "+session)
      .setPingInterval(18000).addListener(new WebSocketAdapter(){
      public void onTextMessage(WebSocket s,String msg){
       handler.post(()->{
@@ -490,7 +493,7 @@ public class Main extends android.app.Activity {
   int total=0;
   for(java.util.Map.Entry<String,?> item:a.getAll().entrySet()){
    String key=item.getKey();
-   if(key.startsWith("count_")&&(key.equals("count_0")||key.equals("count_"+LILAC))==group)total+=(Integer)item.getValue();
+   if(key.startsWith("count_")&&!key.equals("count_"+RETIRED_ROOM)&&key.equals("count_0")==group)total+=(Integer)item.getValue();
   }
   return total;
  }
@@ -541,7 +544,8 @@ public class Main extends android.app.Activity {
  }
  static void received(Context c,JSONObject m)throws org.json.JSONException{
   int peer=m.getInt("peer");
-  int from=peer==-1?LILAC:peer==0?0:m.getInt("id");
+  if(peer<0||(peer==0&&!m.optBoolean("regional")))return;
+  int from=peer==0?0:m.getInt("id");
   long seq=m.getLong("seq");
   SharedPreferences a=stats(c);
   if(seq<=a.getLong("seq_"+from,0))return;
@@ -558,7 +562,8 @@ public class Main extends android.app.Activity {
   java.util.Map<Integer,JSONObject> incoming=new java.util.HashMap<>();
   for(int i=0;i<rows.length();i++){
    JSONObject row=rows.getJSONObject(i);
-   int peer=row.getInt("peer"),from=peer==-1?LILAC:peer;
+   int peer=row.getInt("peer"),from=peer;
+   if(peer==-1||(peer==0&&!row.optBoolean("regional")))continue;
    long seq=row.getLong("seq");int count=row.getInt("unread");
    if(peer< -1||peer>500||seq<=0||count<=0||incoming.put(from,row)!=null)
     throw new org.json.JSONException("Invalid unread snapshot");
@@ -593,7 +598,7 @@ public class Main extends android.app.Activity {
  static void postUnread(Context c,int from,int count,boolean alert){
   if(!allowed(c))return;
   Notification n=notification(c,chatId(c))
-   .setOnlyAlertOnce(!alert).setContentTitle("NearTalk").setContentText((from==0?"附近热聊·长清 01厅":from==LILAC?"附近热聊·长清 02厅":"私聊")+" · "+count+" 条未读")
+   .setOnlyAlertOnce(!alert).setContentTitle("NearTalk").setContentText((from==0?"附近热聊":"私聊")+" · "+count+" 条未读")
    .setNumber(count).setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE)
    .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open(c,from)).build();
   c.getSystemService(NotificationManager.class).notify(500+from,n);
@@ -601,7 +606,7 @@ public class Main extends android.app.Activity {
  }
  @JavascriptInterface public void viewed(int from,long seq){
   runOnUiThread(()->{
-   if(visible!=this||from<0||(from>500&&from!=LILAC))return;
+   if(visible!=this||from<0||from>500)return;
    SharedPreferences a=stats(this);
    long latest=a.getLong("seq_"+from,0);
    if(seq<=0||seq<latest)return;
