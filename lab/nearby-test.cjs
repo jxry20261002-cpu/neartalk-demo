@@ -67,6 +67,23 @@ try{
  now+=15*minute
  absent()
  send(1,'loc',fix)
+ const current=()=>send(0,'loc',{...fix,areas:true,build:98}).peers[0]
+ assert.equal(current().range,1)
+ assert.equal(current().area,undefined)
+ assert.equal(send(0,'loc',{...fix,build:97}).peers[0].fix,undefined)
+ send(1,'loc',{...fix,build:98,coarse:true,cell:[3022,12003]})
+ assert.equal(current().range,5)
+ assert.equal(current().sector,2)
+ assert.deepEqual(current().fix,{age:0,uncertain:true})
+ send(1,'pause')
+ now+=6*minute
+ assert.equal(current().online,false)
+ assert.deepEqual(current().fix,{age:6,uncertain:true})
+ send(1,'loc',{...fix,build:98})
+ assert.deepEqual(current().fix,{age:0,uncertain:false})
+ assert.equal(current().sector,null)
+ assert.equal(current().range,1)
+ console.log('PASS coarse and refreshed fixes, offline age and pre-98 compatibility')
  send(1,'logout')
  absent()
  console.log('PASS real peer list before and at expiry, inactive notification check, old clients and logout')

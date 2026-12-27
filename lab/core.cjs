@@ -32,6 +32,10 @@ CREATE TABLE IF NOT EXISTS social_media(post INTEGER PRIMARY KEY,jpeg BLOB NOT N
 CREATE TABLE IF NOT EXISTS social_likes(post INTEGER NOT NULL,uid INTEGER NOT NULL,PRIMARY KEY(post,uid));
 CREATE TABLE IF NOT EXISTS social_comments(id INTEGER PRIMARY KEY,post INTEGER NOT NULL,author INTEGER NOT NULL,body TEXT NOT NULL,ts INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0,nonce TEXT NOT NULL,UNIQUE(author,nonce));
 CREATE TABLE IF NOT EXISTS social_reports(id INTEGER PRIMARY KEY,author INTEGER NOT NULL,kind TEXT NOT NULL,content_id INTEGER NOT NULL,target INTEGER NOT NULL,reason TEXT NOT NULL,note TEXT NOT NULL,ts INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending');
+CREATE TABLE IF NOT EXISTS social_stars(seq INTEGER PRIMARY KEY AUTOINCREMENT,recipient INTEGER NOT NULL,post INTEGER NOT NULL,actor INTEGER NOT NULL,UNIQUE(post,actor));
+CREATE INDEX IF NOT EXISTS social_stars_owner ON social_stars(recipient,seq);
+CREATE TABLE IF NOT EXISTS social_links(cid INTEGER PRIMARY KEY,parent INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS social_alerts(recipient INTEGER NOT NULL,cid INTEGER NOT NULL,post INTEGER NOT NULL,PRIMARY KEY(recipient,cid));
 CREATE INDEX IF NOT EXISTS social_post_author ON social_posts(author,id);
 CREATE INDEX IF NOT EXISTS social_comment_post ON social_comments(post,id);
 CREATE TABLE IF NOT EXISTS direct_voice(message_id INTEGER PRIMARY KEY REFERENCES direct(id) ON DELETE CASCADE,audio BLOB NOT NULL,raw_bytes INTEGER NOT NULL);
@@ -148,7 +152,7 @@ function quota(id,now,active){
  return {day,left:Math.ceil((3600000-ms)/1000),vip:until>now,until}
 }
 // Invited-member feed, independent of approximate location. All access checks are server-side.
-const socialOps=new Set(['feed','profileView','follow','post','postImage','like','comments','comment','deletePost','deleteComment','reportContent'])
+const socialOps=new Set(['interactionRead','feed','profileView','follow','post','postImage','like','comments','comment','deletePost','deleteComment','reportContent'])
 const visibleMember=(me,id)=>!!member(id)&&!suspended(id)&&(me===id||!blocked(me,id))
 const visiblePost=(me,id)=>{const p=get('SELECT * FROM social_posts WHERE id=? AND hidden=0',id);return p&&visibleMember(me,p.author)?p:null}
 function socialPerson(me,id){
@@ -181,9 +185,41 @@ function feed(me,x){
  const items=rows.slice(0,16).map(p=>postView(me,p))
  return {feed:true,items,hasMore:rows.length>16}
 }
+// No comment text or location in sync. Check visibility again on every read.
+function socialSignals(me){
+ const latest=get(`SELECT p.id FROM social_posts p JOIN members m ON m.id=p.author
+  WHERE p.hidden=0 AND ${visibleAuthor} ORDER BY p.id DESC LIMIT 1`,{me})?.id||0
+ const alerts=all(`SELECT a.post,a.cid,c.author,EXISTS(SELECT 1 FROM social_links l JOIN social_comments t ON t.id=l.parent
+   WHERE l.cid=c.id AND t.author=:me AND t.hidden=0) AS reply FROM social_alerts a
+  JOIN social_comments c ON c.id=a.cid AND c.post=a.post AND c.hidden=0
+  JOIN members m ON m.id=c.author JOIN social_posts p ON p.id=a.post AND p.hidden=0
+  WHERE a.recipient=:me AND ${visibleAuthor}
+  AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=p.author AND suspended=1)
+  AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:me AND target=p.author) OR (target=:me AND owner=p.author))
+  AND (p.author=:me OR EXISTS(SELECT 1 FROM social_links l JOIN social_comments t ON t.id=l.parent
+   WHERE l.cid=c.id AND t.post=p.id AND t.author=:me AND t.hidden=0))
+  ORDER BY a.cid DESC LIMIT 12`,{me})
+ const stars=all(`SELECT s.post,MAX(s.seq) star,COUNT(*) total FROM social_stars s
+  JOIN members m ON m.id=s.actor JOIN social_posts p ON p.id=s.post AND p.hidden=0 AND p.author=:me
+  JOIN social_likes l ON l.post=s.post AND l.uid=s.actor
+  WHERE s.recipient=:me AND ${visibleAuthor} GROUP BY s.post ORDER BY star DESC LIMIT 8`,{me})
+ return {latest,alerts,stars}
+}
+function replyInfo(me,cid){
+ const r=get('SELECT c.author,c.id FROM social_links l JOIN social_comments c ON c.id=l.parent WHERE l.cid=? AND c.hidden=0',cid)
+ if(r&&visibleMember(me,r.author))return {id:r.id,name:displayName(member(r.author))}
+}
 function socialHandle(id,x,now){
  const op=x.op,dayStart=now-24*3600000
  const nonceOk=typeof x.clientId==='string'&&/^[a-f0-9]{32}$/.test(x.clientId)
+ if(op==='interactionRead'){
+  const ids=x.cids||[]
+  if(!Number.isSafeInteger(x.postId)||!Array.isArray(ids)||ids.length>12||
+     !ids.every(Number.isSafeInteger)||(x.star!==undefined&&!Number.isSafeInteger(x.star)))return 400
+  if(x.star)run('DELETE FROM social_stars WHERE recipient=? AND post=? AND seq<=?',id,x.postId,x.star)
+  if(ids.length)run('DELETE FROM social_alerts WHERE recipient=? AND post=? AND cid IN ('+ids.map(()=>'?').join(',')+')',id,x.postId,...ids)
+  return {ok:true}
+ }
  if(op==='feed')return feed(id,x)
  if(op==='profileView'){const p=socialPerson(id,x.target);return p?{profile:p}:403}
  if(op==='follow'){
@@ -242,7 +278,17 @@ function socialHandle(id,x,now){
  }
  if(op==='like'){
   if(typeof x.on!=='boolean')return 400
-  if(x.on)run('INSERT OR IGNORE INTO social_likes VALUES(?,?)',p.id,id);else run('DELETE FROM social_likes WHERE post=? AND uid=?',p.id,id)
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   if(x.on){
+    const added=run('INSERT OR IGNORE INTO social_likes VALUES(?,?)',p.id,id)
+    if(added.changes&&p.author!==id)run('INSERT OR IGNORE INTO social_stars(recipient,post,actor) VALUES(?,?,?)',p.author,p.id,id)
+   }else{
+    run('DELETE FROM social_likes WHERE post=? AND uid=?',p.id,id)
+    run('DELETE FROM social_stars WHERE post=? AND actor=?',p.id,id)
+   }
+   db.exec('COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
   return {post:postView(id,p)}
  }
  if(op==='comment'){
@@ -252,13 +298,30 @@ function socialHandle(id,x,now){
   if(old&&(old.post!==p.id||old.body!==x.text.trim()||old.hidden))return 409
   if(!old){
    if(get('SELECT COUNT(*) n FROM social_comments WHERE author=? AND ts>?',id,dayStart).n>=60||get('SELECT COUNT(*) n FROM social_comments WHERE post=?',p.id).n>=200)return 429
-   run('INSERT INTO social_comments(post,author,body,ts,nonce) VALUES(?,?,?,?,?)',p.id,id,x.text.trim(),now,x.clientId)
+   let parent
+   if(x.replyTo!==undefined){
+    if(!Number.isSafeInteger(x.replyTo))return 400
+    parent=get('SELECT id,author FROM social_comments WHERE id=? AND post=? AND hidden=0',x.replyTo,p.id)
+    if(!parent||!visibleMember(id,parent.author))return 403
+   }
+   db.exec('BEGIN IMMEDIATE')
+   try{
+    const cid=run('INSERT INTO social_comments(post,author,body,ts,nonce) VALUES(?,?,?,?,?)',p.id,id,x.text.trim(),now,x.clientId).lastInsertRowid
+    if(parent)run('INSERT INTO social_links VALUES(?,?)',cid,parent.id)
+    for(const uid of new Set([p.author,parent?.author])){
+     if(uid&&uid!==id)run('INSERT INTO social_alerts VALUES(?,?,?)',uid,cid,p.id)
+    }
+    db.exec('COMMIT')
+   }catch(e){db.exec('ROLLBACK');throw e}
+  }else if((get('SELECT parent FROM social_links WHERE cid=?',old.id)?.parent)!==x.replyTo){
+   return 409
   }
  }
  if(op==='comments'||op==='comment'){
   const before=Number.isSafeInteger(x.before)&&x.before>0?x.before:Number.MAX_SAFE_INTEGER
   const rows=all('SELECT * FROM social_comments WHERE post=? AND hidden=0 AND id<? ORDER BY id DESC LIMIT 200',p.id,before).filter(r=>visibleMember(id,r.author))
-  return {post:postView(id,p),hasEarlier:rows.length>40,comments:rows.slice(0,40).reverse().map(r=>({id:r.id,author:{id:r.author,name:displayName(member(r.author)),face:member(r.author).face},mine:r.author===id,text:r.body,ts:r.ts}))}
+  const limit=x.build>=98&&Number.isSafeInteger(x.focus)?Math.max(40,rows.findIndex(r=>r.id===x.focus)+1):40
+  return {post:postView(id,p),hasEarlier:rows.length>limit,comments:rows.slice(0,limit).reverse().map(r=>({id:r.id,reply:x.build>=98?replyInfo(id,r.id):undefined,author:{id:r.author,name:displayName(member(r.author)),face:member(r.author).face},mine:r.author===id,text:r.body,ts:r.ts}))}
  }
  return 400
 }
@@ -502,7 +565,9 @@ function handle(x,id){
   const sector=range&&x.build>=97&&mine.directionEnabled&&theirs.directionEnabled?nearby.sector(mine.xy,theirs.xy):undefined
   const area=range&&mine?.shareArea&&theirs?.shareArea&&x.areas===true&&!(x.build>=73)?theirs.xy:undefined
   const recent=p.mid==null?undefined:{id:p.mid,body:p.body,ts:p.ts,sender:p.sender,kind:p.kind}
-  return {...publicInfo(p,known,p.rev,budget),online:now-seen.get(p.id)<nearby.ONLINE_MS,range,sector,area,recent,unread:p.unread,pinnedAt:p.pinnedAt,chatRevision:p.chatRevision}
+  // Age is bucketed in whole minutes. Never send a peer location or GPS accuracy.
+  const fix=range&&x.build>=98?{age:Math.max(0,Math.floor((now-theirs.fixedAt)/60000)),uncertain:!!(mine.uncertain||theirs.uncertain)}:undefined
+  return {...publicInfo(p,known,p.rev,budget),fix,online:now-seen.get(p.id)<nearby.ONLINE_MS,range,sector,area,recent,unread:p.unread,pinnedAt:p.pinnedAt,chatRevision:p.chatRevision}
  })
  const selected=peers.find(p=>p.id===x.target)
  const ownedBlocks=all('SELECT target FROM peer_blocks WHERE owner=?',id).map(b=>({id:b.target,name:displayName(member(b.target))}))
@@ -684,6 +749,9 @@ function request(x,token,addr){
    run('DELETE FROM portraits WHERE id=?',id)
    run('DELETE FROM follows WHERE owner=? OR target=?',id,id)
    run('UPDATE social_posts SET hidden=1 WHERE author=?',id)
+   run('DELETE FROM social_stars WHERE recipient=? OR actor=?',id,id)
+   run('DELETE FROM social_alerts WHERE recipient=? OR cid IN (SELECT id FROM social_comments WHERE author=?) OR post IN (SELECT id FROM social_posts WHERE author=?)',id,id,id)
+   run('DELETE FROM social_links WHERE cid IN (SELECT id FROM social_comments WHERE author=?) OR parent IN (SELECT id FROM social_comments WHERE author=?)',id,id)
    run('UPDATE social_comments SET hidden=1 WHERE author=?',id)
    run("UPDATE review_jobs SET status='cancelled',jpeg=NULL,body='',decided=? WHERE owner=? AND status='pending'",now,id)
    run("INSERT INTO events40 VALUES(?,?,'closed',?,0)",now,id,id)
@@ -725,6 +793,7 @@ function request(x,token,addr){
  const response=handle(x,id)
  if(response?.me){
   const now=Date.now()
+  if(x.build>=98)response.socialSignals=socialSignals(id)
   const ticket=get('SELECT status,opened,updated FROM exit_requests WHERE uid=?',id)
   if(hasDelta(x))response.capabilities={idlePulse:true,roomPhotos:hasRoomPhotos(x)&&!manualImages}
   response.exit=ticket?.status||'none'

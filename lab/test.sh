@@ -2,6 +2,7 @@
 set -euo pipefail
 umask 077
 node lab/nearby-test.cjs
+node lab/interaction-test.cjs
 node lab/quota-test.cjs
 node lab/bandwidth-test.cjs
 node lab/inspection-test.cjs
