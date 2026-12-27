@@ -17,3 +17,17 @@
  #privatePanel .meta{line-height:1.4}
  #privateCode{line-height:1.42;padding:var(--space-6)}
 }
+
+/* Both privacy entry points work offline and keep the existing back gesture. */
+.policy-box,.policy-part{scroll-margin-block-start:calc(var(--size-touch) + var(--space-16))}
+.policy-box>.policy-body{color:var(--ink);text-align:start;line-height:1.72;overflow-wrap:anywhere}
+.policy-body .policy-part{border-top:1px solid var(--line);padding:0;margin:0;background:none;border-radius:0}
+.policy-body .policy-part>summary{display:flex;align-items:center;justify-content:space-between;min-height:var(--size-touch);font-size:var(--text-list);color:var(--brand);font-weight:500;list-style:none;cursor:pointer;gap:var(--space-8)}
+.policy-body .policy-part>summary::-webkit-details-marker{display:none}
+.policy-body .policy-part>summary::after{content:"";width:var(--space-8);height:var(--space-8);margin-inline-end:var(--space-4);border:solid var(--icon-slate);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);flex:none}
+.policy-body .policy-part[open]>summary::after{transform:rotate(225deg)}
+.policy-body h4{font-size:var(--text-list);color:var(--brand);font-weight:500;margin:var(--space-16) 0 var(--space-6)}
+#accountSettings .policy-body p,#welcome details.notice .policy-body p{font-size:var(--text-small);line-height:1.75;color:var(--ink);margin:0 0 var(--space-12);text-align:start}
+#accountSettings .policy-body .policy-key,#welcome details.notice .policy-body .policy-key{background:var(--accent-surface);color:var(--accent-ink);border-radius:var(--space-12);padding:var(--space-12)}
+#accountSettings .policy-body .policy-lead,#accountSettings .policy-body .policy-foot,#welcome details.notice .policy-body .policy-foot{color:var(--muted);font-size:var(--text-label)}
+.policy-body .policy-foot{padding-top:var(--space-12);border-top:1px solid var(--line)}

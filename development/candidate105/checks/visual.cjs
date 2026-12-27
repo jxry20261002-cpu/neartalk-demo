@@ -89,6 +89,7 @@ module.exports=async({page,tokens,errors,db})=>{
   if(['chat','me','messages','discover','radar'].includes(name))await inset(0)
   for(const message of result.issues)failures.push(file+' '+message)
  }
+ if(process.env.NT_POLICY_ONLY==="1"){await p.close();return await require("./policy.cjs")({page,tokens,errors,out})}
  if(process.env.NT_PRIVATE_VISUAL==='1'){
   await p.waitForSelector('#ntRadar')
   await p.waitForFunction(()=>data?.me&&NTPrivate.ready()&&!requesting&&!pending)

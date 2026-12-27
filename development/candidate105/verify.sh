@@ -18,6 +18,7 @@ for file in update.json large.bin; do git show "$ref:lab/$file" > "api/lab/$file
 for sub in lab api/lab tools ..; do npm ci --prefix "$sub" --ignore-scripts --no-audit --no-fund; done
 cp lab/node_modules/openpgp/dist/openpgp.min.js stage/assets/
 cmp stage/assets/box.js lab/box.js
+python3 policy/render.py --check
 bash lab/fixtures.sh
 node -e 'require("./api/lab/large.cjs").valid("./api/lab/large.bin").then(ok=>{if(!ok)throw Error("Incorrect baseline update")})'
 bash lab/server.sh
@@ -27,4 +28,5 @@ if [[ -n ${NT_102_SERVICE:-} ]];then node checks/cutover.cjs;else echo 'SKIP cut
 assets="$Z/stage/assets"
 if [[ -n ${ANDROID_HOME:-} && -n ${NV_JAR:-} ]];then bash lab/compile.sh; assets="$Z/apk/assets";fi
 if [[ -n ${NT_102_ASSETS:-} ]];then NT105_HISTORY=1 bash lab/test.sh "$assets";else echo 'SKIP mixed UI, supply NT_102_ASSETS for 102 client';fi
+NT_POLICY_ONLY=1 bash lab/test.sh "$assets"
 bash lab/test.sh "$assets"

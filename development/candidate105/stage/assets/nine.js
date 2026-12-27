@@ -185,7 +185,21 @@ function go(id){
  }
  if(id==='discover')window.enterFeed?.()
 }
-function demoBack(){if(NTPrivate.back())return true;if(window.closeFull?.())return true;
+// Keep the reading position when closing a chapter with Android Back.
+for(const root of document.querySelectorAll('.policy-box')){
+ root.addEventListener('toggle',()=>{if(!root.open)for(const d of root.querySelectorAll('.policy-part[open]'))d.open=false})
+}
+function closePrivacyChapter(){
+ const active=document.querySelector('#accountSettings.show .policy-box[open],#welcome:not([hidden]) #extra:not([hidden]) .policy-box[open]')
+ if(!active||!active.getClientRects().length)return false
+ const topic=Array.from(active.querySelectorAll('.policy-part[open]')).reverse().find(d=>d.getBoundingClientRect().top<innerHeight)
+ if(!topic)return false
+ topic.open=false
+ topic.querySelector('summary').focus({preventScroll:true})
+ topic.scrollIntoView({block:'nearest'})
+ return true
+}
+function demoBack(){if(NTPrivate.back()||closePrivacyChapter())return true;if(window.closeFull?.())return true;
  const menu=document.querySelector('.post-menu[open]')
  if(menu){menu.open=false;return true}
  const layer=['nicknameSheet','messageMenu','conversationMenu','panel','chatImageSheet','reportSheet','contentReport','commentSheet','profileSheet','profileSettings','membershipSheet','accountSettings','composer'].map(id=>$(id)).find(e=>e?.classList.contains('show'))||document.querySelector('.overlay.show')
