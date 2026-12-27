@@ -182,7 +182,8 @@ adminTabs.forEach((tab,i)=>tab.onclick=()=>{
  manage('list')
 })
 $('adminLaunch').onclick=()=>open('ntAdmin','内测管理','仅管理员可见 · 不涉及真实支付')
-$('bindLaunch').onclick=()=>open('ntBind','设置登录密码')
+$('ntPwd').oninput=()=>passwordHint($('ntPwd'),$('bindRule'))
+$('bindLaunch').onclick=()=>{open('ntBind','设置登录密码');$('ntPwd').oninput()}
 function counts(n){
  $('roomCount').hidden=!n;show('roomCount',n>99?'99+':n)
  show('roomUnread',n?n+' 条未读':'')
@@ -214,7 +215,8 @@ async function operation(op,args,ok){
   const r=await rpc(method,{...args,target:null,read:null,readThrough:0})
   if(ticket===generation)ok(r)
  }catch(e){
-  if(ticket===generation&&args.command==='photo'&&[422,507,426].includes(e))tip(({422:'今天的群聊图片已达 20 张',507:'图片空间暂满，请稍后再发',426:'当前版本暂不支持发送群聊图片'})[e])
+  if(ticket===generation&&op==='bind'&&e===400&&args.pass.length<10)tip('设置未完成，请核对年龄或尝试 10 位以上密码')
+  else if(ticket===generation&&args.command==='photo'&&[422,507,426].includes(e))tip(({422:'今天的群聊图片已达 20 张',507:'图片空间暂满，请稍后再发',426:'当前版本暂不支持发送群聊图片'})[e])
   else if(ticket===generation&&args.command==='image'&&e===404)tip('图片已过期或不可见')
   else if(ticket===generation)tip(e===451?'小N助手 · 内容未通过审核，请修改后发送':hints[e]||'暂时无法连接，请重试')
   if(e===401||e===423)location.reload()
@@ -235,7 +237,7 @@ $('ntBind').onsubmit=e=>{
  e.preventDefault()
  const pass=$('ntPwd').value
  if(pass!==$('ntPwd2').value)return tip('两次输入的密码不一致')
- if(!/[a-z]/i.test(pass)||!/[0-9]/.test(pass))return tip('请同时使用字母和数字')
+ if(!passwordHint($('ntPwd'),$('bindRule')))return tip('密码须为 8–80 位，同时包含英文字母和数字')
  operation('bind',{pass,age:Number($('ntAge').value),gender:$('ntGender').value,agree:$('ntAdult').checked,visible:false},()=>{
   data.me.bound=true;close();toast('登录密码已设置，账号为 '+data.me.account)
  })
@@ -255,8 +257,6 @@ window.ntChatState=({allowed,waiting,left,q,active})=>{
  $('chatComposer').classList.toggle('nt-locked',!allowed)
  if(!allowed&&!$('emojiList').hidden)hideEmoji()
  show('quotaReason',reason)
- const hello=$('ntHello')?.querySelector('span')
- if(hello)hello.textContent=allowed?'打招呼':'查看聊天'
  if(screen==='ntRoom'){
   const blocked=!allowed||roomMuted
   $('ntText').disabled=$('ntSend').disabled=$('roomHi').disabled=$('ntSmile').disabled=$('ntPhoto').disabled=blocked
@@ -448,16 +448,27 @@ setInterval(()=>{if(screen==='ntRoom')room()},4500)
 
 window.ntSessionCheck=()=>{if(foreground&&!document.hidden&&!pending&&!requesting)void sync()}
 
-// Only a fixed palette crosses the bridge. A chat or full-screen overlay stays white.
+// Insets are physical pixels. Read once on load and accept rotation/cutout changes.
+window.ntApplyTopInset=px=>{
+ if(!Number.isFinite(px)||px<0)return
+ document.documentElement.style.setProperty('--nt-inset',Math.ceil(px/(window.devicePixelRatio||1))+'px')
+}
+function ntReadInset(){window.ntApplyTopInset(window.Lab?.statusInsetPx?.())}
+ntReadInset()
+window.addEventListener('resize',ntReadInset)
 ;(()=>{
  const shell=document.getElementById('shell')
  function syncTop(){
   const white=shell.hidden||shell.classList.contains('chat-screen')||document.querySelector('.account-overlay.show,#ntFull.show')
   const tone=white?0:shell.classList.contains('profile-screen')?1:shell.classList.contains('nt-wide')?2:3
-  window.Lab?.topSurface?.(tone)
+  document.documentElement.dataset.surface=String(tone)
  }
  const watcher=new MutationObserver(syncTop)
  for(const el of [shell,...document.querySelectorAll('.account-overlay,#ntFull')])
   watcher.observe(el,{attributes:true,attributeFilter:['class','hidden']})
  syncTop()
 })()
+
+function ntScrollGuard(){document.documentElement.toggleAttribute('data-scrolled',window.scrollY>0)}
+window.addEventListener('scroll',ntScrollGuard,{passive:true})
+ntScrollGuard()

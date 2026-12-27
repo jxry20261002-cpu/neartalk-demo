@@ -19,20 +19,13 @@ import org.json.JSONObject;
 
 public class Main extends android.app.Activity {
  WebView web;
- // Paint the safe inset only. The WebView and keyboard keep their original bounds.
- private int topTone=-1;
- private final android.graphics.drawable.GradientDrawable topWash=new android.graphics.drawable.GradientDrawable();
- @JavascriptInterface public void topSurface(int tone){
-  runOnUiThread(()->{
-   if(isDestroyed()||tone==topTone||web==null)return;
-   topTone=tone;
-   int[] colors={android.graphics.Color.WHITE,android.graphics.Color.WHITE};
-   if(android.os.Build.VERSION.SDK_INT>=30){
-    topWash.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT);
-    topWash.setColors(colors);
-    if(web.getParent() instanceof View)((View)web.getParent()).invalidate();
-   }else getWindow().setStatusBarColor(colors[0]);
-  });
+ // The WebView paints behind the time and camera. Only controls use this inset.
+ private volatile int topInsetPx;
+ @JavascriptInterface public int statusInsetPx(){return topInsetPx;}
+ private void updateTopInset(int top){
+  if(topInsetPx==top)return;
+  topInsetPx=top;
+  if(web!=null)web.evaluateJavascript("window.ntApplyTopInset && window.ntApplyTopInset("+top+")",null);
  }
  boolean resumed;
  android.location.LocationManager lm;
@@ -168,6 +161,7 @@ public class Main extends android.app.Activity {
   try {
    factory=initialize(this);
    web=new WebView(this);
+   web.setBackgroundColor(0xffdcecf7);
   web.setWebChromeClient(new WebChromeClient(){
    public boolean onShowFileChooser(WebView view,ValueCallback<android.net.Uri[]> cb,FileChooserParams params){
     if(pending!=null)pending.onReceiveValue(null);
@@ -191,7 +185,7 @@ public class Main extends android.app.Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.68");
+  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.69");
   web.addJavascriptInterface(new Geo(),"Geo");
   web.addJavascriptInterface(new VoiceBridge(),"NativeVoice");
   web.addJavascriptInterface(new NoticeBridge(),"NativeNotice");
@@ -201,33 +195,49 @@ public class Main extends android.app.Activity {
   s.setBuiltInZoomControls(false);
   s.setDisplayZoomControls(false);
   s.setMediaPlaybackRequiresUserGesture(false);
-  android.widget.FrameLayout frame=new android.widget.FrameLayout(this){
-   @Override protected void dispatchDraw(Canvas canvas){
-    super.dispatchDraw(canvas);
-    if(getPaddingTop()>0&&topTone>0){
-     topWash.setBounds(0,0,getWidth(),getPaddingTop());
-     topWash.draw(canvas);
-    }
-   }
-  };
-  frame.setBackgroundColor(android.graphics.Color.WHITE);
+  android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
+  frame.setBackgroundColor(0xffdcecf7);
   frame.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
   Window window=getWindow();
+  window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+  window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+  window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+  if(android.os.Build.VERSION.SDK_INT>=29)window.setStatusBarContrastEnforced(false);
+  if(android.os.Build.VERSION.SDK_INT>=28){
+   WindowManager.LayoutParams params=window.getAttributes();
+   params.layoutInDisplayCutoutMode=android.os.Build.VERSION.SDK_INT>=30
+    ?WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+    :WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+   window.setAttributes(params);
+  }
   if(android.os.Build.VERSION.SDK_INT>=30){
    window.setDecorFitsSystemWindows(false);
-   window.setStatusBarColor(0);window.setStatusBarContrastEnforced(false);
    window.setNavigationBarColor(0);
    frame.setOnApplyWindowInsetsListener((v,insets)->{
     android.graphics.Insets safe=insets.getInsetsIgnoringVisibility(
       WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
     int keyboard=insets.getInsets(WindowInsets.Type.ime()).bottom;
-    v.setPadding(safe.left,safe.top,safe.right,Math.max(safe.bottom,keyboard));
+    v.setPadding(safe.left,0,safe.right,Math.max(safe.bottom,keyboard));
+    updateTopInset(safe.top);
     return WindowInsets.CONSUMED;
    });
   }else{
-   window.setStatusBarColor(android.graphics.Color.WHITE);
+   // Keep adjustResize and the legacy navigation bar. Extend only the top edge.
    window.setNavigationBarColor(android.graphics.Color.WHITE);
-   window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+   window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+    | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+   frame.setOnApplyWindowInsetsListener((v,insets)->{
+    int top=insets.getSystemWindowInsetTop(),left=0,right=0;
+    if(android.os.Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){
+     DisplayCutout cut=insets.getDisplayCutout();
+     top=Math.max(top,cut.getSafeInsetTop());
+     left=cut.getSafeInsetLeft();right=cut.getSafeInsetRight();
+    }
+    v.setPadding(left,0,right,0);
+    updateTopInset(top);
+    return insets.consumeSystemWindowInsets();
+   });
   }
   setContentView(frame);
   if(android.os.Build.VERSION.SDK_INT>=30){
@@ -295,7 +305,7 @@ public class Main extends android.app.Activity {
    notificationLogo=logo;
   }
   return new Notification.Builder(c,channel).setSmallIcon(small)
-   .setColor(0xff24282d).setLargeIcon(notificationLogo);
+   .setColor(0xff254866).setLargeIcon(notificationLogo);
  }
  static PendingIntent open(Context c,int from){
   Intent i=new Intent(c,Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);

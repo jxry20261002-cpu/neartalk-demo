@@ -4,13 +4,14 @@
   <div id="ntCenter" aria-label="我的位置"><b>我的位置</b></div>
   <div id="ntDots"></div>
  </div></div>
- <button id="skyScope" type="button"></button>
+ <div id="skyFooter"><button id="skyScope" type="button"></button>
+  <button id="skyShop" hidden aria-label="云朵咖啡 · 广告示例"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l2-6h14l2 6M5 12v8h14v-8M9 20v-5h6v5M3 10q3 5 6 0 3 5 6 0 3 5 6 0"/></svg>广告</button>
+ </div>
  <div class="nt-tools">
   <div id="ntTotal" role="status"></div>
   <button id="refreshFix" hidden>刷新位置</button>
   <button id="improveFix" hidden>提高精度</button>
   <div id="ntSizes" hidden role="group" aria-label="模拟人数"><button value="5">5 人</button><button value="15">15 人</button><button value="30">30 人</button><button value="50">50 人</button><button value="100">100 人</button><button value="200">200 人</button></div>
-  <button id="ntMore" hidden><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/></svg>下一个</button>
  </div>
  <div id="ntScale">
   <fieldset id="ntRangeBox" aria-label="雷达范围，单位公里">
@@ -20,14 +21,25 @@
    <button data-km="10" aria-pressed="false" aria-label="10 公里">10</button>
    <button data-km="20" aria-pressed="true" aria-label="20 公里">20</button><button data-km="50" hidden aria-pressed="false">50</button>
   </fieldset>
- <button id="ntHome" aria-label="回中"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>回中</button>
- <div><button id="ntMinus" aria-label="缩小">−</button><button id="ntPlus" aria-label="放大">+</button></div>
  </div>
  <div id="skyBack" hidden></div>
  <div id="ntContact" role="dialog" aria-label="附近的人" hidden>
   <button id="skyGrip" aria-label="收起资料"></button>
+  <section id="skyOffer" hidden>
+   <small>广告 · 模拟活动</small><h2>云朵咖啡</h2>
+   <div><strong>周末双人咖啡时光</strong><p>点任意两杯手冲咖啡，第二杯半价。</p></div>
+   <p>周六、周日　14:00–17:00</p><p>蓝天街区 · 云朵咖啡一楼</p>
+   <p>仅供界面体验，无法到店兑换。</p>
+  </section>
   <button id="ntBio"><span id="ntMini"></span><span><strong id="ntName"></strong><small id="ntDist"></small><span id="ntAbout"></span></span></button>
-  <button id="ntHello"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L3 10l8 3 3 8 7-18ZM11 13 21 3"/></svg><span>打招呼</span></button>
+  <section id="skyPosts"><strong>TA 的动态</strong><p></p></section>
+  <button id="ntHello"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L3 10l8 3 3 8 7-18ZM11 13 21 3"/></svg><span>发消息</span></button>
+  <form id="ntTrial" hidden autocomplete="off">
+   <label for="ntTrialText">模拟聊天 · 仅本机预览，关闭后清空</label>
+   <output id="ntTrialBubble" hidden></output>
+   <input id="ntTrialText" placeholder="输入消息…" enterkeyhint="send" maxlength="300">
+   <button type="submit" disabled>发送</button>
+  </form>
  </div>
  <div id="ntQuiet"><div><strong id="ntQuietTitle"></strong><span id="ntHint"></span></div><button id="ntTry"></button></div>
 </section>

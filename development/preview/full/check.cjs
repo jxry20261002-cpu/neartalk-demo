@@ -315,6 +315,21 @@ const errors=[]
    await a.tap('#ntOps nav button[data-key="'+i+'"]')
    assert(await a.evaluate(()=>$('ntOps').shadowRoot.querySelector('main').scrollWidth<=innerWidth))
   }
+  await a.tap('#ntOps nav button[data-key="7"]')
+  if(fs.existsSync(path.join(path.dirname(release),'merchant-drafts.cjs'))){
+   await a.tap('#ntOps [data-act=merchant]')
+   await a.fill('#ntOps #bizName','云朵咖啡');await a.fill('#ntOps #bizPlace','蓝天街区')
+   await a.fill('#ntOps #bizPromo','周末第二杯半价');await a.tap('#ntOps [data-act=saveMerchant]')
+   await a.tap('#ntOps [data-act=viewMerchant]')
+   assert.match(await a.innerText('#ntOps .modal'),/周末第二杯半价/)
+   assert.match(await a.innerText('#ntOps .modal'),/未投放/)
+   await a.tap('#ntOps [data-act=hide]')
+   await b.waitForFunction(()=>!requesting&&!pending)
+   assert.equal(await b.evaluate(async()=>{
+    try{await rpc('operations',{action:'snapshot'});return 200}catch(code){return Number(code)}
+   }),403)
+   console.log('PASS admin-only merchant draft and activity preview')
+  }else await a.waitForSelector('#ntOps main :text("当前服务尚未启用草稿管理")')
   await pc.click('nav button[data-key="2"]')
   await pc.click('[data-act=invite]')
   await pc.waitForSelector('.code');await pc.click('[data-act=hide]')
@@ -339,7 +354,16 @@ const errors=[]
  await a.tap('#ntInvite');await a.waitForFunction(()=>/^\d{8}$/.test(document.getElementById('ntCode').textContent))
  const invite=await a.innerText('#ntCode')
  const guest=await page('',320)
- await guest.tap('#mode');await guest.fill('#account','小新');await guest.fill('#pass',pass)
+ assert(!await guest.isVisible('#passRule'))
+ await guest.tap('#mode');await guest.fill('#account','小新')
+ assert.match(await guest.innerText('#passRule'),/8–80 位.*英文字母和数字/)
+ if(process.env.NT_VISUAL_DIR)await guest.screenshot({path:path.join(process.env.NT_VISUAL_DIR,'register.png')})
+ for(const [value,hint] of [['a123456','还差 1 位'],['abcdefghij','缺少数字'],['1234567890','缺少英文字母'],['abc12345','格式符合要求']]){
+  await guest.fill('#pass',value)
+  assert((await guest.innerText('#passRule')).includes(hint))
+ }
+ await guest.fill('#pass',pass)
+ console.log('PASS registration hint, 7/8 character boundary, missing letter or number')
  await guest.fill('#age','20');await guest.fill('#invite',invite);await guest.check('#agree');await guest.tap('#submit')
  await guest.waitForSelector('#shell');await tab(guest,'me')
  assert(!await guest.isVisible('#adminLaunch'));assert(!await guest.isVisible('#opsLaunch'))

@@ -69,8 +69,20 @@ function ask(title,text,action,label){
  $('panelFace').hidden=true;show('panelTitle',title);show('panelText',text);show('yes',label)
  $('yes').onclick=()=>{hide('panel');action()};$('panel').classList.add('show');syncAccountSurfaceAccess()
 }
+function passwordHint(input,hint){
+ const value=input.value,missing=[]
+ if(value.length<8||value.length>80)missing.push('8–80 位')
+ if(!/[a-z]/i.test(value))missing.push('英文字母')
+ if(!/[0-9]/.test(value))missing.push('数字')
+ hint.classList.toggle('valid',!missing.length)
+ hint.textContent=!value?'8–80 位，须含英文字母和数字':!missing.length?'✓ 密码格式符合要求':'8–80 位，含英文字母和数字 · '+(value.length<8?'还差 '+(8-value.length)+' 位':'缺少'+missing.join('和'))
+ return !missing.length
+}
+$('pass').addEventListener('input',()=>{if(signing)passwordHint($('pass'),$('passRule'))})
 function mode(){
- signing=!signing;$('extra').hidden=!signing;$('pass').autocomplete=signing?'new-password':'current-password';$('pass').placeholder=signing?'新密码 · 至少 10 位，含字母和数字':'输入账号密码'
+ signing=!signing;$('extra').hidden=!signing;$('pass').autocomplete=signing?'new-password':'current-password';$('pass').placeholder=signing?'设置登录密码':'输入账号密码'
+ if(signing){$('pass').setAttribute('aria-describedby','passRule');passwordHint($('pass'),$('passRule'))}
+ else $('pass').removeAttribute('aria-describedby')
  show('mode',signing?'已有账号 · 登录':'首次使用 · 注册账号')
  show('title',signing?'创建你的账号':'欢迎回来');show('submit',signing?'注册并登录':'登录');show('error','')
 }
@@ -86,15 +98,17 @@ $('access').onsubmit=async e=>{
  if(signing&&!$('agree').checked)return show('error','请确认已成年并阅读内测说明')
  const code=signing?invite():null,name=$('account').value.trim(),pass=$('pass').value,age=Number($('age').value)
  if(signing&&!code)return show('error','请输入 10 位一次性邀请码')
+ if(signing&&!passwordHint($('pass'),$('passRule'))){
+  $('pass').focus();return show('error','密码须为 8–80 位，同时包含英文字母和数字')
+ }
  if(name.length<2||pass.length<8)return show('error','请检查用户名及密码')
- if(signing&&(pass.length<10||!/[A-Za-z]/.test(pass)||!/[0-9]/.test(pass)))return show('error','新密码至少 10 位，需包含字母和数字')
  if(signing&&(!Number.isInteger(age)||age<18||age>110))return show('error','仅限成年人，请核对年龄')
  $('submit').disabled=true;show('error','正在连接…')
  try{
  await rpc(signing?'register':'login',{name,pass,age,face:$('face').value,gender:$('gender').value,visible:$('showage').checked,invite:code,agree:true})
  $('pass').value=$('invite').value='';if(signing)mode()
  await sync()
- }catch(e){show('error',hints[e]||'连接失败')}finally{$('submit').disabled=false}
+ }catch(e){show('error',signing&&e===400&&pass.length<10?'注册未完成，请检查用户名或尝试 10 位以上密码':hints[e]||'连接失败')}finally{$('submit').disabled=false}
 }
 const mapOverview=[22,110]
 let tiles=null,ownCircle=null,mapTimer=0,mapGeneration=0,mapFrame=null,mapInitFailed=false

@@ -27,7 +27,8 @@
  </div>
  <form id="ntBind" class="nt-body" hidden>
   <p>请记下登录账号 <strong id="ntLogin"></strong>。设置后，换手机或登录过期时可用账号和密码登录。</p>
-  <label>新密码<input type="password" autocomplete="new-password" class="field" id="ntPwd" minlength="10" maxlength="80" placeholder="至少 10 位，需同时有字母和数字" required></label>
+  <label>新密码<input type="password" autocomplete="new-password" class="field" id="ntPwd" aria-describedby="bindRule" minlength="8" maxlength="80" placeholder="至少 8 位，需同时有字母和数字" required></label>
+  <div class="pass-rule" id="bindRule" role="status">8–80 位，须含英文字母和数字</div>
   <label>确认密码<input type="password" autocomplete="new-password" class="field" id="ntPwd2" required></label>
   <label>年龄（默认隐藏）<input type="number" class="field" id="ntAge" min="18" max="110" required></label>
   <label>性别<select class="field" id="ntGender"><option value="">保密</option><option>♂</option><option>♀</option></select></label>

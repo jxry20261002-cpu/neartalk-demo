@@ -35,7 +35,7 @@
 #ntGroupAdmin{display:flex;gap:var(--space-6);margin-bottom:var(--space-12)}
 #ntGroupAdmin button{flex:1}
 #ntGroupAdmin .selected{background:var(--action);color:white}
-.mint{--bg:linear-gradient(112deg,#e5fbf5,#ccf8ec 56%,#a0f0db);--accent:#07665b;--dark:#083d38;--pop:#0ab598;--deep:#058672}
+.mint{--bg:linear-gradient(112deg,#e5f1fb,#cce5f8 56%,#a0cdf0);--accent:#273946;--dark:#18242d;--pop:#22689d;--deep:#31485a}
 .sky{--bg:linear-gradient(112deg,#e9f6ff,#d9efff 56%,#aedbff);--accent:#175eab;--dark:#12375b;--pop:#428dfb;--deep:#2161cd}
 .local-card .chat-art{position:absolute;right:5%;top:50%;transform:translateY(-50%);width:32%;max-width:143px;color:var(--accent);z-index:-1;pointer-events:none}
 .chat-art svg{display:block;width:100%;filter:drop-shadow(0 5px 5px #13426113)}

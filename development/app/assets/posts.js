@@ -390,6 +390,10 @@ function drawProfile(p){
  const box=get('profileBody'),acts=get('profileActions');box.replaceChildren();acts.replaceChildren()
  const top=make('div','profile-top'),face=avatar(p.id,p.face),info=make('div','info')
  info.append(make('h2','',findPeer(p.id)?.name||p.name),make('div','meta',p.gender+(p.age?' · '+p.age+' 岁':'')+' · '+(p.online?'在线':'离线')));top.append(face,info);box.append(top)
+ const nearby=findPeer(p.id)
+ if(!own&&activeTab==='near'&&nearby?.range&&typeof ntDistance==='function'&&ntPeers().some(q=>q.id===p.id)){
+  info.append(make('div','meta',ntDistance(nearby)))
+ }
  const stats=make('div','profile-counters');for(const [value,label] of [[p.following,'关注'],[p.followers,'粉丝']]){const item=make('div');item.append(make('b','',String(value)),make('div','meta',label));stats.append(item)}
  box.append(stats,make('p','profile-bio',p.bio||'暂未填写个人简介'))
  const interests=make('div','interest-list')
@@ -435,12 +439,14 @@ window.openSocialProfile=async (id,post=0)=>{
  profileId=id;currentProfile=null;profileRows=[];profileMore=false
  get('profileBody').replaceChildren(make('h2','',person.name),make('p','meta',person.bio||'正在加载资料…'))
  get('profileActions').replaceChildren();get('profilePosts').replaceChildren();get('profileMore').hidden=true
- sheet.classList.add('show');sheet.scrollTop=0
+ get('profilePostsTitle').textContent=id===data.me.id?'我的动态':'TA 的动态'
+ sheet.classList.add('show');sheet.scrollTop=0;sheet.querySelector('.sheet').scrollTop=0
  const r=await api('profileView',{target:id},true)
  if(request!==profileRequest||!sheet.classList.contains('show')||!permitted(id))return
  if(!r?.profile){
   get('profileBody').append(make('p','meta','详细资料暂未加载。'))
-  get('profileActions').append(btn('重试资料',()=>openSocialProfile(id)))
+  get('profileActions').append(btn('重试资料',()=>openSocialProfile(id,post)))
+  if(id!==data.me.id)get('profileActions').append(btn('发消息',()=>{if(permitted(id)){hide('profileSheet');openChat(id,post)}},'primary'))
   return
  }
  drawProfile(r.profile)

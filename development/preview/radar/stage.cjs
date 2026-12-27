@@ -27,7 +27,7 @@ edit('assets/index.html',[
  ['主动开启附近展示后，前台每 3 分钟尝试更新。','主动开启附近展示后，可自选提高定位精度，精确坐标仅在手机处理，取整至约 1 公里网格后发送到内测服务器计算距离和大致方位。前台每 3 分钟尝试更新。'],
  ['<div class="social-tabs"><button id="feedAll"',fs.readFileSync(path.join(__dirname,'discover.html'),'utf8')+'<div class="social-tabs"><button id="feedAll"'],
  [/<div class="mapwrap">[\s\S]*?(?=<div class="head nearby-list-head")/g,fs.readFileSync(path.join(__dirname,'radar.html'),'utf8')],
- ['<div class="head nearby-list-head"', '<div id="ntShade" hidden></div><div id="ntDraw"><button id="ntPull" aria-controls="ntList" aria-expanded="false"><span>雷达设置</span><small id="ntListCount"></small><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button><div id="ntList"><div class="head nearby-list-head"'],
+ ['<div class="head nearby-list-head"', '<div id="ntShade" hidden></div><div id="ntDraw"><button id="ntPull" aria-controls="ntList" aria-expanded="false"><span>范围 · 公里</span><small id="ntListCount"></small><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button><div id="ntList"><div class="head nearby-list-head"'],
  ['关闭位置不影响聊天。</div>','关闭位置不影响聊天。</div></div></div>'],
  ['灰圈是我的大致区域。头像标在对方约 1 公里网格中心，可放大查看周围道路。','上北下南，头像会错位避让，以资料卡的大致方位为准。同一网格不显示方向。'],
  ['<script src="leaflet.js"></script>','']
@@ -72,7 +72,7 @@ $('chatSearch').oninput=()=>{
  ['function bindConversationMenu(row,peer){','function bindConversationMenu(row,peer,onOpen=()=>openConversationMenu(peer)){'],
  ['suppressUntil=Date.now()+1200;openConversationMenu(peer)','suppressUntil=Date.now()+1200;onOpen()'],
  ['+(d.roomUnread||0)','+(window.ntCampus?.unread(d)??d.roomUnread??0)'],
- ['areas:true',"campus:true,build:100,features:'delta1-room1',search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.()"],
+ ['areas:true',"campus:true,build:101,features:'delta1-room1',search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.()"],
  ["$('roomInbox').hidden=contactsMode||!!$('chatSearch').value.trim();","const hasRoom=window.ntCampus?.filter(contactsMode,$('chatSearch').value.trim());"],
  ["if(!peers.length){\n  const note=","if(!peers.length&&!hasRoom){\n  const note="],
  ['if(peer===0){window.openRoom?.();return}', 'if(peer===0||peer===1000001){window.openRoom?.(peer===0?1:2);return}'],
@@ -110,9 +110,9 @@ edit('assets/nine.js',[
  ["507:'内测图片存储额度已满'", "507:'存储空间或动态容量已满，请联系管理员'"],
  ["正在停止展示…","停止展示待服务器确认"],
  ["正在关闭","等待服务器确认"],
- ["0.9.15","0.9.68"]
+ ["0.9.15","0.9.69"]
 ])
 fs.appendFileSync(path.join(out,'assets/full.js'),'\n'+read('../ops/console.js')+'\n'+read('../ops/mobile.js'))
-fs.appendFileSync(path.join(out,'assets/full.css'),'\n#ntOps{position:fixed;inset:0;overflow:auto;z-index:6000;background:#f4f7f7}\n#toast{pointer-events:none!important}\n#ntNext{margin:4px auto;padding:10px}\n')
+fs.appendFileSync(path.join(out,'assets/full.css'),'\n#ntOps{position:fixed;inset:0;overflow:auto;z-index:6000;background:#f4f6f7}\n#toast{pointer-events:none!important}\n#ntNext{margin:4px auto;padding:10px}\n')
 // Shared visual layer for the four signed-in tabs.
 fs.appendFileSync(path.join(out,'assets/full.css'),'\n'+read('pine.css'))

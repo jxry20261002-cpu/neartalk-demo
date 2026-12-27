@@ -27,7 +27,7 @@
 }
 #shell header #status:not(.disconnected):before{
  content:"";display:inline-block;vertical-align:.08em;width:var(--size-mark);height:var(--size-mark);
- background:#12bd88;box-shadow:0 0 0 3px #18cb9120;border-radius:50%;margin-right:var(--space-8)
+ background:#279bdc;box-shadow:0 0 0 3px #297bba20;border-radius:50%;margin-right:var(--space-8)
 }
 #shell .nav{padding-inline:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-color:var(--hair)}
 #shell.chat-screen>.nav{display:none}
@@ -43,7 +43,7 @@
 #discover>.head,#inbox>.head{padding-block:0 var(--space-12);min-height:var(--size-row-lg)}
 #openPost,#noticeShortcut,.nt-wide #near #locate,.my-edit-button{
  border-radius:var(--radius-pill);min-height:var(--size-tool);padding:0 var(--space-14);
- background:#ffffffce;box-shadow:0 0 0 1px #16423713;color:var(--pine);
+ background:#ffffffce;box-shadow:0 0 0 1px #1f2e3913;color:var(--pine);
  font-size:var(--text-label);font-weight:440;border:0
 }
 #openPost{color:var(--accent-ink);background:var(--accent-surface);padding-inline:var(--space-16)}
@@ -71,18 +71,18 @@
 #ntRadar .nt-tools{height:var(--size-touch)}
 #ntRadar #ntField{width:min(96cqw,96cqh)}
 #ntField:before{
- inset:0;border:0;background:repeating-conic-gradient(#11867288 0deg .2deg,transparent .2deg 4deg);
+ inset:0;border:0;background:repeating-conic-gradient(#364e6188 0deg .2deg,transparent .2deg 4deg);
  -webkit-mask:radial-gradient(closest-side,transparent 97%,black 97% 98.8%,transparent 99%);
  mask:radial-gradient(closest-side,transparent 97%,black 97% 98.8%,transparent 99%)
 }
-#ntField:after{inset:3%;border-color:#08776e22;box-shadow:inset 0 0 30px #ffffff66,0 0 22px #fff8}
-#ntPulse{inset:3%;width:94%;height:94%;background:conic-gradient(from 5deg,transparent 0,#45ac9c10 64deg,#45ac9c26 64.2deg,transparent 64.7deg);animation-duration:24s}
-#ntCenter{box-shadow:0 0 0 4px white,0 0 0 9px #45ac9c26,0 0 0 16px #45ac9c0c}
+#ntField:after{inset:3%;border-color:#2d425222;box-shadow:inset 0 0 30px #ffffff66,0 0 22px #fff8}
+#ntPulse{inset:3%;width:94%;height:94%;background:conic-gradient(from 5deg,transparent 0,#40a8e610 64deg,#40a8e626 64.2deg,transparent 64.7deg);animation-duration:24s}
+#ntCenter{box-shadow:0 0 0 4px white,0 0 0 9px #40a8e626,0 0 0 16px #40a8e60c}
 #ntCenter b{border-radius:var(--radius-pill);padding:var(--space-2) var(--space-8)}
 #ntPickedName{
  display:block;position:absolute;transform:translate(-50%,-50%);z-index:2;pointer-events:none;
  font-size:var(--text-nav);font-weight:480;white-space:nowrap;max-width:var(--size-avatar);overflow:hidden;text-overflow:ellipsis;
- padding:var(--space-4) var(--space-8);background:white;color:var(--pine);box-shadow:0 3px 7px #0a43371a;border-radius:var(--radius-pill)
+ padding:var(--space-4) var(--space-8);background:white;color:var(--pine);box-shadow:0 3px 7px #1b28321a;border-radius:var(--radius-pill)
 }
 #ntRadar #ntRangeBox,#ntRadar #ntHome,#ntRadar #ntScale>div{
  height:var(--size-touch);border-radius:var(--radius-pill);background:var(--control-surface);box-shadow:none;border:none
@@ -152,11 +152,11 @@
 
 /* Account details are text. Only the portrait and the separate edit button are interactive. */
 #shell.profile-screen{background:white}
-#myProfile #myFace{grid-row:1/3;box-shadow:0 0 0 3px white,0 5px 12px #24554416}
+#myProfile #myFace{grid-row:1/3;box-shadow:0 0 0 3px white,0 5px 12px #2b3f4e16}
 /* Leave the edit label, icon, padding and an eight-pixel gap outside the name. */
 #myProfile .identity-name{align-self:end;font-size:var(--text-label);padding-right:calc(4 * var(--text-label) + var(--size-touch) + var(--space-8))}
 #myProfile #myName{font-size:var(--text-title)}
-#myProfile #ntNumber{grid-column:2;align-self:start;color:#415f58;font-size:var(--text-label)}
+#myProfile #ntNumber{grid-column:2;align-self:start;color:#41525f;font-size:var(--text-label)}
 #myProfile #profileBio,#myProfile #myStats{grid-column:1/-1;padding-right:0;margin-top:var(--space-8);font-size:var(--text-small)}
 #myProfile #myStats b{font-size:var(--text-section)}
 #me .my-benefits,#me .my-shortcuts{background:white;color:var(--ink);box-shadow:0 0 0 1px var(--line);border-radius:var(--radius-panel)}
@@ -165,7 +165,7 @@
 }
 .my-benefits .quota-banner p,#quotaState{color:#e1e6ed}
 .my-quota-track{background:#ffffff40}
-.my-quota-track span{background:linear-gradient(90deg,#daf3ed,#65bfaf)}
+.my-quota-track span{background:linear-gradient(90deg,#dceefc,#56b1ed)}
 #me .my-plan h3{color:var(--ink)}
 #me .my-plan h3 svg{fill:none;color:var(--mint)}
 #me #openMembership{background:white;color:var(--pine);padding-inline:var(--space-6)}
@@ -264,32 +264,32 @@ button,input,textarea,select {font-synthesis:none}
 body :where(b,strong,h1,h2,h3,h4,th) {font-weight:480}
 #shell:not(.chat-screen)>header .brand,.brand {font-weight:500; -webkit-text-stroke:0}
 #shell .nav button.active {color:var(--ink);font-weight:480}
-#shell .nav .active .nt-nav-symbol {background:transparent}
+#shell .nav .active .nt-nav-symbol {background:#e0f3ff}
 .nav button.active svg {stroke-width:1.9;fill:var(--accent-surface)}
 .nav button.active:before {content:"";position:absolute;bottom:0;width:var(--size-icon-sm);height:var(--space-2);border-radius:var(--radius-pill);background:var(--accent-mark)}
 #shell .social-tabs .selected:after {height:var(--space-2)}
-#ntRadar #ntField {background:radial-gradient(closest-side,#eff4f4,#fafbfc 76%,transparent);border-radius:50%}
+#ntRadar #ntField {background:radial-gradient(closest-side,#eff2f4,#fafbfc 76%,transparent);border-radius:50%}
 #ntCenter,#ntCenter b {background:var(--brand)}
 #ntRadar .nt-dot[aria-pressed=true] {box-shadow:0 0 0 3px white,0 0 0 5px var(--accent-mark)}
 #ntRadar #ntPickedName {background:var(--accent-surface);color:var(--accent-ink);box-shadow:none}
 #ntRadar .nt-dot:before,#ntMini:before {filter:saturate(.48)}
-#ntRadar #ntDist,#ntTotal,#ntRadar #ntMore,#ntRadar #ntScale button:not([aria-pressed=true]) {color:var(--muted)}
 #ntRadar #ntHome,#ntDemoToggle:not([aria-pressed=true]) {background:var(--control-surface);color:var(--ink)}
 #ntRadar #ntSizes button[aria-pressed=true],#ntDemoToggle[aria-pressed=true] {background:var(--action)}
 .nt-wide #ntContact,.nt-wide #ntQuiet {background:#f6f8f9;box-shadow:none}
 #deck .enter {background:var(--action);color:white}
-#deck .chat-art svg:first-child>path:first-child {fill:var(--brand)}
-#deck .chat-art svg:first-child>path[stroke] {stroke:white}
-#deck .chat-art svg g[stroke] {fill:var(--accent-mark);stroke:var(--brand)}
+#deck .chat-art svg:first-child>path:first-child {fill:#429bd5}
+#deck .chat-art svg:first-child>path:not(:first-child)[stroke] {stroke:var(--brand)}
+#deck .chat-art svg g[stroke] {fill:#d5efff;stroke:var(--brand)}
 #deck .chat-art svg+svg>path:first-child {fill:var(--accent-surface)}
 #campusInbox .campus-icon {background:var(--accent-surface)}
-#campusInbox .campus-icon svg>path:first-child {fill:var(--brand)}
+#campusInbox .campus-icon svg>path:first-child {fill:#317dae}
+#campusInbox .campus-row:nth-child(2) .campus-icon svg>path:first-child{fill:#506d98}
 #campusInbox .campus-icon svg>path[stroke] {stroke:white}
 #postFeed .post-like[aria-pressed=true]:before {color:#d4455b}
 #thread .chat-message.incoming .bubble,#ntLog article:not(.self) > p {background:var(--control-surface);color:var(--ink)}
-#thread .chat-message.outgoing .bubble,#ntLog article.self > p,#ntLog .self .room-photo {background:#e3f3f0;color:var(--ink)}
+#thread .chat-message.outgoing .bubble,#ntLog article.self > p,#ntLog .self .room-photo {background:#d6ebfc;color:var(--ink)}
 #chatComposer #send-chat,#ntSend,#postSend,#commentSend {background:var(--accent-surface);color:var(--accent-ink)}
-#me .my-shortcuts svg,#me .my-plan h3 svg {color:var(--ink)}
+#me .my-shortcuts svg,#me .my-plan h3 svg {color:var(--icon-slate)}
 #me #privacy[aria-pressed=true] .geo-switch {background:var(--accent-mark)}
 #me #myName {font-weight:480}
 
@@ -305,7 +305,7 @@ body :where(b,strong,h1,h2,h3,h4,th) {font-weight:480}
 #shell.nt-wide #near>.head:first-child{pointer-events:none}
 #skyOptions,#shell.nt-wide #status:not(.disconnected){display:none}
 #shell.nt-wide #skyOptions{display:flex;align-items:center;gap:var(--space-6);background:#ffffffa8;font:440 var(--text-label) system-ui;border-radius:var(--radius-pill);min-height:var(--size-row);padding:0 var(--space-12);color:#263b4d;white-space:nowrap}
-#skyOptions:before{content:"";display:block;width:var(--size-mark);aspect-ratio:1;border-radius:50%;background:#149879}
+#skyOptions:before{content:"";display:block;width:var(--size-mark);aspect-ratio:1;border-radius:50%;background:#278ecc}
 #skyOptions:after{content:"";width:var(--size-mark);aspect-ratio:1;transform:translateY(-15%) rotate(45deg);border:solid currentColor;border-width:0 1px 1px 0}
 #shell.nt-wide #ntField{background:transparent;width:100%;height:100%;border-radius:0;aspect-ratio:auto}
 #ntField:after{display:none}
@@ -329,21 +329,32 @@ body :where(b,strong,h1,h2,h3,h4,th) {font-weight:480}
 #ntContact #ntAbout{grid-column:1;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #ntContact #ntName{font-size:var(--text-section)}
 #ntContact #ntDist{font-size:var(--text-label)}
-#ntRadar #ntContact #ntMore,#ntRadar #ntContact #ntHello{position:static;min-height:var(--size-touch);border-radius:var(--radius-pill);display:flex;align-items:center;justify-content:center;font-size:var(--text-list)}
-#ntContact #ntMore{background:#edf4f9;color:#305570;grid-row:3;grid-column:1}
-#ntRadar #ntContact #ntHello{background:#233747;color:white;grid-row:3;grid-column:2}
-#ntContact #ntMore svg{display:none}
-#ntContact #ntMore[hidden]+*,#ntContact #ntHello:has(+ #ntMore[hidden]),#ntContact #ntHello[hidden]+#ntMore{grid-column:1/-1}
+#ntRadar #ntContact #ntHello{min-height:var(--size-touch);border-radius:var(--radius-pill);display:flex;align-items:center;justify-content:center;font-size:var(--text-list);color:white;grid-column:1/-1}
 #ntRadar #ntQuiet{margin-bottom:var(--space-10);background:#fffffff0}
 .nt-wide #ntDraw:not(.opened){display:none}
-.nt-wide #ntDraw.opened{height:auto;max-height:100%}
-.nt-wide #ntList{display:flex;flex-direction:column;gap:var(--space-12);padding:var(--space-12) var(--space-20) var(--space-20)}
+.nt-wide #ntDraw.opened{height:auto;max-height:90%;inset:auto var(--space-12) var(--space-8);border-radius:var(--radius-sheet)}
+.nt-wide #ntList{display:flex;flex-direction:column;gap:var(--space-8);padding:var(--space-4) var(--space-12) var(--space-12)}
 #ntList>*{flex:none}
 #ntDraw .nt-tools{height:auto;flex-wrap:wrap;gap:var(--space-8);padding:0}
 #ntDraw #ntTotal{position:static}
 #ntList button{font-size:var(--text-small);min-height:var(--size-row);padding:var(--space-8);background:#f0f5f9;border-radius:var(--radius-control);color:#263c50}
 #ntList #ntSizes,#ntList #ntRangeBox{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-6);border:0;margin:0;padding:0;min-width:0}
-#ntList #ntRangeBox button:after{content:' km'}
+#ntDraw #ntRangeBox{grid-template-columns:repeat(5,1fr);background:none}
+#ntDraw #ntRangeBox:has([data-km="50"]:not([hidden])){grid-template-columns:repeat(6,1fr)}
+#ntDraw #ntRangeBox button{padding:0}
+#ntList .nt-tools>button{flex:1}
+#ntList #ntTotal,#ntList .note,#ntList.demo .nt-tools{display:none}
+#ntDraw #ntList #nearFilters{padding:0;margin:0;gap:var(--space-8)}
+#ntDraw #ntList #nearFilters select{min-height:var(--size-touch);font-size:var(--text-small)}
+#ntDraw #ntDemoToggle:not([aria-pressed=true]){background:transparent;color:var(--muted)}
+#ntDraw #ntPull{height:var(--size-touch);font-size:var(--text-small)}
+#ntContact #ntBio:disabled{opacity:1}
+#ntTrial{display:grid;grid-column:1/-1;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-8)}
+#ntTrial label,#ntTrialBubble{grid-column:1/-1;font-size:var(--text-label);color:var(--muted)}
+#ntTrialBubble{justify-self:end;background:#dff1ff;color:var(--ink);padding:var(--space-10);border-radius:var(--radius-panel);max-width:90%;max-height:14vh;overflow:auto;overflow-wrap:anywhere}
+#ntTrial input,#ntTrial button{min-width:0;background:#f0f5fa;border:none;border-radius:var(--radius-pill);font:inherit;padding:0 var(--space-16);min-height:var(--size-touch)}
+#ntTrial button{color:white;background:var(--action)}
+#ntTrial button:disabled{opacity:.5}
 #ntList #ntSizes button[aria-pressed=true],#ntList #ntRangeBox button[aria-pressed=true],#ntList #ntDemoToggle[aria-pressed=true]{background:#233747;color:white}
 #ntList #ntScale{padding:0;display:flex;flex-direction:column;align-items:stretch}
 #ntList #ntScale>div{display:flex;justify-content:space-around;gap:var(--space-8)}
@@ -366,7 +377,7 @@ body :where(b,strong,h1,h2,h3,h4,th) {font-weight:480}
 #ntList #ntHome svg{fill:none;stroke:currentColor;stroke-width:1.5}
 #ntList #ntDemoToggle[aria-pressed=true]{background:#233747;color:white}
 #shell:not(.nt-wide) #skyArt{opacity:.42;height: min(32vh,100%)}
-#shell .nav button.active{color:var(--accent-ink)}
+#shell .nav button.active{color:var(--icon-active)}
 #ntList #ntRangeBox button[hidden]{display:none}
 #ntList #ntRangeBox button{color:var(--ink)}
 #ntDraw #ntList #ntRangeBox button[aria-pressed=true]{color:white}
@@ -383,3 +394,54 @@ body :where(b,strong,h1,h2,h3,h4,th) {font-weight:480}
 #ntRadar #ntContact #ntMini{width:var(--size-row-lg)}
 #ntRadar #ntContact #ntBio>span+span{grid-template-columns:minmax(0,1fr)}
 #ntList #ntSizes button:focus-visible,#ntList button:focus-visible{outline:2px solid var(--accent-mark)}
+
+/* Android reports the top obstruction in device pixels. Use one inset, never two.
+   Keep the sky anchored to the outer viewport behind the transparent status bar. */
+html{--safe-top:var(--nt-inset,env(safe-area-inset-top,0px))}
+#shell,#shell.chat-screen{padding-top:var(--safe-top)}
+#welcome{padding-top:calc(9vh + var(--safe-top))}
+#ntFull,#ntOps,.overlay{top:var(--safe-top)}
+#ntFull{height:auto}
+#shell.chat-screen,#shell.chat-screen .chat-head{background:#e8f3fc}
+#shell.chat-screen #skyArt{display:none}
+#shell:not(.nt-wide,.chat-screen){background:#f2f7fc}
+#shell:not(.nt-wide,.chat-screen) #skyArt{opacity:.54}
+#shell #myBenefits .quota-banner{background:linear-gradient(116deg,#24394e,#386b91)}
+#shell .nav button.active{color:var(--icon-active)}
+#ntRadar #ntContact #ntHello,#deck .enter{background:var(--action)}
+#shell #openPost,#chatComposer #send-chat,#ntSend,#postSend,#commentSend{background:var(--accent-surface);color:var(--accent-ink)}
+/* Protect system glyphs while long feeds move past the top of the screen. */
+html[data-scrolled] #shell:not(.nt-wide,.chat-screen):before,
+html[data-scrolled] #welcome:before,
+.account-overlay.show:before,#ntFull:before,#ntOps:before{
+ content:'';position:fixed;inset:0 0 auto;height:var(--safe-top);background:#e3eff9;pointer-events:none;z-index:1001
+}
+#skyFooter{display:flex;justify-content:center;align-items:center;gap:var(--space-12);flex:none}
+#ntRadar #skyFooter #skyScope{margin-inline:0}
+#ntRadar #skyShop{display:flex;align-items:center;gap:var(--space-6);border-radius:var(--radius-pill);padding:0 var(--space-12);height:var(--size-touch);background:#fff7ea;color:#75450b;font:var(--text-label) system-ui}
+#skyShop svg{width:var(--size-icon);height:var(--size-icon);fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+#skyOffer,#skyPosts{grid-column:1/-1;text-align:left;color:var(--ink);font-size:var(--text-small)}
+#skyPosts,#skyOffer div{border-radius:var(--radius-control);background:#eef6fd;padding:var(--space-12)}
+#skyOffer small{color:#805117}
+#skyOffer h2{margin:var(--space-8) 0 var(--space-16)}
+#skyOffer p,#skyPosts p{margin:var(--space-6) 0 0;color:#435869}
+#skyOffer p:last-child{margin-block:var(--space-10);font-size:var(--text-label)}
+#ntRadar #ntTrial button{background:var(--action);border-radius:var(--radius-pill)}
+
+#ntDraw #ntRangeBox button:after{content:none}
+#ntRadar #skyShop,#ntRadar #ntTrial button,#ntRadar #ntHello{ -webkit-tap-highlight-color:transparent }
+#ntRadar #skyShop:active,#ntRadar #ntTrial button:active,#ntRadar #ntHello:active{opacity:.78}
+
+#shell .nav button:not(.active),#shell #chatComposer :is(#voiceBtn,#emojiBtn,.attach-btn),#shell #me .my-shortcuts svg,#shell #me .my-plan h3 svg,#shell #details,#shell #backChats{color:var(--icon-slate)}
+#shell .nav button.active svg{fill:#c5e8ff;stroke:var(--icon-active)}
+#shell #chatComposer button[aria-expanded=true],#shell #openPost svg,#shell #me .my-edit-button svg{color:var(--icon-active)}
+#mintStart canvas,#mintStart:before{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#mintStart:before{content:"";z-index:1;background:radial-gradient(ellipse 66% 38% at 50% 46%,#fcfeffed,transparent),linear-gradient(#d4edff22,#cae7ff55 30%,#c5e6ff7d 64%,#edf8ffe6)}
+#mintStart .mint-brand,#mintStart p{z-index:2}
+#mintStart .mint-brand svg{filter:drop-shadow(0 5px 14px #437ca738)}
+#welcome{background:radial-gradient(ellipse at 15% 0,#f4fbff,transparent 40%),linear-gradient(#c9e4fa,#f2f8fd 48%,white)}
+#welcome .brand,#welcome .brand span{color:var(--brand)}
+#welcome .brand{display:flex;align-items:center;gap:var(--space-8);font-style:normal;letter-spacing:-.035em;font-size:var(--text-title)}
+#welcome .brand svg{width:var(--size-icon-lg);height:var(--size-icon-lg)}
+#extra .pass-rule,#ntBind .pass-rule{font-size:var(--text-label);line-height:1.5;color:#526779;margin:var(--space-4) 0 var(--space-10)}
+#extra .pass-rule.valid,#ntBind .pass-rule.valid{color:var(--icon-active)}

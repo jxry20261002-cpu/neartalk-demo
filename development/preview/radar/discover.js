@@ -4,15 +4,15 @@ const headline='附近热聊·长清',halls=['01厅','02厅']
 const groups=halls.map(hall=>headline+' '+hall)
 
 // Inline shapes use inherited colors and no IDs, including in carousel copies.
-function mascot(tone='#05b999',mini=false){
+function mascot(tone='#329bde',mini=false){
 return `<svg viewBox="0 0 140 130" class="mascot" aria-hidden="true">
 <path d="M35 108L18 124 19 99C-10 58 25 20 66 20c39-2 69 28 58 61q-19 46-89 27" fill="${tone}" stroke="#fff" stroke-width="5"/>
 <ellipse cx="43" cy="72" rx="7" ry="4" fill="#ffbca3"/><ellipse cx="96" cy="72" rx="7" ry="4" fill="#ffbca3"/>
-<path d="M49 53v9M89 53v9M61 69q9 12 17 0" stroke="#073d40" stroke-linecap="round" fill="none" stroke-width="6"/>
-${mini?'':'<path d="M12 63Q12 9 70 9T128 68" fill="none" stroke="#16404a" stroke-width="9"/><g stroke="#16404a" stroke-width="5" fill="#eaff87"><rect x="4" y="55" width="20" height="36" rx="10"/><rect x="116" y="55" width="20" height="36" rx="10"/></g>'}</svg>`
+<path d="M49 53v9M89 53v9M61 69q9 12 17 0" stroke="#233b52" stroke-linecap="round" fill="none" stroke-width="6"/>
+${mini?'':'<path d="M12 63Q12 9 70 9T128 68" fill="none" stroke="#254866" stroke-width="9"/><g stroke="#254866" stroke-width="5" fill="#9ddcff"><rect x="4" y="55" width="20" height="36" rx="10"/><rect x="116" y="55" width="20" height="36" rx="10"/></g>'}</svg>`
 }
 function chatArt(i,compact=false){
- const face=mascot(i?"#95b7ff":"#38dfbf",compact)
+ const face=mascot(i?"#95b7ff":"#78caff",compact)
  return compact?face:face+mascot("#ffdb68",true)
 }
 const cards=[],inboxes=[]

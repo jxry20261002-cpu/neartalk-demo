@@ -17,21 +17,27 @@ function ntRefreshRadar(){
 }
 const ntChoices=$('ntRangeBox').querySelectorAll('button')
 for(const choice of ntChoices)choice.onclick=()=>ntRange(+choice.dataset.km)
-$('ntMore').onclick=()=>{
- const peers=ntPeers()
- if(!peers.length)return
- ntPicked=peers[(peers.findIndex(p=>p.id===ntPicked)+1)%peers.length].id
- ntRadarDraw()
-}
 function ntPeers(){
  return ntDemo||geoSharing()&&data.cell&&!ntExpired?nearbyPeople(data):[]
 }
-function ntContactById(id,action){
- if(ntDemo)return toast('模拟用户仅用于预览')
- if(ntPeers().some(p=>p.id===id)){ntDismiss();action(id)}
+const ntTrial=$('ntTrial'),ntDraft=$('ntTrialText'),ntBubble=$('ntTrialBubble')
+function ntClearTrial(){
+ ntTrial.hidden=true;ntDraft.value='';ntBubble.hidden=true;ntBubble.textContent=''
+ ntTrial.querySelector('button').disabled=true
+ $('ntHello').hidden=false
 }
-$('ntBio').onclick=()=>ntContactById(ntPicked,showPeer)
-$('ntHello').onclick=()=>ntContactById(ntPicked,openChat)
+$('ntHello').onclick=()=>{
+ if(!ntDemo)return
+ if(!ntDemo.some(q=>q.id===ntPicked))return
+ $('ntHello').hidden=true;ntTrial.hidden=false;ntDraft.focus()
+}
+ntDraft.oninput=()=>{ntTrial.querySelector('button').disabled=!ntDraft.value.trim()}
+ntTrial.onsubmit=e=>{
+ e.preventDefault()
+ if(!ntDemo||ntTrial.hidden||!ntDraft.value.trim())return
+ ntBubble.textContent=ntDraft.value.trim();ntBubble.hidden=false
+ ntDraft.value='';ntDraft.oninput();ntDraft.focus()
+}
 const ntDirections=['北','东北','东','东南','南','西南','西','西北']
 function ntDistance(p){
  if(!ntDemo&&(p.fix?.uncertain||lowAccuracy||fixFailed))return '定位不准 · 仅供参考'
@@ -82,12 +88,15 @@ function ntPositions(peers){
  return slots
 }
 function ntDismiss(){
- ntPicked=null;ntWindow.inert=false
+ ntClearTrial()
+ ntPicked=null;ntWindow.inert=$('skyFooter').inert=false
+ $('ntContact').scrollTop=0
  $('ntContact').hidden=$('skyBack').hidden=true
  for(const b of $('ntDots').children)b.setAttribute('aria-pressed','false')
 }
 function ntOpen(id){
  if(!ntPeers().some(q=>q.id===id))return
+ if(!ntDemo)return showPeer(id)
  ntPicked=id;ntRadarDraw()
 }
 function ntRadarDraw(){
@@ -95,11 +104,10 @@ function ntRadarDraw(){
  const peers=ntPeers(),sharing=!!ntDemo||geoSharing(),waiting=!ntDemo&&sharing&&!data.cell
  const limit=ntLimit(),radius=ntRadius()
  const key=JSON.stringify([radius,lowAccuracy,fixFailed,ntField.clientWidth,ntField.clientHeight,peers.map(p=>[p.id,p.name,p.range,p.sector,p.fix?.uncertain,p.rev,p.face,photos.has(p.id),p.online,p.gender])])
- if(!peers.some(q=>q.id===ntPicked))ntPicked=null
+ if(!peers.some(q=>q.id===ntPicked)&&!(ntDemo&&ntPicked===-1))ntPicked=null
  if(ntLayoutKey!==key){
   ntLayoutKey=key
   const slots=ntPositions(peers)
-  $('ntMore').hidden=peers.length<2
   $('ntDots').replaceChildren(...slots.map(({p,x,y,size})=>{
    const btn=document.createElement('button')
    btn.type='button';btn.className='nt-dot';btn.dataset.id=p.id;btn.dataset.ring=ntRing(p.gender)
@@ -122,32 +130,39 @@ function ntRadarDraw(){
 
  show('ntListCount',sharing&&!waiting&&(ntDemo||!ntExpired)?(ntDemo?'模拟 · ':'')+peers.length+' 人 · 在线 '+peers.filter(p=>p.online).length+' 人':'')
  const p=peers.find(p=>p.id===ntPicked)
- $('ntContact').hidden=$('skyBack').hidden=!p
+ const offer=!!ntDemo&&ntPicked===-1
+ $('skyShop').hidden=!ntDemo||!peers.length
+ $('skyOffer').hidden=!offer
+ $('ntContact').setAttribute('aria-label',offer?'商家活动详情':'个人主页')
+ $('ntBio').hidden=$('skyPosts').hidden=offer
+ $('ntHello').hidden=offer||!ntTrial.hidden
+ $('ntContact').hidden=$('skyBack').hidden=!p&&!offer
  $('ntQuiet').hidden=peers.length>0
- $('ntWindow').inert=!!p
+ $('ntWindow').inert=$('skyFooter').inert=!!p||offer
  $('skyScope').hidden=!peers.length
  $('skyExpand').hidden=!!ntDemo||!sharing||data.skyRadius!==50||ntAllows50()
- $('ntDemoToggle').hidden=false
+ $('ntList').classList.toggle('demo',!!ntDemo)
  for(const b of ntChoices){
   b.hidden=+b.dataset.km>limit
   b.setAttribute('aria-pressed',String(+b.dataset.km===radius))
  }
- $('ntMinus').disabled=radius>=limit
- $('ntPlus').disabled=radius===1
+ $('ntScale').hidden=!sharing
+ $('ntGuide').hidden=!!ntDemo||!sharing||!(lowAccuracy||fixFailed)
+ $('locate').hidden=!!ntDemo
+ $('ntBio').disabled=!!ntDemo
+ $('ntPull').querySelector('span').textContent=sharing?'范围 · 公里':'附近展示'
  const count=peers.filter(q=>q.online).length
  show('skyOptions',ntDemo?'模拟 · '+peers.length+' 人':!sharing?(data.cell?'停止待确认':'展示已关'):ntExpired?'连接中断':waiting?'定位中':count+' 人在线')
  show('skyScope',(ntX||ntY?'回到我':ntZoom>1?'查看全景':radius+' km 全景')+' · '+peers.length+' 人')
  $('ntField').classList.toggle('quiet',!sharing||!ntDemo&&ntExpired)
  show('ntTotal',ntDemo?'模拟 · '+peers.length+'人':!sharing?(data.cell?'停展待确认':'展示已关闭'):ntExpired?'连接中断':waiting?'等待定位':'附近 '+peers.filter(q=>q.online).length+' 人在线')
  if(p){
-  show('ntName',p.name)
+  $('skyPosts').querySelector('p').textContent=['骑车到河边，刚好赶上橘色的晚霞。','周六想去看插画展，有一起的吗？','绕湖散步，发现了一家旧书店。','今天试了新豆子，有淡淡的柑橘味。','还差一位球友，一起来打双打吧！'][(p.id+2000)%5]
   $('ntMini').dataset.ring=ntRing(p.gender)
   paintFace($('ntMini'),p,p.portrait)
   show('ntName',p.name);show('ntDist',ntDistance(p))
-  const age=p.fix?.age
-  const last=Number.isInteger(age)?(age?age+' 分钟前更新':'刚刚更新'):'上次位置'
-  show('ntAbout',!p.online?'离线 · '+last:age>=4?'在线 · '+last:p.bio||'在线 · 点头像查看资料')
-  $('ntBio').setAttribute('aria-label','查看 '+p.name+' 的资料')
+  show('ntAbout','模拟用户 · '+p.bio)
+  $('ntBio').setAttribute('aria-label','模拟用户 '+p.name)
   return
  }
  if(peers.length)return
@@ -166,7 +181,7 @@ function ntRadarDraw(){
 
 // Gestures transform a local display plane. The displayed bands are the server's
 // coarse distance buckets; panning never changes the user's search location.
-const ntLevels=[50,20,10,5,2,1],ntWindow=$('ntWindow'),ntField=$('ntField')
+const ntWindow=$('ntWindow'),ntField=$('ntField')
 let ntZoom=1,ntX=0,ntY=0,ntFrameView=0,ntFilter=50
 function ntRenderView(){
  ntFrameView=0
@@ -187,13 +202,6 @@ function ntRange(n){
  ntFilter=n;ntZoomTo(1)
  if(data){renderNearby(data);ntRadarDraw()}
 }
-function ntStep(dir){
- const i=ntLevels.indexOf(ntRadius())
- ntRange(Math.min(ntLimit(),ntLevels[Math.max(0,Math.min(5,i+dir))]))
-}
-$('ntPlus').onclick=()=>ntStep(1)
-$('ntMinus').onclick=()=>ntStep(-1)
-$('ntHome').onclick=()=>ntZoomTo(1)
 $('skyScope').onclick=()=>ntZoomTo(ntZoom>1||ntX||ntY?1:2)
 const ntTouches=new Map()
 let ntOrigin=null,ntMoved=false,ntBlockClick=0,ntPressed=null,ntTap=null
@@ -299,7 +307,7 @@ for(const el of [ntWindow,ntPull])el.addEventListener('touchmove',e=>{
 const ntOptions=document.createElement('button')
 ntOptions.id='skyOptions'
 ntOptions.setAttribute('aria-controls','ntDraw')
-ntOptions.setAttribute('aria-label','附近在线人数与雷达设置')
+ntOptions.setAttribute('aria-label','附近人数与快捷操作')
 $('status').after(ntOptions)
 ntOptions.onclick=()=>ntSheet(!$('ntDraw').classList.contains('opened'))
 const ntExpand=document.createElement('button')
@@ -314,7 +322,9 @@ ntExpand.onclick=()=>{
  },'同意并刷新')
 }
 $('ntList').prepend($('locate'),document.querySelector('.nt-tools'),ntExpand,$('ntScale'),$('ntGuide'),$('ntDemoToggle'),$('ntSizes'))
-$('ntContact').append($('ntMore'))
+document.querySelector('.nt-tools').prepend($('locate'))
+$('ntList').prepend($('ntScale'),$('nearFilters'))
+$('skyShop').onclick=()=>{if(ntDemo){ntPicked=-1;ntRadarDraw()}}
 $('skyBack').onclick=$('skyGrip').onclick=ntDismiss
 let ntDragStart
 $('skyGrip').onpointerdown=e=>{ntDragStart=e.clientY;$('skyGrip').setPointerCapture(e.pointerId)}

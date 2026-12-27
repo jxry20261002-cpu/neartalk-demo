@@ -1,6 +1,6 @@
 // Exercise the actual lab assets with motion enabled. No native credentials or network.
 'use strict'
-const {chromium}=require('playwright'),path=require('node:path'),assert=require('node:assert/strict')
+const fs=require('node:fs'),{chromium}=require('playwright'),path=require('node:path'),assert=require('node:assert/strict')
 const assets=path.resolve(process.argv[2])
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',args:['--no-sandbox']})
@@ -31,12 +31,18 @@ const assets=path.resolve(process.argv[2])
    const logo=document.querySelector('.mint-brand use'),word=document.querySelector('.mint-brand div')
    const slogan=document.querySelector('#mintStart p'),r=slogan.getBoundingClientRect()
    return getComputedStyle(document.querySelector('#mintStart')).backgroundImage.includes('radial-gradient')&&
-    getComputedStyle(document.querySelector('#ntLogo path')).fill==='rgb(36, 40, 45)'&&
+    getComputedStyle(document.querySelector('#ntLogo path')).fill==='rgb(37, 72, 102)'&&
     parseInt(getComputedStyle(word).fontWeight)<=500&&r.top>innerHeight*.8&&logo.getBBox().width>0&&logo.getAttribute('href')===document.querySelector('.nt-wordmark use').getAttribute('href')&&
     word.getBoundingClientRect().bottom<r.top&&r.bottom<innerHeight&&slogan.scrollWidth<=innerWidth
   }),'splash artwork or slogan geometry')
   const times=await page.locator('#mintStart').evaluate(n=>[getComputedStyle(n).animationDelay,getComputedStyle(n).animationDuration])
   assert.deepEqual(times,['2.15s','0.35s'])
+  await page.waitForSelector('#mintStart canvas')
+  if(process.env.NT_VISUAL_DIR){
+   fs.mkdirSync(process.env.NT_VISUAL_DIR,{recursive:true})
+   await page.waitForFunction(()=>performance.now()-startAt>950)
+   await page.screenshot({path:path.join(process.env.NT_VISUAL_DIR,'launch.png')})
+  }
   await page.waitForFunction(()=>performance.now()-startAt>1700)
   assert.equal(await page.locator('#mintStart').evaluate(n=>getComputedStyle(n).opacity),'1')
   await page.waitForFunction(()=>window.splashMs>0)
@@ -47,7 +53,10 @@ const assets=path.resolve(process.argv[2])
   assert(await skip.evaluate(()=>!document.querySelector('#mintStart')&&splashMs<2000))
   await skip.close();await page.bringToFront()
   assert(!await page.isVisible('#mintStart'))
+  assert.equal(await page.locator("#welcome .brand").evaluate(el=>getComputedStyle(el).transform),"none")
+  if(process.env.NT_VISUAL_DIR)await page.screenshot({path:path.join(process.env.NT_VISUAL_DIR,'entry.png')})
   await page.reload();assert(!await page.isVisible('#mintStart'))
+  assert.equal(await page.locator("#welcome .brand").evaluate(el=>getComputedStyle(el).transform),"none")
   const reduced=await ctx.newPage()
   await reduced.emulateMedia({reducedMotion:'reduce'})
   await reduced.goto(url);assert(!await reduced.isVisible('#mintStart'))

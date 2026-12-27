@@ -3,6 +3,10 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 module.exports=async({page,tokens,errors,db})=>{
  const out=process.env.NT_VISUAL_DIR, report=[],failures=[]
  const p=await page(tokens[0],390)
+ const inset=async top=>p.evaluate(t=>{
+  window.Lab.statusInsetPx=()=>t*devicePixelRatio
+  window.ntApplyTopInset(Lab.statusInsetPx())
+ },top)
  const size=async(width,height)=>{
   await p.setViewportSize({width,height})
   await p.evaluate(()=>window.scrollTo(0,0))
@@ -13,12 +17,13 @@ module.exports=async({page,tokens,errors,db})=>{
   await p.evaluate(()=>window.scrollTo(0,0))
  }
  async function snap(name){
+  if(['chat','me','messages','discover','radar'].includes(name))await inset(32)
   await p.evaluate(async()=>{
    await document.fonts.ready
    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   })
   const tone={chat:0,me:1,radar:2,discover:3}[name]
-  if(tone!==undefined)assert.equal(await p.evaluate(()=>window.__tone),tone,name)
+  if(tone!==undefined)assert.equal(await p.evaluate(()=>Number(document.documentElement.dataset.surface)),tone,name)
   const {width,height}=p.viewportSize(),file=name+'-'+width+'x'+height+'.png'
   const result=await p.evaluate(name=>{
    const query=s=>document.querySelector(s)
@@ -33,6 +38,12 @@ module.exports=async({page,tokens,errors,db})=>{
     if(el&&el.offsetWidth)boxes[selector]=rect(el)
    }
    const issues=[]
+   const safe=window.Lab.statusInsetPx()/devicePixelRatio
+   if(safe>0){
+    const top=query(name==='chat'?'.chat-head':'#shell>header')
+    if(top&&rect(top)[1]<safe-1)issues.push('control under status bar')
+    if(name.startsWith('inset')&&(rect(query('#skyArt'))[1]!==0||rect(query('#skyArt'))[3]<innerHeight-1))issues.push('sky clipped at system bars')
+   }
    if(document.documentElement.scrollWidth>innerWidth+1)issues.push('page overflow')
    if(name==='ops'){
     const main=root.querySelector('main')
@@ -75,12 +86,18 @@ module.exports=async({page,tokens,errors,db})=>{
   },name)
   await p.screenshot({path:path.join(out,file),animations:'disabled',caret:'hide'})
   report.push({file,...result})
+  if(['chat','me','messages','discover','radar'].includes(name))await inset(0)
   for(const message of result.issues)failures.push(file+' '+message)
  }
  await p.waitForSelector('#ntRadar')
  for(const [width,height] of [[320,568],[320,640],[360,760],[390,844],[430,932],[600,900],[840,940],[740,360]]){
   await size(width,height)
   await snap('near')
+  if([320,390,740].includes(width)){
+   await inset(width===740?24:width===390?44:32)
+   await snap('inset')
+   await inset(0)
+  }
  }
  await size(390,844)
  await p.tap('#skyOptions');await snap('sky-settings');await p.tap('#ntDemoToggle')
@@ -101,16 +118,19 @@ module.exports=async({page,tokens,errors,db})=>{
     await p.locator('.nt-dot').nth(4).tap()
     await p.waitForSelector('#ntContact')
     await snap('sky-member')
+    await p.tap('#ntHello');await p.fill('#ntTrialText','你好，一起去看展吗？');await p.tap('#ntTrial button')
+    await snap('trial')
     await p.tap('#skyBack',{position:{x:10,y:10}})
     await p.waitForSelector('#ntContact',{state:'hidden'})
-    await p.tap('#skyOptions');await p.tap('#ntPull')
+    await p.tap('#skyShop');await snap('shop');await p.tap('#skyGrip')
+    await p.tap('#skyOptions');await snap('quick');await p.tap('#ntPull')
     assert.equal(await p.locator('.nt-dot').count(),200)
    }
   }
  }
  await size(390,844);await p.tap('#skyOptions');await p.tap('#ntSizes button[value="30"]')
  await snap('radar')
- await p.locator('.nt-dot').first().tap();assert((await p.locator('#ntMore').boundingBox()).height>=48);await p.tap('#skyGrip')
+ await p.locator('.nt-dot').first().tap();assert((await p.locator('#ntHello').boundingBox()).height>=48);await p.tap('#skyGrip')
  await size(320,640);await snap('radar')
  await tab('discover')
  await p.waitForSelector('#topicStart')

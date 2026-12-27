@@ -48,7 +48,6 @@ function ntPreviewSize(n){
  $('ntSizes').hidden=!n
  for(const b of $('ntSizes').children)b.setAttribute('aria-pressed',String(Number(b.value)===n))
  $('ntGuide').textContent=n?'仅模拟头像和距离 · 不发消息 · 附近展示设置不变':'上北下南 · 头像自动避让 · 方位看资料卡'
- $('ntHello').hidden=!!n
  renderNearby(data);ntRadarDraw()
 }
 $('ntDemoToggle').onclick=()=>ntPreviewSize(ntDemo?0:30)
