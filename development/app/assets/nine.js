@@ -1377,6 +1377,7 @@ $('exit').onclick=()=>ask('退出登录？','退出后会停止本次会话及�
  }
 },'退出登录')
 window.ntForeground=on=>{
+ $('shell').classList.toggle('nt-paused',!on||document.hidden)
  if(!data)return
  const now=quotaNow()
  if(!on){
@@ -1429,7 +1430,12 @@ function geoLabel(){
  $('locate').setAttribute('aria-pressed',String(enabled))
  $('privacy').setAttribute('aria-pressed',String(enabled))
 }
+let fixFailures=0
+function deferFix(){
+ nextFix=Date.now()+Math.min(60000*2**Math.min(fixFailures++,4),600000)
+}
 function stopGeo(){
+ fixFailures=0
  lowAccuracy=false;fixFailed=false;manualFix=false
  localStorage.removeItem(pref()+'.sky');localStorage.removeItem(pref());locating=false;queued=null;Geo.cancel()
  retryHide=0;renderMap();renderNearby(data);geoLabel();geoTick()
@@ -1446,25 +1452,27 @@ function geoTick(){
   if(data.cell&&now>=retryHide){retryHide=now+5000;void sync('hide')}
   return
  }
- if(locating&&now>deadline){locating=false;nextFix=now+30000;geoLabel()}
+ if(locating&&now>deadline){locating=false;deferFix();geoLabel()}
  if(!Geo.allowed()&&!locating){stopGeo();return}
  if(queued){
   const {cell,coarse,manual}=queued;queued=null
   sync('loc',{cell,coarse,shareArea:true}).then(ok=>{
    if(!geoSharing())return
    fixFailed=!ok
-   if(!ok)nextFix=Date.now()+10000
-   else if(manual)toast(coarse?'已刷新 · 定位精度较低':'位置已刷新')
+   if(!ok)deferFix()
+   else fixFailures=0
+   if(ok&&manual)toast(coarse?'已刷新 · 定位精度较低':'位置已刷新')
    geoLabel()
   })
   return
  }
- if(!locating&&now>=nextFix)locateForSharing()
+ if(!locating&&now>=nextFix&&!window.Lab?.offline?.())locateForSharing()
 }
 window.nearResume=()=>{
  // Android cancels the provider listener in onPause. Do not wait for its old timeout.
+ if(locating||queued)nextFix=0
  locating=false;queued=null
- nextFix=0;retryHide=0
+ retryHide=0
  setTimeout(()=>{geoTick();window.refreshSocial?.()},500)
 }
 window.addEventListener('online',()=>{
@@ -1483,8 +1491,8 @@ window.gotCell=(cell,coarse=false)=>{
  if(!locating||!geoSharing())return
  locating=false
  if(!Geo.allowed()){stopGeo();toast('未授予定位权限，聊天仍可使用');return}
- nextFix=Date.now()+(cell?180000:60000)
- if(!cell){fixFailed=true;geoLabel();toast('定位暂不可用，请检查系统定位设置');return}
+ if(cell)nextFix=Date.now()+180000
+ if(!cell){deferFix();fixFailed=true;geoLabel();toast('定位暂不可用，请检查系统定位设置');return}
  lowAccuracy=coarse;queued={cell,coarse,manual:manualFix};geoTick()
 }
 setInterval(geoTick,1000)
@@ -1584,7 +1592,7 @@ function setupPhoto(){
 
 setupPhoto()
 
-setInterval(()=>{if(pauseQueued&&!pending){flushPause();return}if(data&&!pending&&!requesting&&!document.hidden&&foreground){pumpOutbox().then(sent=>{if(!sent&&!pending&&!requesting)sync()})}},2500)
+setInterval(()=>{if(pauseQueued&&!pending){flushPause();return}if(data&&!pending&&!requesting&&!document.hidden&&foreground&&!window.Lab?.offline?.()){pumpOutbox().then(sent=>{if(!sent&&!pending&&!requesting)sync()})}},2500)
 $('submit').disabled=true
 sync().finally(()=>{$('submit').disabled=false})
 

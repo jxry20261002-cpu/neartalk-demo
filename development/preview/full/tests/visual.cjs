@@ -84,7 +84,7 @@ module.exports=async({page,tokens,errors,db})=>{
    }
    return {boxes,issues}
   },name)
-  await p.screenshot({path:path.join(out,file),animations:'disabled',caret:'hide'})
+  await p.screenshot({path:path.join(out,file),animations:name==='ripples'?'allow':'disabled',caret:'hide'})
   report.push({file,...result})
   if(['chat','me','messages','discover','radar'].includes(name))await inset(0)
   for(const message of result.issues)failures.push(file+' '+message)
@@ -149,6 +149,33 @@ module.exports=async({page,tokens,errors,db})=>{
  await p.tap('#nearGender input[value="all"]')
  await p.tap('#ntSizes button[value="30"]')
  await p.waitForFunction(()=>document.querySelectorAll('.nt-dot').length===30)
+ const waves=()=>p.evaluate(()=>document.getAnimations().filter(a=>a.animationName==='ntRipple').length)
+ assert.equal(await waves(),0,'reduced motion')
+ await p.emulateMedia({reducedMotion:'no-preference'})
+ for(const [w,h] of [[320,568],[390,844],[430,932],[740,360]]){
+  await size(w,h)
+  await p.waitForFunction(()=>document.getAnimations().filter(a=>a.animationName==='ntRipple').length===2)
+  assert(await p.evaluate(()=>{
+   const wave=document.getElementById('ntWaves'),center=document.getElementById('ntCenter')
+   const a=wave.getBoundingClientRect(),b=center.getBoundingClientRect()
+   return getComputedStyle(wave).pointerEvents==='none'&&Math.abs(a.x+a.width/2-b.x-b.width/2)<1&&Math.abs(a.y+a.height/2-b.y-b.height/2)<1
+  }))
+  await p.evaluate(()=>document.getAnimations().filter(a=>a.animationName==='ntRipple').forEach(a=>{a.pause();a.currentTime=1750}))
+  await snap('ripples')
+ }
+ await size(390,844)
+ await p.evaluate(()=>appForeground(false));assert.equal(await waves(),0,'background')
+ await p.evaluate(()=>appForeground(true))
+ await p.waitForFunction(()=>!pending&&!requesting)
+ assert.equal(await waves(),2)
+ await p.tap('#skyOptions');assert.equal(await waves(),0,'settings')
+ await p.evaluate(()=>demoBack())
+ await tab('messages');assert.equal(await waves(),0,'other tab')
+ await tab('near')
+ await p.evaluate(()=>ntPreviewSize(30))
+ await p.waitForFunction(()=>document.getAnimations().some(a=>a.animationName==='ntRipple'))
+ await p.emulateMedia({reducedMotion:'reduce'})
+ console.log('PASS radar ripple centering, reduced motion, foreground, settings and tabs')
  for(const w of [320,390,430]){
   await size(w,w===320?568:844)
   for(const n of [5,10,15,20,30,50,100,200]){

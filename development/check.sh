@@ -15,6 +15,7 @@ bash build-ci.sh "$work/android"
 node preview/full/tests/notification-icons.cjs "$work/android/verify.apk" "${NT_VISUAL_DIR:-build/visual}"
 echo '::endgroup::'
 assets=$work/android/apk/assets
+node preview/full/tests/power.cjs "$assets"
 echo '::group::Cold startup and mobile interaction'
 node preview/full/tests/splash.cjs "$assets"
 node preview/full/check.cjs "$assets" "$service/lab/release.cjs"

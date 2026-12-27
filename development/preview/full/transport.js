@@ -58,19 +58,22 @@ async function rpc(op,args={},code=''){
  }
  // An event arriving during an older RPC still needs a follow-up read.
  if(r.scale||r.capabilities?.idlePulse){
-  ntNextRead=performance.now()+(r.scale?20000:8000)+Math.random()*1000
-  ntNextPulse=performance.now()+4000
+  // Idle checks run on a 2.5 s timer. Leave room below the server's
+  // 10 s quota window and the radar's 15 s freshness limit.
+  ntNextRead=performance.now()+(r.scale&&!startPeer?20000:6000)+Math.random()*800
+  ntNextPulse=performance.now()+6000
  }
  ntPulseDue=!!ntBaseline&&ntRoomRevision===startRevision
  return r
 }
 async function ntTick(){
  if(!foreground||document.hidden||pending||requesting)return
- if(!ntPulseDue||!ntBaseline||!window.ntStreamReady?.()||selected||window.fullOpen?.())return sync()
+ if(!ntPulseDue||!ntBaseline||!window.ntStreamReady?.()||window.fullOpen?.())return sync()
+ if(selected&&(!data?.capabilities?.idlePulse||ntBaseline.selected!==selected))return sync()
  if(data?.scale||data?.capabilities?.idlePulse){
   if(performance.now()>=ntNextRead)return sync()
   if(performance.now()<ntNextPulse)return
-  ntNextPulse=performance.now()+4000
+  ntNextPulse=performance.now()+6000
  }else ntPulseDue=false
  try{
   const r=await rpc('pulse',{target:null,read:null,readThrough:0})

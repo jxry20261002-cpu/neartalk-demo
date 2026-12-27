@@ -156,7 +156,7 @@ function ntRadarDraw(){
  const count=peers.filter(q=>q.online).length
  show('skyOptions',ntDemo?'模拟 · '+peers.length+' 人':!sharing?(data.cell?'停止待确认':'展示已关'):ntExpired?'连接中断':waiting?'定位中':count+' 人在线')
  show('skyScope',(ntX||ntY?'回到我':ntZoom>1?'查看全景':radius+' km 全景')+' · '+peers.length+' 人')
- $('ntField').classList.toggle('quiet',!sharing||!ntDemo&&ntExpired)
+ $('ntField').classList.toggle('quiet',!sharing||waiting||!ntDemo&&ntExpired)
  show('ntTotal',ntDemo?'模拟 · '+peers.length+'人':!sharing?(data.cell?'停展待确认':'展示已关闭'):ntExpired?'连接中断':waiting?'等待定位':'附近 '+peers.filter(q=>q.online).length+' 人在线')
  if(p){
   $('skyPosts').querySelector('p').textContent=['骑车到河边，刚好赶上橘色的晚霞。','周六想去看插画展，有一起的吗？','绕湖散步，发现了一家旧书店。','今天试了新豆子，有淡淡的柑橘味。','还差一位球友，一起来打双打吧！'][(p.id+2000)%5]

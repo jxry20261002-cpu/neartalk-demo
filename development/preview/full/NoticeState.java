@@ -10,6 +10,14 @@ final class NoticeState {
   if(previous==0||previous==unread)return IGNORE;
   return SILENT;
  }
+ // A pending marker represents a failed submission, never an OS dismissal.
+ static int reconcile(long high,int previous,long seq,int unread,long pending){
+  if(pending>0&&pending==seq&&seq==high&&unread>0&&previous>0)return ALERT;
+  return reconcile(high,previous,seq,unread);
+ }
+ static long retryBase(int failures){
+  return Math.min(120000L,1000L<<Math.min(failures,7));
+ }
  static boolean acceptsPin(String primary,String next,String fingerprint){
   return fingerprint!=null&&fingerprint.matches("[A-F0-9]{64}")&&
    (fingerprint.equals(primary)||fingerprint.equals(next));

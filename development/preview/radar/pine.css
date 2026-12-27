@@ -492,3 +492,21 @@ html[data-scrolled] #welcome:before,
  #ntDraw #ntList .nt-tools{position:sticky;bottom:0;background:#183851;border-radius:var(--radius-control)}
  #ntDraw #ntList.demo .nt-tools{position:static}
 }
+
+/* Concentric wave fronts share the translated radar plane. No JS animation loop. */
+#ntWaves{display:none;position:absolute;pointer-events:none;left:50%;top:50%;transform:translate(-50%,-50%);width:min(138cqmin,170%);aspect-ratio:1}
+@media(prefers-reduced-motion:no-preference){
+ #shell.nt-wide:not(.nt-paused,[inert]) #near.active #ntRadar:not([inert]) #ntWindow:not([inert]) #ntField:not(.quiet) #ntWaves{display:block}
+ #ntWaves:before,#ntWaves:after{
+  content:"";position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(closest-side,transparent 79%,#84deff0a 88%,#96e5ff33 96%,#c5f3ff66 98.5%,#e5fcffdb 99.3%,transparent 100%);
+  animation:ntRipple 7s linear infinite;
+ }
+ #ntWaves:after{animation-delay:-3.5s}
+}
+@keyframes ntRipple{
+ 0%{transform:scale(.085);opacity:0}
+ 14%{opacity:.78}
+ 55%{opacity:.48}
+ 100%{transform:scale(1);opacity:0}
+}

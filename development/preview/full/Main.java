@@ -4,6 +4,8 @@ import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.webkit.*;
 import android.os.Bundle;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import com.neovisionaries.ws.client.*;
 import android.view.*;
 import android.app.*;
@@ -188,7 +190,7 @@ public class Main extends android.app.Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.70");
+  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.71");
   web.addJavascriptInterface(new Geo(),"Geo");
   web.addJavascriptInterface(new VoiceBridge(),"NativeVoice");
   web.addJavascriptInterface(new NoticeBridge(),"NativeNotice");
@@ -358,19 +360,83 @@ public class Main extends android.app.Activity {
   WebSocket socket;
   int failures;
   volatile boolean ready;
+  long lastFrame;
+  boolean validated;
+  void resume(){
+   // System sleep can suspend socket timeouts. Reconcile an old connection
+   // or a previously failed notification against a fresh unread snapshot.
+   if(ready){
+    boolean stale=android.os.SystemClock.elapsedRealtime()-lastFrame>=50000;
+    if(!stale&&allowed(context))
+     for(String k:stats(context).getAll().keySet())if(k.startsWith("pending_")){stale=true;break;}
+    if(stale)closeSocket();
+   }
+   connect();
+  }
   final Runnable retry=this::connect;
   Context context;
+  ConnectivityManager manager;
+  ConnectivityManager.NetworkCallback observer;
+  Network active;
+  volatile boolean offline;
+  void watch(){
+   if(observer!=null)return;
+   manager=context.getSystemService(ConnectivityManager.class);
+   try{
+    observer=new ConnectivityManager.NetworkCallback(){
+     public void onAvailable(Network n){if(observer==this)changed(n);}
+     public void onCapabilitiesChanged(Network n,android.net.NetworkCapabilities caps){
+      if(observer!=this||!n.equals(active))return;
+      boolean ok=caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+      boolean restored=ok&&!validated;
+      validated=ok;
+      if(restored&&socket==null&&failures>0){failures=0;connect();}
+     }
+     public void onLost(Network n){if(observer==this&&n.equals(active))changed(null);}
+    };
+    manager.registerDefaultNetworkCallback(observer,handler);
+    active=manager.getActiveNetwork();
+    offline=active==null;
+   }catch(RuntimeException e){
+    // If the OS cannot provide callbacks, continue using bounded retries.
+    unwatch();
+   }
+  }
+  void unwatch(){
+   if(observer!=null)try{manager.unregisterNetworkCallback(observer);}catch(RuntimeException ignored){}
+   observer=null;active=null;offline=false;validated=false;
+  }
+  void changed(Network next){
+   if(java.util.Objects.equals(active,next))return;
+   active=next;offline=next==null;validated=false;
+   boolean hadSocket=socket!=null;
+   closeSocket();
+   if(hadSocket){
+    record(context,"lost");
+    if(visible!=null)visible.web.evaluateJavascript("window.streamEvent&&streamEvent({type:'down'})",null);
+   }
+   failures=0;
+   if(!offline)connect();
+  }
   void connect(){
    if((visible==null&&receiver==null)||socket!=null||client==null)return;
    String session=context.getSharedPreferences("device",0).getString("session",null);
    if(session==null)return;
+   watch();
+   if(offline)return;
+   handler.removeCallbacks(retry);
    try{
     socket=client.createSocket("wss://"+HOST+":18443/events").addHeader("X-NearTalk-Region","1").addHeader("X-NearTalk-Unread","1").addHeader("X-NearTalk-MaxPeer","500").addHeader("Authorization","Bearer "+session)
-     .setPingInterval(18000).addListener(new WebSocketAdapter(){
+     // Server pings every 20 s. The library automatically sends pong.
+     // Keep the socket read timeout to detect a dead peer.
+     .setPingInterval(0).addListener(new WebSocketAdapter(){
+     public void onPingFrame(WebSocket s,WebSocketFrame frame){
+      handler.post(()->{if(s==socket)lastFrame=android.os.SystemClock.elapsedRealtime();});
+     }
      public void onTextMessage(WebSocket s,String msg){
       handler.post(()->{
        if(s!=socket||!session.equals(context.getSharedPreferences("device",0).getString("session",null)))return;
-       failures=0;ready=true;
+       failures=0;ready=true;lastFrame=android.os.SystemClock.elapsedRealtime();
        try{
         JSONObject event=new JSONObject(msg);
         if("message".equals(event.getString("type")))received(context,event.getJSONObject("msg"));
@@ -400,11 +466,15 @@ public class Main extends android.app.Activity {
      if(visible!=null)visible.web.evaluateJavascript("window.ntSessionCheck?.()",null);
      return;
     }
-    long delay=1000L<<Math.min(failures++,4);
+    if(offline)return;
+    long delay=NoticeState.retryBase(failures++);
     handler.postDelayed(retry,delay+ThreadLocalRandom.current().nextLong(1000L+delay/2));
    });
   }
   void stop(){
+   unwatch();failures=0;closeSocket();
+  }
+  void closeSocket(){
    ready=false;handler.removeCallbacks(retry);
    if(socket!=null){WebSocket old=socket;socket=null;old.disconnect();}
   }
@@ -412,7 +482,7 @@ public class Main extends android.app.Activity {
  boolean requested;
  void enable(){
   if(visible!=this||!paired())return;
-  stream.connect();
+  stream.resume();
   if(!prefs.getBoolean("background",true))return;
   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
    if(!requested){requested=true;requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7);}
@@ -550,9 +620,7 @@ public class Main extends android.app.Activity {
   SharedPreferences a=stats(c);
   if(seq<=a.getLong("seq_"+from,0))return;
   int count=a.getInt("count_"+from,0)+1;
-  a.edit().putLong("seq_"+from,seq).putInt("count_"+from,count)
-   .putLong(visible==null?"background":"foreground",System.currentTimeMillis()).apply();
-  postUnread(c,from,count,true);
+  stageAlert(c,from,seq,count);
   badge(c);
  }
  // Snapshot follows the authenticated ready event and precedes live events.
@@ -574,35 +642,64 @@ public class Main extends android.app.Activity {
    if(!key.startsWith("count_"))continue;
    int from=Integer.parseInt(key.substring(6));
    if(!incoming.containsKey(from)){
-    a.edit().remove(key).apply();nm.cancel(500+from);
+    a.edit().remove(key).remove("pending_"+from).apply();nm.cancel(500+from);
    }
   }
   for(java.util.Map.Entry<Integer,JSONObject> e:incoming.entrySet()){
    int from=e.getKey();JSONObject row=e.getValue();
    long seq=row.getLong("seq"),prev=a.getLong("seq_"+from,0);
    int count=row.getInt("unread"),oldCount=a.getInt("count_"+from,0);
-   int decision=NoticeState.reconcile(prev,oldCount,seq,count);
+   long pending=a.getLong("pending_"+from,0);
+   if(pending>0&&pending!=seq)a.edit().remove("pending_"+from).apply();
+   int decision=NoticeState.reconcile(prev,oldCount,seq,count,pending);
    if(decision==NoticeState.IGNORE)continue;
    if(decision==NoticeState.SILENT){
     a.edit().putInt("count_"+from,count).apply();
-    for(android.service.notification.StatusBarNotification active:nm.getActiveNotifications())
-     if(active.getId()==500+from){postUnread(c,from,count,false);break;}
+    try{
+     for(android.service.notification.StatusBarNotification active:nm.getActiveNotifications())
+      if(active.getId()==500+from){postUnread(c,from,count,false);break;}
+    }catch(RuntimeException error){record(c,"alertError");}
     continue;
    }
-   a.edit().putLong("seq_"+from,seq).putInt("count_"+from,count)
-    .putLong(visible==null?"background":"foreground",System.currentTimeMillis()).apply();
-   postUnread(c,from,count,true);
+   stageAlert(c,from,seq,count);
   }
   badge(c);
  }
- static void postUnread(Context c,int from,int count,boolean alert){
-  if(!allowed(c))return;
+ // Save receipt and delivery state together. A missing notification is not
+ // evidence of failure: users can dismiss it. Only retry a known pending seq.
+ static void stageAlert(Context c,int from,long seq,int count){
+  SharedPreferences a=stats(c);
+  a.edit().putLong("seq_"+from,seq).putInt("count_"+from,count)
+   .putLong("pending_"+from,seq)
+   .putLong(visible==null?"background":"foreground",System.currentTimeMillis()).apply();
+  submitAlert(c,from,seq,0);
+ }
+ static void submitAlert(Context c,int from,long seq,int attempt){
+  SharedPreferences a=stats(c);
+  int count=a.getInt("count_"+from,0);
+  if(count<=0||a.getLong("pending_"+from,0)!=seq||a.getLong("seq_"+from,0)!=seq)return;
+  try{
+   if(postUnread(c,from,count,true)){
+    a.edit().remove("pending_"+from).apply();
+    return;
+   }
+  }catch(RuntimeException error){record(c,"alertError");}
+  if(attempt>=2)return;
+  WebSocket source=stream.socket;
+  handler.postDelayed(()->{
+   // A replacement stream must reconcile with the server before alerting.
+   if(source!=null&&source==stream.socket&&stream.ready)submitAlert(c,from,seq,attempt+1);
+  },attempt==0?2500:12000);
+ }
+ static boolean postUnread(Context c,int from,int count,boolean alert){
+  if(!allowed(c))return false;
   Notification n=notification(c,chatId(c))
    .setOnlyAlertOnce(!alert).setContentTitle("NearTalk").setContentText((from==0?"附近热聊":"私聊")+" · "+count+" 条未读")
    .setNumber(count).setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE)
    .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open(c,from)).build();
   c.getSystemService(NotificationManager.class).notify(500+from,n);
   record(c,"posted");
+  return true;
  }
  @JavascriptInterface public void viewed(int from,long seq){
   runOnUiThread(()->{
@@ -612,7 +709,7 @@ public class Main extends android.app.Activity {
    if(seq<=0||seq<latest)return;
    if(seq>latest)a.edit().putLong("seq_"+from,seq).apply();
    if(a.getInt("count_"+from,0)==0)return;
-   a.edit().remove("count_"+from).apply();badge(this);
+   a.edit().remove("count_"+from).remove("pending_"+from).apply();badge(this);
    // Let a foreground notification ring; never cancel newer arrivals.
    handler.postDelayed(()->{
     if(a.getLong("seq_"+from,0)==seq&&a.getInt("count_"+from,0)==0)
@@ -675,6 +772,7 @@ public class Main extends android.app.Activity {
   if(web==null){super.onBackPressed();return;}
   web.evaluateJavascript("window.demoBack && demoBack()",result->{if(!"true".equals(result))finish();});
  }
+ @JavascriptInterface public boolean offline(){return stream.offline;}
  @JavascriptInterface public String alertInfo(){
   try{
    boolean on=prefs.getBoolean("background",true);
