@@ -40,46 +40,70 @@ public class Main extends android.app.Activity {
  android.location.LocationManager lm;
  android.location.LocationListener listener;
 
- final Runnable timeout=()->finishLocation(null);
- private void finishLocation(android.location.Location loc){
-  handler.removeCallbacks(timeout);
-  if(listener!=null&&lm!=null)lm.removeUpdates(listener);listener=null;
-  if(!resumed||isDestroyed())return;
-  String cell=loc==null?"null":"["+Math.round(loc.getLatitude()*100)+","+Math.round(loc.getLongitude()*100)+"]";
-  web.evaluateJavascript("window.gotCell&&gotCell("+cell+")",null);
+ private android.location.Location fallback;
+ private long freshSince;
+ private final Runnable timeout=()->finishLocation(fallback);
+ private final Runnable settleFix=()->finishLocation(fallback);
+ private boolean fine(){return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==0;}
+ private boolean acceptable(android.location.Location l){
+  if(l==null||!l.hasAccuracy()||!(l.getAccuracy()>0&&l.getAccuracy()<=3000))return false;
+  long age=android.os.SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos();
+  return age>=0&&age<=30000000000L&&l.getElapsedRealtimeNanos()>=freshSince;
  }
- private void locate(){
+ private void finishLocation(android.location.Location loc){
+  handler.removeCallbacks(timeout);handler.removeCallbacks(settleFix);
+  if(listener!=null&&lm!=null)try{lm.removeUpdates(listener);}catch(SecurityException ignored){}
+  listener=null;fallback=null;
+  if(!resumed||isDestroyed())return;
+  if(!acceptable(loc))loc=null;
+  // Raw coordinates and numerical accuracy never cross into WebView.
+  String cell=loc==null?"null":"["+Math.round(loc.getLatitude()*100)+","+Math.round(loc.getLongitude()*100)+"]";
+  boolean rough=loc!=null&&(!fine()||loc.getAccuracy()>500);
+  web.evaluateJavascript("window.gotCell&&gotCell("+cell+","+rough+")",null);
+ }
+ private void locate(boolean refresh){
   if(listener!=null||!resumed)return;
   if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)!=0){
    requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION},91);return;
   }
+  freshSince=refresh?android.os.SystemClock.elapsedRealtimeNanos()-1000000000L:0;
   lm=(android.location.LocationManager)getSystemService(LOCATION_SERVICE);
-  // A recent, coarse system fix avoids waiting for a new fix on every launch.
-  try{
+  if(!refresh)try{
    android.location.Location best=null;
    for(String p:lm.getProviders(true)){
     android.location.Location l=lm.getLastKnownLocation(p);
-    if(l!=null&&android.os.SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos()>=0&&android.os.SystemClock.elapsedRealtimeNanos()-l.getElapsedRealtimeNanos()<120000000000L&&l.getAccuracy()<3000&&(best==null||l.getElapsedRealtimeNanos()>best.getElapsedRealtimeNanos()))best=l;
+    if(acceptable(l)&&l.getAccuracy()<=150&&(best==null||l.getAccuracy()<best.getAccuracy()))best=l;
    }
    if(best!=null){finishLocation(best);return;}
   }catch(Exception ignored){}
   listener=new android.location.LocationListener(){
-   public void onLocationChanged(android.location.Location l){if(listener==this)finishLocation(l);}
+   public void onLocationChanged(android.location.Location l){
+    if(listener!=this||!acceptable(l))return;
+    if(fallback==null)handler.postDelayed(settleFix,fine()?4500:1000);
+    if(fallback==null||l.getAccuracy()<fallback.getAccuracy())fallback=l;
+    if(l.getAccuracy()<=100)finishLocation(l);
+   }
    public void onProviderDisabled(String p){}
    public void onProviderEnabled(String p){}
    public void onStatusChanged(String p,int i,Bundle b){}
   };
-  try{
-   boolean ok=false;
-   for(String p:new String[]{"network","fused","gps"}){
-    try{if(lm.isProviderEnabled(p)){lm.requestSingleUpdate(p,listener,getMainLooper());ok=true;}}catch(Exception ignore){}
-   }
-   if(ok)handler.postDelayed(timeout,20000);else finishLocation(null);
-  }catch(Exception ex){finishLocation(null);}
+  boolean ok=false;
+  for(String p:new String[]{"network","fused","gps"}){
+   try{if(lm.isProviderEnabled(p)){
+    lm.requestLocationUpdates(p,1000L,0f,listener,getMainLooper());ok=true;
+   }}catch(Exception ignored){}
+  }
+  if(ok)handler.postDelayed(timeout,20000);else finishLocation(null);
  }
  public class Geo {
   @JavascriptInterface public boolean allowed(){return checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==0;}
-  @JavascriptInterface public void once(){runOnUiThread(()->locate());}
+  @JavascriptInterface public boolean precise(){return fine();}
+  @JavascriptInterface public void improve(){runOnUiThread(()->{
+   if(!resumed||!allowed())return;
+   if(!fine())requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION},94);
+  });}
+  @JavascriptInterface public void once(){runOnUiThread(()->locate(false));}
+  @JavascriptInterface public void refresh(){runOnUiThread(()->locate(true));}
   @JavascriptInterface public void cancel(){runOnUiThread(()->{if(listener!=null)finishLocation(null);});}
  }
  android.media.MediaRecorder voiceRecorder;
@@ -169,7 +193,7 @@ public class Main extends android.app.Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.65");
+  WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setGeolocationEnabled(false);s.setDomStorageEnabled(true);s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" NearTalkPreview/0.9.66");
   web.addJavascriptInterface(new Geo(),"Geo");
   web.addJavascriptInterface(new VoiceBridge(),"NativeVoice");
   web.addJavascriptInterface(new NoticeBridge(),"NativeNotice");
@@ -390,8 +414,9 @@ public class Main extends android.app.Activity {
  }
  public void onRequestPermissionsResult(int n,String[] p,int[] r){
   super.onRequestPermissionsResult(n,p,r);
+  if(n==94)handler.postDelayed(()->{if(resumed)web.evaluateJavascript("window.ntPrecisionResult?.("+fine()+")",null);},450);
   if(n==93){String id=voicePermissionId;voicePermissionId="";voiceState(id,r.length>0&&r[0]==0?"ready":"denied");}
-  if(n==91)handler.postDelayed(()->{if(r.length>0&&r[0]==0)locate();else finishLocation(null);},450);
+  if(n==91)handler.postDelayed(()->{if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==0)locate(true);else finishLocation(null);},450);
   if(n==7&&r.length>0&&r[0]==0)enable();
  }
  static SharedPreferences stats(Context c){return c.getSharedPreferences("alerts08",MODE_PRIVATE);}

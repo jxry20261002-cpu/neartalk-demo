@@ -115,7 +115,22 @@ module.exports=async({page,tokens,errors,db})=>{
  assert((await p.locator('#ntMore').boundingBox()).height>=48)
  await size(320,640);await snap('radar')
  await tab('discover')
+ await p.waitForSelector('#topicStart')
+ for(const [w,h] of [[320,568],[360,740],[361,740],[390,844]]){
+  await size(w,h);await snap('topics')
+  assert(await p.evaluate(()=>[...document.querySelectorAll('#topicStart button')].every(b=>b.offsetHeight>=44&&b.getBoundingClientRect().right<=innerWidth)))
+ }
+ await p.tap('#topicStart button')
+ assert((await p.inputValue('#postText')).includes('汤面'))
+ await p.fill('#areaManual','旧街道')
+ await p.tap('#composer .sheettop .btn')
  await p.tap('#openPost')
+ assert.equal(await p.inputValue('#areaManual'),'')
+ await p.waitForSelector('#restoreArea')
+ await snap('restore-area')
+ await p.tap('#restoreArea')
+ assert.equal(await p.inputValue('#areaManual'),'旧街道')
+ await p.fill('#areaManual','')
  await p.fill('#postText','今天的晚霞，值得绕远路回宿舍。')
  // Exercise the image picker and post renderer with local, generated test pixels.
  const png=await p.evaluate(()=>{
@@ -163,6 +178,27 @@ module.exports=async({page,tokens,errors,db})=>{
   await size(w,h);await snap('comments-empty')
   assert(await p.evaluate(()=>document.querySelector('#commentList .feed-empty').offsetHeight<72&&document.querySelector('#commentForm').getBoundingClientRect().bottom<=innerHeight+1))
  }
+ assert(await p.isDisabled('#commentForm button'))
+ await p.fill('#commentText','晚霞好美')
+ await p.tap('#commentForm button')
+ await p.waitForSelector('.comment-row')
+ await p.tap('.comment-row p')
+ assert(await p.isVisible('#commentSheet'))
+ if(await p.evaluate(()=>!!data.socialSignals)){
+  await p.waitForSelector('#replyTarget')
+  for(const [w,h] of [[320,360],[390,844],[430,932]]){
+   await size(w,h);await snap('reply')
+   assert(await p.evaluate(()=>document.activeElement===commentText&&commentForm.getBoundingClientRect().bottom<=innerHeight+1&&commentList.clientHeight>0))
+  }
+  await p.tap('#replyTarget button')
+ }else assert.equal(await p.locator('.reply-link').count(),0)
+ await p.evaluate(()=>demoBack())
+ await p.waitForSelector('#commentSheet',{state:'hidden'})
+ await p.tap('#postFeed .post-comment')
+ await p.waitForSelector('.comment-row')
+ await p.tap('.comment-row .delete-comment')
+ await p.tap('#yes')
+ await p.waitForSelector('#commentList .feed-empty')
  await p.tap('#commentSheet .sheettop button')
  await size(390,844)
  await p.tap('#postFeed .post-menu summary')

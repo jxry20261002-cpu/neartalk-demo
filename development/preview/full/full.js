@@ -123,7 +123,12 @@ function close(){
  generation++;screen='';overlay.hidden=true;$('shell').inert=false
  $('ntBind').reset();$('ntCode').textContent='';$('ntEmoji').hidden=true
  document.body.style.overflow=''
- if(data&&!pending&&!requesting&&foreground)sync()
+ // Closing while the room acknowledgement is in flight used to leave the
+ // previous unread badge visible until the next full foreground snapshot.
+ if(data&&foreground){
+  if(!pending&&!requesting)sync()
+  else queueRead(120)
+ }
  return true
 }
 function open(which,title,sub=''){
@@ -314,6 +319,8 @@ function room(command,extra={}){
    for(const m of r.messages){
     const item=el(log,'article',''),self=m.id===data.me.id
     if(self)item.className='self'
+    const sender=self?data.me:data.peers.find(p=>p.id===m.id)
+    if(sender)item.append(threadFace(sender,()=>{close();window.openSocialProfile(sender.id)}))
     const top=el(item,'div','')
     if(!self)el(top,'button',m.name,()=>{close();openChat(m.id)})
     el(top,'small',new Date(m.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}))

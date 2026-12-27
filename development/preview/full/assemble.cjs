@@ -19,7 +19,7 @@ edit('index.html',[
  ['每日 60 分钟 · 零点恢复','前台累计 60 分钟 · 零点恢复'],
  ['每日 60 分钟，后台暂停计时，北京时间 00:00 恢复额度。','每天累计前台使用 60 分钟，浏览和停留也计时。切到后台或锁屏暂停，北京时间 00:00 重置。'],
  ['<div><dt>内测会员</dt><dd>会员有效期内不限使用时长。</dd></div>', '<div><dt>用完后</dt><dd>暂停发送私信、群消息和打招呼。仍可接收和阅读消息、浏览附近、发动态、点赞和评论。</dd></div><div><dt>内测会员</dt><dd>有效期内不限时畅聊。会员到期后，恢复当天剩余的免费时长。</dd></div>'],
- [/0\.9\.26/g,'0.9.65'],['15 分钟内有效','10 分钟内有效'],['输入 10 位数字','输入 8 位数字'],['maxlength="10" placeholder="输入 8 位','maxlength="8" placeholder="输入 8 位'],
+ [/0\.9\.26/g,'0.9.66'],['15 分钟内有效','10 分钟内有效'],['输入 10 位数字','输入 8 位数字'],['maxlength="10" placeholder="输入 8 位','maxlength="8" placeholder="输入 8 位'],
  ['<h1 id="title">', '<button type="button" id="welcomeUpdate" class="btn">检查内测更新</button><h1 id="title">'],['搜索联系人和会话','搜索昵称或 NT 号'],['<div id="conversations"', '<button id="roomInbox" class="nt-entry">附近群聊 01 <span id="roomUnread"></span><i>›</i></button><div id="conversations"'],
  ['<summary>登录账号</summary>','<summary>登录账号</summary><p id="ntAccount" class="meta"></p>'],
  ['<span id="profileBio"', '<span class="nt-number" id="ntNumber"></span><span id="profileBio"'],
@@ -31,7 +31,7 @@ edit('index.html',[
  [/function playMessageSound\(preview=false\).*?\n/,'function playMessageSound(preview=false){if(preview)window.Lab?.alertAction(1)}\n']
 ])
 edit('nine.js',[
- ["function openChat(id){",`function cachePrivateDraft(peer,value){
+ ["function openChat(id,source=0){",`function cachePrivateDraft(peer,value){
   if(!peer)return
   chatState(peer).draft=value
   window.Lab?.saveDraft?.('d'+peer,value)
@@ -47,7 +47,7 @@ edit('nine.js',[
  })
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushComposer()})
  window.addEventListener('pagehide',flushComposer)
- function openChat(id){`],
+ function openChat(id,source=0){`],
  [/if\(selected\)chatState\(selected\)\.draft=\$\('msg'\)\.value/g,"flushComposer()"],
  ["$('msg').value=chatState(id).draft","$('msg').value=chatState(id).draft||window.Lab?.loadDraft?.('d'+id)||''"],
  ["if(st){st.outbox.clear();st.draft=''}","if(st){st.outbox.clear();st.draft=''};window.Lab?.saveDraft?.('d'+peer,'');window.Lab?.saveDraft?.('q'+peer,'')"],
@@ -69,7 +69,7 @@ edit('nine.js',[
  ["if(!selected||!foreground||document.hidden||!$('messages')","if(window.fullOpen?.()||!selected||!foreground||document.hidden||!$('messages')"],
  [/read:foreground/g,'read:!window.fullOpen?.()&&foreground'],
  ["st.readThrough=Math.max(st.readThrough,m.id)","st.readThrough=Math.max(st.readThrough,m.id);if(st.readThrough)window.Lab?.viewed(selected,st.readThrough)"],
- ["show('status','已连接 · '+d.peers.filter(p=>p.online).length+' 人在线')","show('status',(1+d.peers.filter(p=>p.online).length)+' 人在线')"],
+ ["show('status','已连接 · '+d.peers.filter(p=>p.online).length+' 人在线')","show('status',(1+d.peers.filter(p=>p.online).length)+' 人在线 · 含我')"],
  ['if(!Number.isSafeInteger(peer)||peer<=0)return','if(peer===0){window.openRoom?.();return}if(!Number.isSafeInteger(peer)||peer<=0)return;window.closeFull?.()'],
  ['(contactsMode||p.recent)&&p.name.toLocaleLowerCase().includes(query)',"(contactsMode||p.recent||threads.get(p.id)?.outbox.size||query)&&(p.name.toLocaleLowerCase().includes(query)||p.number?.toLowerCase().includes(query))"],
  ["const query=$('chatSearch').value","$('roomInbox').hidden=contactsMode||!!$('chatSearch').value.trim();const query=$('chatSearch').value"],
@@ -111,7 +111,7 @@ edit('index.html',[
  ['限受邀成年人测试。','限受邀成年人测试。动态地点由发布者选填，不调用定位服务，随动态正文一同保存和展示。']
 ])
 edit('posts.js',[
- ["window.pausePosts=()=>{}",read('post-area.js')],
+ ["// Insert manual locality controls here.",read('post-area.js')],
  ["box.append(actions);return box","const tag=box.querySelector('.post-locality');if(tag)box.append(tag);box.append(actions);return box"],
  ["box.append(row,make('p','post-text',p.body))","box.append(row);appendPostText(box,p.body)"],
  ["get('postCount').textContent=body.value.length+'/500'",`const count=body.value.length+areaSuffix().length

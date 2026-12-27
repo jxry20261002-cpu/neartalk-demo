@@ -32,6 +32,7 @@ $('ntBio').onclick=()=>ntContactById(ntPicked,showPeer)
 $('ntHello').onclick=()=>ntContactById(ntPicked,openChat)
 const ntDirections=['北','东北','东','东南','南','西南','西','西北']
 function ntDistance(p){
+ if(!ntDemo&&(p.fix?.uncertain||lowAccuracy||fixFailed))return '定位不准 · 仅供参考'
  const direction=ntDirections[p.sector]
  return (direction?direction+' · ':'')+'约 '+p.range+' 公里内'
 }
@@ -113,7 +114,7 @@ function ntRadarDraw(){
  const peers=ntPeers(),sharing=!!ntDemo||geoSharing(),waiting=!ntDemo&&sharing&&!data.cell
  $('ntCenter').dataset.ring=ntRing(data.me.gender)
  paintFace($('ntSelf'),data.me)
- const key=JSON.stringify([ntStart,ntPhase,ntRadius(),ntField.clientWidth,Math.round(ntZoom*10),peers.map(p=>[p.id,p.name,p.range,p.sector,p.rev,photos.has(p.id),p.online,p.gender])])
+ const key=JSON.stringify([ntStart,ntPhase,ntRadius(),lowAccuracy,fixFailed,ntField.clientWidth,Math.round(ntZoom*10),peers.map(p=>[p.id,p.name,p.range,p.sector,p.fix?.uncertain,p.rev,photos.has(p.id),p.online,p.gender])])
  if(ntLayoutKey!==key){
   ntLayoutKey=key
   const slots=ntPositions(peers)
@@ -156,6 +157,7 @@ function ntRadarDraw(){
    if(pressed)requestAnimationFrame(ntPlaceName)
   }
  }
+ showFixControls()
  ntApplyGroup()
  show('ntListCount',ntGroup?'本组 '+peers.filter(p=>ntGroup.has(p.id)).length+' 人 · 收起返回':sharing&&!waiting&&(ntDemo||!ntExpired)?(ntDemo?'模拟 · ':'')+peers.length+' 人 · 在线 '+peers.filter(p=>p.online).length+' 人':'')
  const p=peers.find(p=>p.id===ntPicked)
@@ -168,7 +170,9 @@ function ntRadarDraw(){
   $('ntMini').dataset.ring=ntRing(p.gender)
   paintFace($('ntMini'),p,p.portrait)
   show('ntName',p.name);show('ntDist',ntDistance(p))
-  show('ntAbout',p.bio||(p.online?'在线 · 点头像查看资料':'暂未在线 · 可以留言'))
+  const age=p.fix?.age
+  const last=Number.isInteger(age)?(age?age+' 分钟前更新':'刚刚更新'):'上次位置'
+  show('ntAbout',!p.online?'离线 · '+last:age>=4?'在线 · '+last:p.bio||'在线 · 点头像查看资料')
   $('ntBio').setAttribute('aria-label','查看 '+p.name+' 的资料')
   return
  }
@@ -249,6 +253,15 @@ ntWindow.addEventListener('pointerdown',e=>{
  if(e.button!==0||ntTouches.size>=2)return
  if(!ntTouches.size){
   ntMoved=false;ntBlockClick=0;ntTap=null;ntPressed=e.target.closest('.nt-dot')
+  if(!ntPressed&&!e.target.closest('#ntCenter')){
+   let distance=18
+   for(const dot of $('ntDots').children){
+    const r=dot.getBoundingClientRect()
+    if(r.width>=36)continue
+    const d=Math.hypot(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2)
+    if(d<distance){ntPressed=dot;distance=d}
+   }
+  }
  }
  ntTouches.set(e.pointerId,{x:e.clientX,y:e.clientY})
  // The dot can be replaced mid-pinch when a distance band changes.

@@ -17,7 +17,7 @@ if(online){
  while(tokens.length<online)tokens.push(c.randomBytes(32).toString('hex'))
 }
 tokens.forEach((t,i)=>db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?,0)').run(i+1,['陈遥','林夏'][i]||'test'+i,c.createHash('sha256').update(t).digest('hex'),Date.now()+86400000,180000,Math.floor((Date.now()+28800000)/86400000)))
-db.prepare("INSERT INTO msgs(id,peer,text,time) VALUES(1,2,'历史私聊',?),(2,0,'历史群聊',?)").run(Date.now(),Date.now())
+if(process.env.NT_INTERACTION_ONLY!=="1")db.prepare("INSERT INTO msgs(id,peer,text,time) VALUES(1,2,'历史私聊',?),(2,0,'历史群聊',?)").run(Date.now(),Date.now())
 const manifest=path.join(path.dirname(release),'large.json')
 if(fs.existsSync(manifest)){
  const {digest}=JSON.parse(fs.readFileSync(manifest))
@@ -41,6 +41,7 @@ const errors=[]
  if(process.env.NT_RECOVERY_ONLY==='1')return await require('./tests/recovery.cjs')({ca,tokens,proc})
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',args:['--no-sandbox']})
  const page=require('./tests/page.cjs')({browser,assets,ca,errors})
+ if(process.env.NT_INTERACTION_ONLY==='1')return await require('./tests/interaction.cjs')({page,tokens,errors})
  if(process.env.NT_VISUAL_ONLY==='1')return await require('./tests/visual.cjs')({page,tokens,errors,db})
  if(process.env.NT_EXTRA_RECOVERY==='1')return await require('./tests/recovery-extra.cjs')({page,tokens,errors})
  if(process.env.NT_PREVIOUS_ASSETS)return await require('./tests/interop.cjs')({browser,ca,errors,tokens,page})

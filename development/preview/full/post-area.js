@@ -12,9 +12,8 @@ function paintArea(){
  get('areaOptions').classList.toggle('invalid',invalid)
  get('areaHelp').textContent=invalid?(areaSize()>30?'地点最多填写 30 个字符。':'请移除地点中的特殊控制字符。'):'地点随动态公开，请勿填写住址或宿舍号。'
 }
-areaInput.oninput=renderComposer
-// Keep location with the body for this session. Never write it to disk.
-window.pausePosts=()=>{}
+areaInput.oninput=()=>{savedArea='';get('restoreArea').hidden=true;renderComposer()}
+// Closed drafts require an explicit location restore. Never persist the label.
 function revealArea(){
  if(document.activeElement!==areaInput)return
  requestAnimationFrame(()=>{
@@ -36,8 +35,3 @@ function appendPostText(box,text){
  label.prepend(get('areaOptions').querySelector('svg').cloneNode(true))
  box.append(label)
 }
-get('commentSheet').addEventListener('click',e=>{
- if(e.target===get('commentSheet')||(!get('commentText').value.trim()&&!e.target.closest('button,input,form,a,textarea,details'))){
-  get('commentText').blur();hide('commentSheet')
- }
-})

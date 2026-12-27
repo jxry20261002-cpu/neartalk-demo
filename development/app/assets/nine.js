@@ -403,6 +403,13 @@ function openMessageMenu(peer,m){
  const firstAction=recall.hidden?remove:recall
  firstAction.focus()
 }
+function threadFace(person,action){
+ const face=document.createElement('button')
+ face.type='button';face.className='thread-face avatar'
+ face.setAttribute('aria-label','打开资料 · '+person.name)
+ face.onclick=action;paintFace(face,person)
+ return face
+}
 function messageNode(m,st,peer,showTime=true){
  const line=document.createElement('div');line.className='chat-message'+(m.mine||m.state?' outgoing':' incoming')
  if(m.state==='removed'){
@@ -444,6 +451,8 @@ function messageNode(m,st,peer,showTime=true){
    load.onclick=()=>fetchImage(peer,m.id,true);bubble.append(load)
   }
  }else bubble.textContent=m.text??m.body??''
+ const sender=m.mine||m.state?data.me:data.peers.find(x=>x.id===peer)
+ if(sender)line.append(threadFace(sender,()=>window.openSocialProfile(sender.id)))
  line.append(bubble)
  const meta=document.createElement('div');meta.className='message-meta'
  if(showTime){const time=document.createElement('span');time.textContent=shortTime(m.ts);meta.append(time)}
@@ -500,7 +509,7 @@ function renderChat(preserve=false){
  $('peerFace').setAttribute('aria-label','查看 '+p.name+' 的资料')
  $('peerFace').classList.toggle('presence-online',!!p.online)
  const st=chatState(p.id),list=[...st.items.values()].sort((a,b)=>a.id-b.id),out=[...st.outbox.values()]
- const key=JSON.stringify([p.id,st.loaded,st.peerRead,list.map(m=>[m.id,m.recalled,m.body,chatImages.has(m.id),st.failedMedia.has(m.id)]),out.map(m=>[m.clientId,m.state])])
+ const key=JSON.stringify([p.id,p.rev,p.name,data.me.rev,data.me.name,st.loaded,st.peerRead,list.map(m=>[m.id,m.recalled,m.body,chatImages.has(m.id),st.failedMedia.has(m.id)]),out.map(m=>[m.clientId,m.state])])
  $('loadEarlier').hidden=!st.hasMore||!st.loaded;$('loadEarlier').disabled=requesting
  if(threadKey!==key){
   const box=$('thread'),oldTop=box.scrollTop,oldHeight=box.scrollHeight,wasBottom=atBottom()
@@ -533,12 +542,28 @@ function clearDraft(){
  cancelHold();voiceMode=false
  imageDraft=null;$('imageDraft').hidden=true;$('draftPreview').removeAttribute('src');paintComposer()
 }
-function openChat(id){
+let chatOrigin=null
+function openChat(id,source=0){
  if(!data?.peers.some(p=>p.id===id))return toast('该用户暂不可见')
+ if(activeTab!=='messages')chatOrigin={tab:activeTab,scroll:window.scrollY}
+ const hint=$('chatTopic')
+ hint.hidden=!source
+ hint.onclick=()=>{
+  if($('msg').value.trim())return toast('已保留当前草稿')
+  $('msg').value='你好，看到你刚发的动态，想问一下'
+  $('msg').dispatchEvent(new Event('input'));$('msg').focus();hint.hidden=true
+ }
  if(selected!==id){if(selected)chatState(selected).draft=$('msg').value;stopVoicePlayback();selected=id;threadKey='';$('msg').value=chatState(id).draft;clearDraft();forceBottom=true;$('chatActions').hidden=true}
  go('messages')
 }
-function closeChat(){if(selected)chatState(selected).draft=$('msg').value;stopVoicePlayback();selected=null;threadKey='';$('msg').value='';clearDraft();$('chatActions').hidden=true;renderChat();if(!pending&&!requesting)sync()}
+function closeChat(){const origin=chatOrigin;chatOrigin=null;$('chatTopic').hidden=true;if(selected)chatState(selected).draft=$('msg').value;stopVoicePlayback();selected=null;threadKey='';$('msg').value='';clearDraft();$('chatActions').hidden=true;renderChat()
+ if(origin){
+  window.restoringFeed=origin.tab==='discover'
+  go(origin.tab);window.restoringFeed=false
+  window.scrollTo(0,origin.scroll)
+ }
+ if(!pending&&!requesting)sync()
+}
 $('backChats').onclick=()=>demoBack()
 $('chatMore').onclick=()=>$('chatActions').hidden=!$('chatActions').hidden
 async function waitIdle(){
@@ -847,7 +872,7 @@ function showPeer(id=selected){
  if(data?.socialSupport&&window.openSocialProfile){mapFocus=id;return openSocialProfile(id)}
  const p=data?.peers.find(x=>x.id===id);if(!p)return
  mapFocus=p.id
- ask(entry(p),(p.online?'在线':'暂未在线')+(p.range?' · 约 '+p.range+' 公里内':'')+'\n'+(p.bio||'暂未填写简介'),()=>openChat(p.id),'发消息')
+ ask(entry(p),(p.online?'在线':'暂未在线')+(p.range?' · '+ntDistance(p):'')+'\n'+(p.bio||'暂未填写简介'),()=>openChat(p.id),'发消息')
  $('panelFace').hidden=false;paintFace($('panelFace'),p)
 }
 $('peerFace').onclick=$('details').onclick=()=>{
@@ -1358,10 +1383,31 @@ window.ntForeground=on=>{
 }
 window.ntVisibility=()=>window.ntForeground(foreground&&!document.hidden)
 async function flushPause(){if(!pauseQueued||pending||!data)return;pauseQueued=false;try{await rpc('pause')}catch{}updateQuotaUI()}
+let lowAccuracy=false,fixFailed=false,manualFix=false
 let mapCenter='',nextFix=0,deadline=0,queued=null,retryHide=0
 const pref=()=> 'nt9geo-consent.'+data.me.id+'.'+(data.me.account||data.me.name)
 const geoSharing=()=>!!data&&localStorage.getItem(pref())==='on'
+function showFixControls(){
+ const enabled=geoSharing()&&!ntDemo
+ $('refreshFix').hidden=!enabled
+ $('refreshFix').disabled=locating||!!queued
+ $('refreshFix').textContent=locating||queued?'定位中…':'刷新位置'
+ $('improveFix').hidden=!enabled||!Geo.precise||Geo.precise()
+ $('improveFix').disabled=locating
+ if(!ntDemo)show('ntGuide',!enabled?'上北下南 · 头像自动避让 · 方位看资料卡':
+  fixFailed?'更新失败 · 仍有显示时为上次位置':lowAccuracy?'定位精度较低 · 距离和方向可能有偏差':'上北下南 · 头像自动避让 · 方位看资料卡')
+}
+$('refreshFix').onclick=()=>{
+ if(geoSharing()&&!locating&&!queued)locateForSharing(true)
+}
+$('improveFix').onclick=()=>ask('提高定位精度？','只在前台获取位置。精确坐标仅在本机使用，发送到服务器的仍是约 1 公里网格。保留大致位置也能使用。',()=>Geo.improve(),'继续')
+window.ntPrecisionResult=allowed=>{
+ if(!geoSharing())return
+ if(!allowed)toast('仍在使用大致位置，可在系统设置中调整')
+ if(!locating)locateForSharing(true)
+}
 function geoLabel(){
+ showFixControls()
  const enabled=geoSharing()
  show('geoState',data.radius!==20?'服务端暂不支持附近展示':!enabled?(data.cell?'正在停止展示…':'附近展示已关闭')
   :locating?'正在定位…':data.cell?'大致区域 · 展示中':'等待大致位置')
@@ -1372,11 +1418,14 @@ function geoLabel(){
  $('privacy').setAttribute('aria-pressed',String(enabled))
 }
 function stopGeo(){
+ lowAccuracy=false;fixFailed=false;manualFix=false
  localStorage.removeItem(pref());locating=false;queued=null;Geo.cancel()
  retryHide=0;renderMap();renderNearby(data);geoLabel();geoTick()
 }
-function locateForSharing(){
- locating=true;deadline=Date.now()+30000;geoLabel();Geo.once()
+function locateForSharing(manual=false){
+ manualFix=manual;locating=true;deadline=Date.now()+30000;geoLabel()
+ if(manual&&Geo.refresh)Geo.refresh()
+ else Geo.once()
 }
 function geoTick(){
  if(!data||document.hidden||!foreground||pending||requesting||data.radius!==20)return
@@ -1388,13 +1437,24 @@ function geoTick(){
  if(locating&&now>deadline){locating=false;nextFix=now+30000;geoLabel()}
  if(!Geo.allowed()&&!locating){stopGeo();return}
  if(queued){
-  const cell=queued;queued=null
-  sync('loc',{cell,shareArea:true}).then(ok=>{if(!ok)nextFix=Date.now()+10000})
+  const {cell,coarse,manual}=queued;queued=null
+  sync('loc',{cell,coarse,shareArea:true}).then(ok=>{
+   if(!geoSharing())return
+   fixFailed=!ok
+   if(!ok)nextFix=Date.now()+10000
+   else if(manual)toast(coarse?'已刷新 · 定位精度较低':'位置已刷新')
+   geoLabel()
+  })
   return
  }
  if(!locating&&now>=nextFix)locateForSharing()
 }
-window.nearResume=()=>{nextFix=0;retryHide=0;setTimeout(geoTick,500)}
+window.nearResume=()=>{
+ // Android cancels the provider listener in onPause. Do not wait for its old timeout.
+ locating=false;queued=null
+ nextFix=0;retryHide=0
+ setTimeout(()=>{geoTick();window.refreshSocial?.()},500)
+}
 window.addEventListener('online',()=>{
  if(data?.cell&&!geoSharing()){retryHide=0;geoTick()}
 })
@@ -1407,13 +1467,13 @@ function toggleGeo(){
 }
 $('privacy').onclick=toggleGeo
 $('locate').onclick=toggleGeo
-window.gotCell=cell=>{
+window.gotCell=(cell,coarse=false)=>{
  if(!locating||!geoSharing())return
  locating=false
  if(!Geo.allowed()){stopGeo();toast('未授予定位权限，聊天仍可使用');return}
  nextFix=Date.now()+(cell?180000:60000)
- if(!cell){geoLabel();toast('定位暂不可用，请检查系统定位设置');return}
- queued=cell;geoTick()
+ if(!cell){fixFailed=true;geoLabel();toast('定位暂不可用，请检查系统定位设置');return}
+ lowAccuracy=coarse;queued={cell,coarse,manual:manualFix};geoTick()
 }
 setInterval(geoTick,1000)
 const photos=new Map()

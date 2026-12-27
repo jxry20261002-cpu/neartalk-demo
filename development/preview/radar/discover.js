@@ -124,5 +124,14 @@ function update(d){
   }
  }
 }
-window.ntCampus={groups,filter,update,restore,unread,overlay(on){opened=on;schedule()}}
+function preferActive(){
+ if(!data?.rooms||paused||held||focused||manualUntil>Date.now()||opened)return
+ const rooms=data.rooms.filter(x=>x.preview&&!dismissed(data,x))
+ const best=rooms.sort((a,b)=>Number(!!b.unread)-Number(!!a.unread)||b.time-a.time)[0]
+ if(best){
+  select(best.roomId-1)
+  display(best.roomId,'instant')
+ }
+}
+window.ntCampus={preferActive,groups,filter,update,restore,unread,overlay(on){opened=on;schedule()}}
 })()

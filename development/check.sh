@@ -19,6 +19,11 @@ echo '::group::Cold startup and mobile interaction'
 node preview/full/tests/splash.cjs "$assets"
 node preview/full/check.cjs "$assets" "$service/lab/release.cjs"
 echo '::endgroup::'
+if [[ -f "$service/lab/interaction-test.cjs" ]]; then
+  echo '::group::Nearby accuracy, private avatars and post activity'
+  NT_INTERACTION_ONLY=1 node preview/full/check.cjs "$assets" "$service/lab/release.cjs"
+  echo '::endgroup::'
+fi
 echo '::group::Offline delivery and duplicate suppression'
 NT_REQUIRE_UNREAD=1 NT_RECOVERY_ONLY=1 node preview/full/check.cjs "$assets" "$service/lab/release.cjs" | tee "$work/recovery"
 if grep -q 'OBSERVED reconnect: .* = [012] of 3' "$work/recovery"; then
