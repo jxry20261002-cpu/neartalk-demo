@@ -238,7 +238,7 @@ $('ntBind').onsubmit=e=>{
  const pass=$('ntPwd').value
  if(pass!==$('ntPwd2').value)return tip('两次输入的密码不一致')
  if(!passwordHint($('ntPwd'),$('bindRule')))return tip('密码须为 8–80 位，同时包含英文字母和数字')
- operation('bind',{pass,age:Number($('ntAge').value),gender:$('ntGender').value,agree:$('ntAdult').checked,visible:false},()=>{
+ operation('bind',{pass,age:Number($('ntAge').value),gender:dValue('ntGender'),agree:$('ntAdult').checked,visible:false},()=>{
   data.me.bound=true;close();toast('登录密码已设置，账号为 '+data.me.account)
  })
 }

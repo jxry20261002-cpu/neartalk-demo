@@ -1,4 +1,10 @@
 const $=id=>document.getElementById(id)
+const dValue=id=>$(id).querySelector('input:checked').value
+function dSelect(id,value){
+ const inputs=$(id).querySelectorAll('input')
+ const match=[...inputs].find(input=>input.value===value)
+ ;(match||inputs[0]).checked=true
+}
 const themeColor=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 const threads=new Map(),chatImages=new Map();let imageDraft=null,attachmentBusy=false,voiceMode=false,hold=null,voiceAudio=null,voicePlaying=null;const voiceButtons=new Map();
 let data=null,signing=false,seq=0,pending=null,view=null,locating=false,requesting=false,selected=null,lastIncoming=null,threadKey='',pauseQueued=false,reportTarget=null
@@ -105,7 +111,7 @@ $('access').onsubmit=async e=>{
  if(signing&&(!Number.isInteger(age)||age<18||age>110))return show('error','仅限成年人，请核对年龄')
  $('submit').disabled=true;show('error','正在连接…')
  try{
- await rpc(signing?'register':'login',{name,pass,age,face:$('face').value,gender:$('gender').value,visible:$('showage').checked,invite:code,agree:true})
+ await rpc(signing?'register':'login',{name,pass,age,face:$('face').value,gender:dValue('gender'),visible:$('showage').checked,invite:code,agree:true})
  $('pass').value=$('invite').value='';if(signing)mode()
  await sync()
  }catch(e){show('error',signing&&e===400&&pass.length<10?'注册未完成，请检查用户名或尝试 10 位以上密码':hints[e]||'连接失败')}finally{$('submit').disabled=false}
@@ -226,8 +232,8 @@ function initializeMap(cell){
 }
 function nearbyPeople(d){
  if(!geoSharing())return []
- return d.peers.filter(p=>p.range&&($('nearOnline').value!=='online'||p.online)&&
-   ($('nearGender').value==='all'||!$('nearGender').value||p.gender===$('nearGender').value))
+ const gender=dValue('nearGender'),online=$('nearOnline').checked
+ return d.peers.filter(p=>p.range&&(!online||p.online)&&(gender==='all'||p.gender===gender))
    .sort((a,b)=>Number(b.online)-Number(a.online)||a.range-b.range||a.id-b.id)
 }
 function renderNearby(d){
@@ -1360,7 +1366,7 @@ $('report').onclick=()=>{
 $('submitReport').onclick=async()=>{
  if($('submitReport').disabled)return
  $('submitReport').disabled=true
- try{if(await sync('report',{target:reportTarget,reason:$('reason').value,note:$('reportNote').value.trim()})){forgetReport('reportSheet');hide('reportSheet');toast('举报已提交')}}finally{$('submitReport').disabled=false}
+ try{if(await sync('report',{target:reportTarget,reason:dValue('reason'),note:$('reportNote').value.trim()})){forgetReport('reportSheet');hide('reportSheet');toast('举报已提交')}}finally{$('submitReport').disabled=false}
 }
 $('block').onclick=()=>{const p=activePeer();if(p)ask('拉黑 '+p.name,'拉黑后双方无法聊天或查看彼此的资料。',()=>sync('block',{target:p.id}),'确定')}
 $('exit').onclick=()=>ask('退出登录？','退出后会停止本次会话及附近展示。',async()=>{
@@ -1588,13 +1594,13 @@ function restoreReport(id,key){
  const layer=$(id),draft=reportDrafts.get(key)
  layer.dataset.subject=key
  layer.querySelector('textarea').value=draft?.note||''
- layer.querySelector('select').selectedIndex=draft?.reason||0
+ dSelect(layer.querySelector('.d-choice').id,draft?.reason)
 }
 function forgetReport(id){reportDrafts.delete($(id).dataset.subject)}
 for(const id of ['contentReport','reportSheet']){
  const el=$(id)
  el.addEventListener('input',()=>reportDrafts.set(el.dataset.subject,{
-  note:el.querySelector('textarea').value,reason:el.querySelector('select').selectedIndex
+  note:el.querySelector('textarea').value,reason:dValue(el.querySelector('.d-choice').id)
  }))
 }
 

@@ -58,7 +58,7 @@ function chooseReport(kind,contentId){
 }
 get('contentReportSubmit').onclick=async()=>{
  if(!reportItem)return
- const current=reportItem,r=await api('reportContent',{...current,reason:get('contentReason').value,note:get('contentNote').value.trim()})
+ const current=reportItem,r=await api('reportContent',{...current,reason:dValue('contentReason'),note:get('contentNote').value.trim()})
  if(r?.ok&&reportItem===current){forgetReport('contentReport');hide('contentReport');reportItem=null;toast('举报已提交')}
 }
 function removePost(p){

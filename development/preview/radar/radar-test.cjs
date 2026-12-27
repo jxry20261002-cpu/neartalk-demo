@@ -136,9 +136,9 @@ module.exports=async(a,b)=>{
   assert.match(await a.innerText("#ntListCount"),/6 人 · 在线 4 人/)
   assert(await a.evaluate(()=>nearbyPeople(data).every((p,i,a)=>!p.online||i===0||a[i-1].online)))
   assert(await a.evaluate(()=>[...document.querySelectorAll('.nt-dot')].every(b=>b.ariaLabel.includes('2 公里'))))
-  await a.selectOption('#nearOnline','online')
+  await a.tap('#nearOnline');assert(await a.isChecked('#nearOnline'))
   assert.equal(await a.locator('.nt-dot').count(),4)
-  await a.selectOption('#nearOnline','all')
+  await a.tap('#nearOnline');assert(!await a.isChecked('#nearOnline'))
   await a.tap('#ntRangeBox [data-km="20"]');await a.tap('#ntPull')
  }finally{
   await a.evaluate(()=>{requesting=false;data.peers=savedPeers;renderNearby(data);ntRefreshRadar();scrollTo(0,0)})

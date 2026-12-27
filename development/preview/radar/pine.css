@@ -343,9 +343,8 @@ body :where(b,strong,h1,h2,h3,h4,th) {font-weight:480}
 #ntDraw #ntRangeBox:has([data-km="50"]:not([hidden])){grid-template-columns:repeat(6,1fr)}
 #ntDraw #ntRangeBox button{padding:0}
 #ntList .nt-tools>button{flex:1}
-#ntList #ntTotal,#ntList .note,#ntList.demo .nt-tools{display:none}
+#ntList #ntTotal,#ntList .note{display:none}
 #ntDraw #ntList #nearFilters{padding:0;margin:0;gap:var(--space-8)}
-#ntDraw #ntList #nearFilters select{min-height:var(--size-touch);font-size:var(--text-small)}
 #ntDraw #ntDemoToggle:not([aria-pressed=true]){background:transparent;color:var(--muted)}
 #ntDraw #ntPull{height:var(--size-touch);font-size:var(--text-small)}
 #ntContact #ntBio:disabled{opacity:1}
@@ -385,7 +384,6 @@ body :where(b,strong,h1,h2,h3,h4,th) {font-weight:480}
 #ntList #ntScale>div,#ntList #ntRangeBox,#ntList #ntHome{box-shadow:none}
 #ntList #ntGuide,#ntList .note{line-height:1.65}
 #shell.nt-wide #skyOptions[aria-expanded=true]{background:white}
-#ntList #nearFilters select{min-width:0;flex:1}
 #ntRadar #skyGrip{display:flex;align-items:center;justify-content:center}
 #ntRadar #ntContact #ntBio{gap:var(--space-16)}
 #ntRadar #ntContact #ntAbout{font-size:var(--text-small);color:var(--muted)}
@@ -445,3 +443,87 @@ html[data-scrolled] #welcome:before,
 #welcome .brand svg{width:var(--size-icon-lg);height:var(--size-icon-lg)}
 #extra .pass-rule,#ntBind .pass-rule{font-size:var(--text-label);line-height:1.5;color:#526779;margin:var(--space-4) 0 var(--space-10)}
 #extra .pass-rule.valid,#ntBind .pass-rule.valid{color:var(--icon-active)}
+
+/* Deep blue selection surfaces, with native radio semantics and no picker layer. */
+:root{
+ --d-surface:linear-gradient(125deg,#244b69f7,#122c45fa);
+ --d-ink:#f4faff;--d-muted:#c8dff1;--d-bright:#b5e4ff;--d-accent:#92daff;
+ --d-active:#123956;--d-slot:#ffffff14;--d-line:#ffffff29
+}
+.d-choice{display:flex;gap:var(--space-6);min-width:0;flex:1}
+.d-choice label{position:relative;flex:1;min-width:0;cursor:pointer}
+#ntBind .d-choice label,.d-choice label{display:flex;margin:0;align-items:stretch}
+.d-choice label input[type=radio]{position:absolute;inset:0;width:100%;height:100%;min-height:0;min-width:0;padding:0;margin:0;opacity:0;cursor:pointer}
+.d-choice label span{flex:1;display:flex;align-items:center;justify-content:center;min-height:var(--size-row);font-size:var(--text-small);color:var(--d-muted);border-radius:var(--radius-control);background:var(--d-slot)}
+.d-choice label :checked+span{color:var(--d-active);background:var(--d-bright)}
+.d-choice label :focus-visible+span,#nearOnline:focus-visible{outline:2px solid var(--d-accent)}
+#gender,#ntGender{background:var(--d-surface);border-radius:var(--radius-card);padding:var(--space-4);gap:var(--space-2);margin-top:var(--space-6)}
+#gender label span{font-size:var(--text-label)}
+#extra .line:has(#gender){align-items:flex-end}
+#extra .register-field:has(#gender){flex:1.45}
+#age{min-height:var(--size-row-lg)}
+#ntDraw.opened,:is(#panel,#deletePost,#messageMenu,#conversationMenu,#contentReport,#reportSheet) .sheet,.post-menu[open]>button{
+ background:var(--d-surface);color:var(--d-ink);border:1px solid #ffffff47;
+ box-shadow:0 16px 40px #102b4b36,inset 0 1px #ffffff1c;backdrop-filter:blur(22px)
+}
+.nt-wide #ntDraw.opened{border-radius:var(--radius-sheet)}
+#ntShade{background:#142d4712}
+#ntDraw #ntPull{background:none;font-size:var(--text-body);color:var(--d-ink);height:var(--size-row-lg);gap:var(--space-8);padding:var(--space-10) var(--space-16) 0}
+#ntDraw #ntPull:before{background:#b7d8f478}
+#ntDraw #ntPull svg{margin:0;transform:none;stroke:var(--d-accent);stroke-width:1.7;stroke-linecap:round;flex:none}
+#ntDraw #ntPull .d-x{background:var(--d-slot);padding:var(--space-4);border-radius:50%;width:var(--size-icon-lg);height:var(--size-icon-lg);stroke:var(--d-ink);margin-left:auto}
+#ntDraw #ntPull small{font-size:var(--text-caption);color:var(--d-muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#dTitle{white-space:nowrap}
+#ntDraw #ntList{gap:var(--space-10);padding:var(--space-6) var(--space-16) var(--space-8)}
+#ntDraw #ntList #ntScale{gap:var(--space-8);margin:0}
+.d-scale,.d-gender,.d-toggle{display:flex;align-items:center;justify-content:space-between;gap:var(--space-10)}
+.d-scale{font-size:var(--text-label);color:var(--d-muted)}
+#dKm{font-variant-numeric:tabular-nums;color:var(--d-accent)}
+#ntDraw #ntList button{background:var(--d-slot);color:var(--d-ink);font-weight:400}
+#ntDraw #ntList #ntRangeBox button{font-size:var(--text-body)}
+#ntDraw #ntList #ntRangeBox button[aria-pressed=true],#ntDraw #ntSizes button[aria-pressed=true]{background:var(--d-bright);color:var(--d-active)}
+#ntDraw #ntList #nearFilters{display:grid;gap:var(--space-6)}
+.d-toggle{min-height:var(--size-row-lg);cursor:pointer;line-height:1.4;margin:0;color:var(--d-ink);font-size:var(--text-list)}
+.d-toggle svg{width:var(--size-compact);height:var(--size-compact);background:#76c5ff24;color:var(--d-accent);fill:none;stroke:currentColor;stroke-linecap:round;stroke-width:1.6;padding:var(--space-6);border-radius:50%}
+.d-toggle span{flex:1}
+#dState{display:block;color:var(--d-muted);font-size:var(--text-caption);margin-top:var(--space-2)}
+#nearOnline{appearance:none;-webkit-appearance:none;background:#ffffff36;flex:none;width:var(--size-touch);height:var(--size-mini);min-height:0;padding:0;margin:0;border-radius:var(--radius-pill);border:0;cursor:pointer}
+#nearOnline:before{display:block;content:"";width:var(--size-icon-lg);height:var(--size-icon-lg);margin:var(--space-2);border-radius:50%;background:white;box-shadow:0 1px 3px #092d5070}
+#nearOnline:checked{background:#219eef}
+#nearOnline:checked:before{transform:translateX(20px)}
+@media(prefers-reduced-motion:no-preference){#nearOnline:before{transition:transform .16s ease}}
+.d-gender>span{color:var(--d-muted);min-width:var(--size-row)}
+#nearGender :checked+span{background:#84caff2b;box-shadow:inset 0 0 0 1px #91d5ffa6;color:white}
+#ntDraw #ntList .nt-tools{order:1;padding-top:var(--space-4);border-top:1px solid var(--d-line);gap:var(--space-2)}
+#ntDraw #ntList .nt-tools button{background:none;font-size:var(--text-label);min-height:var(--size-row);height:auto;color:var(--d-muted);padding:var(--space-6) 0;box-shadow:none;border:0;white-space:nowrap}
+#ntDraw #ntList .nt-tools #ntDemoToggle{color:var(--d-accent)}
+#ntDraw #ntList #ntGuide{color:var(--d-muted)}
+#ntDraw #ntList #ntRangeBox{gap:var(--space-6)}
+@media(max-width:355px){#ntDraw #ntList{padding-inline:var(--space-12)}#ntDraw #ntList #ntRangeBox{gap:var(--space-4)}#ntDraw #ntList #ntRangeBox:has([data-km="50"]:not([hidden])){grid-template-columns:repeat(3,1fr)}}
+:is(#panel,#deletePost,#messageMenu,#conversationMenu,#contentReport,#reportSheet) .sheet{
+ --ink:var(--d-ink);--muted:var(--d-muted);--line:var(--d-line);
+ width:calc(100% - var(--space-24));max-width:var(--size-shell);border-radius:var(--radius-sheet);margin:0 auto max(var(--space-12),env(safe-area-inset-bottom));padding:var(--space-16)
+}
+:is(#messageMenu,#conversationMenu) .conversation-option{background:none;color:var(--d-ink)}
+:is(#messageMenu,#conversationMenu) .conversation-option.cancel,:is(#panel,#deletePost,#reportSheet,#contentReport) :is(.action,.btn){color:var(--d-muted);background:var(--d-slot);min-height:var(--size-row)}
+:is(#panel,#reportSheet,#contentReport) .primary{color:var(--d-active);background:var(--d-bright);min-height:var(--size-row)}
+:is(#messageMenu,#conversationMenu,#deletePost) .sheet .danger{color:#ffb7ba}
+:is(#contentReport,#reportSheet) textarea.field{color:#1c344b;background:#f6fbff;margin-block:var(--space-12)}
+:is(#contentReport,#reportSheet) .field-label{color:var(--d-muted);margin-block:var(--space-8)}
+.d-reasons{display:flex;flex-wrap:wrap}
+.d-reasons label{flex-basis:28%}
+.post-menu[open]>button{border-radius:var(--radius-card);color:var(--d-ink)}
+#ntDraw #ntList .nt-tools button{display:inline-flex;justify-content:center;align-items:center;gap:var(--space-4)}
+#ntDraw .nt-tools button:before{content:"";width:var(--size-icon-sm);height:var(--size-icon-sm);background:currentColor;-webkit-mask:var(--d-symbol) center/contain no-repeat;mask:var(--d-symbol) center/contain no-repeat}
+#ntDraw #locate{--d-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M2 12Q12 -3 22 12Q12 27 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}
+#ntDraw #locate[aria-pressed=true]{--d-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='m3 3 18 18M4 8 1 12q7 10 14 6M9 5q7-2 14 7l-3 4M9 9a4 4 0 0 0 6 6'/%3E%3C/svg%3E")}
+#ntDraw #refreshFix{--d-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M20 10a8 8 0 1 0-.8 6M20 4v6h-6'/%3E%3C/svg%3E")}
+#ntDraw #ntDemoToggle{--d-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m10 8 6 4-6 4Z'/%3E%3C/svg%3E")}
+#ntPull,#ntDraw label,.d-choice label,.d-choice input,#nearOnline{-webkit-tap-highlight-color:transparent}
+:is(#panel,#reportSheet) .sheet>.btn{width:100%}
+:is(#reportSheet,#contentReport) .sheet>h3{margin-top:0}
+@media(max-height:610px){
+ #ntDraw #ntList{gap:var(--space-6)}
+ #ntDraw #ntList .nt-tools{position:sticky;bottom:0;background:#183851;border-radius:var(--radius-control)}
+ #ntDraw #ntList.demo .nt-tools{position:static}
+}

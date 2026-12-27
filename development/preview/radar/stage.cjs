@@ -27,7 +27,7 @@ edit('assets/index.html',[
  ['主动开启附近展示后，前台每 3 分钟尝试更新。','主动开启附近展示后，可自选提高定位精度，精确坐标仅在手机处理，取整至约 1 公里网格后发送到内测服务器计算距离和大致方位。前台每 3 分钟尝试更新。'],
  ['<div class="social-tabs"><button id="feedAll"',fs.readFileSync(path.join(__dirname,'discover.html'),'utf8')+'<div class="social-tabs"><button id="feedAll"'],
  [/<div class="mapwrap">[\s\S]*?(?=<div class="head nearby-list-head")/g,fs.readFileSync(path.join(__dirname,'radar.html'),'utf8')],
- ['<div class="head nearby-list-head"', '<div id="ntShade" hidden></div><div id="ntDraw"><button id="ntPull" aria-controls="ntList" aria-expanded="false"><span>范围 · 公里</span><small id="ntListCount"></small><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button><div id="ntList"><div class="head nearby-list-head"'],
+ ['<div class="head nearby-list-head"', '<div id="ntShade" hidden></div><div id="ntDraw"><button id="ntPull" aria-controls="ntList" aria-expanded="false"><svg class="d-radar" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 21 3"/></svg><span id="dTitle">附近筛选</span><small id="ntListCount"></small><svg class="d-x" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div id="ntList"><div class="head nearby-list-head"'],
  ['关闭位置不影响聊天。</div>','关闭位置不影响聊天。</div></div></div>'],
  ['灰圈是我的大致区域。头像标在对方约 1 公里网格中心，可放大查看周围道路。','上北下南，头像会错位避让，以资料卡的大致方位为准。同一网格不显示方向。'],
  ['<script src="leaflet.js"></script>','']

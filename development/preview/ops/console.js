@@ -58,8 +58,20 @@ form{display:grid;gap:var(--space-20,20px);max-width:375px;width:100%}form.card{
 @media(max-width:760px){.netgrid{grid-template-columns:1fr 1fr;gap:var(--space-10,10px)}.netplot{height:116px}}
 @media(max-width:1080px){.wrap{grid-template-columns:165px minmax(0,1fr)}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}aside{padding-inline:var(--space-10,10px)}.brand{font-size:var(--text-heading,20px)}}
 @media(max-width:760px){button,nav button{min-height:var(--size-touch,48px)}.wrap{display:block}aside{height:auto;padding:var(--space-10,10px) var(--space-12,12px) 0;display:grid;grid-template-columns:1fr auto;gap:var(--space-6,6px)}.brand{font-size:var(--text-section,18px);padding:0 var(--space-4,4px)}.logo{width:var(--size-mini,28px);height:var(--size-mini,28px);font-size:var(--text-title,24px);border-radius:var(--radius-control,12px)}.foot{display:none}nav{margin:0;display:flex;overflow:auto;grid-row:2;grid-column:1/-1;scrollbar-width:none;gap:var(--space-hair,1px)}nav button{font-size:var(--text-label,13px);padding:var(--space-10,10px) var(--space-12,12px);border-radius:var(--radius-sm,8px) var(--radius-sm,8px) 0 0}nav svg{display:none}aside>button{padding:var(--space-6,6px)}main{padding:var(--space-16,16px) var(--space-14,14px) 42px}.card{padding:var(--space-14,14px);border-radius:var(--radius-card,16px)}h1{font-size:var(--text-heading,20px)}header{gap:var(--space-6,6px);flex-wrap:wrap;margin-bottom:var(--space-16,16px)}.grid{grid-template-columns:1fr}.metrics,.grid,.split{gap:var(--space-10,10px);margin-bottom:var(--space-10,10px)}.value{font-size:var(--text-title,24px)}.mini{top:42px;right:10px;width:28%}.graph{min-height:0}.bar{margin-bottom:var(--space-12,12px)}td,th{padding:var(--space-12,12px) var(--space-8,8px)}header .controls{gap:var(--space-6,6px)}.row{gap:var(--space-6,6px)}.row small{overflow-wrap:anywhere}.card h2{font-size:var(--text-list,15px)}}
+.d-options{display:flex;flex-wrap:wrap;gap:var(--space-6,6px);background:linear-gradient(120deg,#254b69,#142f49);border-radius:var(--radius-card,16px);padding:var(--space-6,6px);max-width:100%}
+.d-options label{position:relative;margin:0;flex:1 0 auto}
+.d-options label input{position:absolute;inset:0;width:100%;height:100%;min-width:0;margin:0;opacity:0;cursor:pointer}
+.d-options label span{display:grid;place-items:center;color:#e6f3ff;background:#ffffff0d;min-height:var(--size-row,44px);border-radius:var(--radius-control,12px);font-size:var(--text-label,13px);padding:0 var(--space-10,10px)}
+.d-options :checked+span{background:#b5e4ff;color:#103954}
+.d-options :focus-visible+span{outline:2px solid #fff}
+@media(max-width:480px){.d-options{width:100%}.d-options label span{padding:0 var(--space-6,6px)}#filter label{flex-basis:26%}#bizKm label{flex-basis:40%}}
 `
 const logo='<div class="brand"><span class="logo">n</span>NearTalk</div>'
+// Fixed labels only. Both the embedded and standalone consoles share this control.
+const choices=(id,title,items,selected)=>'<div role="radiogroup" aria-label="'+title+'" class="d-options" id="'+id+'">'+items.map((label,i)=>{
+ const value=id==='filter'?i:label
+ return '<label><input type="radio" name="'+id+'" value="'+value+'" '+(value===selected?'checked':'')+'><span>'+label+(id==='filter'?'':' 公里')+'</span></label>'
+}).join('')+'</div>'
 const btn=(title,act,id='',cls='')=>'<button type="button" class="'+cls+'" data-act="'+act+'" data-key="'+id+'">'+title+'</button>'
 const tag=(text,cls='')=>'<span class="tag '+cls+'">'+text+'</span>'
 const row=(key,v)=>'<div class="row"><span>'+key+'</span><b>'+v+'</b></div>'
@@ -199,7 +211,7 @@ function mount(host,bridge,close,demo=false){
    '<div class="split">'+graph+box('服务器状态',live()+bandwidth(),jump(5,'详情'))+'</div><div class="grid">'+box('附近热聊·长清',rooms(),jump(3))+box('优先处理',list(cases.slice(0,3)),jump(4))+'</div>'+scope
   if(tab===1)return cards([['今日新增',fmt(d.joined),'不含历史迁入',spark('joined')],['有效会员',items.filter(m=>m.vip&&!m.suspended).length,'内测授权 · 非营收'],...retention.map((r,i)=>[i?'7 日留存':'次日留存',pct(r.rate),r.returned+' 返访 / '+r.base+' 已到观察日'])])+
    '<div class="spacer">'+graph+'</div>'+scope+'<p class="sub spacer">活跃按当天登录后前台同步的账号去重。留存分母为近 30 天新加入且完整度过观察日的成员，分子为其中当日活跃人数。</p>'+box('每日明细',table(['日期','新增','活跃','私聊','01厅','02厅','发布','评论'],[...trend].reverse().map(x=>[x.day,...['joined','active','dm','rose','lilac','posts','comments'].map(k=>fmt(x[k]))])),btn('导出 CSV','export'))
-  if(tab===2)return '<div class="spacer">'+box('内测成员 · '+data.members.length+(data.scale?' 人':' / '+(data.memberLimit||200)),'<div class="controls spacer"><input id="search" placeholder="昵称 / NT 号" value="'+esc(query)+'"><select id="filter">'+['全部','在线','会员','已暂停','时长用完'].map((n,i)=>'<option '+(i===filter?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div id="rows">'+members()+'</div>',btn('生成邀请码','invite','','primary'))+'</div>'+box('邀请记录',table(['编号','生成时间','失效时间','状态'],passes.map(p=>[p.id,date(p.issued),date(p.expires),p.revoked?'已撤销':p.used?'已使用':p.expires<=data.now?'已过期':btn('撤销','revoke',p.id)])))
+  if(tab===2)return '<div class="spacer">'+box('内测成员 · '+data.members.length+(data.scale?' 人':' / '+(data.memberLimit||200)),'<div class="controls spacer"><input id="search" placeholder="昵称 / NT 号" value="'+esc(query)+'">'+choices('filter','成员状态',['全部','在线','会员','已暂停','时长用完'],filter)+'</div><div id="rows">'+members()+'</div>',btn('生成邀请码','invite','','primary'))+'</div>'+box('邀请记录',table(['编号','生成时间','失效时间','状态'],passes.map(p=>[p.id,date(p.issued),date(p.expires),p.revoked?'已撤销':p.used?'已使用':p.expires<=data.now?'已过期':btn('撤销','revoke',p.id)])))
   if(tab===3)return cards([['今日私聊',fmt(d.dm),'按发送条数统计',spark('dm')],['今日群消息',fmt(d.rose+d.lilac),'两群合计'],['今日动态',fmt(d.posts),'含后续隐藏',spark('posts')],['今日评论',fmt(d.comments),'含后续隐藏',spark('comments')]])+
   '<div class="spacer">'+box('群消息趋势',chart(trend,[['rose','01厅'],['lilac','02厅']]),period)+'</div><div class="grid">'+box('群聊活跃度',rooms())+box('互动存量',row('可见动态',c.posts)+row('可见评论',c.comments)+row('点赞 / 关注',c.likes+' / '+c.follows)+row('拉黑关系',c.blocks))+'</div>'+scope
   if(tab===4)return '<div class="spacer">'+box('待办 · '+cases.length,list(cases),tag('先处理最早受理的案件','gray'))+'</div>'+box('管理员操作记录',table(['时间','操作','对象','编号'],events.map(e=>[date(e.ts),esc(verbs[e.op]||e.op),e.target?fmtId(e.target):'—',e.ref||'—'])))
@@ -263,7 +275,7 @@ function mount(host,bridge,close,demo=false){
  }
  const input=e=>{
   if(e.target.id==='search'){query=e.target.value;get('#rows').innerHTML=members()}
-  if(e.target.id==='filter'){filter=e.target.selectedIndex;get('#rows').innerHTML=members()}
+  if(e.target.name==='filter'){filter=Number(e.target.value);get('#rows').innerHTML=members()}
  }
  async function handle(b){
   const a=b.dataset.act,k=b.dataset.key,id=+k
@@ -298,11 +310,11 @@ function mount(host,bridge,close,demo=false){
    if(a==='merchant'){
     const field=(label,key,value,len)=>'<p><label>'+label+'<br><input style="width:100%;min-width:0" maxlength="'+len+'" id="'+key+'" value="'+esc(value)+'"></label></p>'
     return modal(id?'编辑商家':'新增商家',field('名称','bizName',m.title,30)+field('商圈或公开地址','bizPlace',m.place,60)+field('宣传语','bizPromo',m.promo,80)+
-     '<p><label>计划半径 <select id="bizKm">'+[1,3,5,10].map(n=>'<option value="'+n+'" '+(m.km===n?'selected':'')+'>'+n+' 公里</option>').join('')+'</select></label></p><p role="status" id="bizError"></p>'+btn('保存草稿','saveMerchant',id,'primary'))
+     '<p>计划半径</p>'+choices('bizKm','计划半径',[1,3,5,10],m.km||1)+'<p role="status" id="bizError"></p>'+btn('保存草稿','saveMerchant',id,'primary'))
    }
    const fields={id,revision:m.revision}
    if(a==='saveMerchant'){
-    Object.assign(fields,{title:get('#bizName').value.trim(),place:get('#bizPlace').value.trim(),promo:get('#bizPromo').value.trim(),km:Number(get('#bizKm').value)})
+    Object.assign(fields,{title:get('#bizName').value.trim(),place:get('#bizPlace').value.trim(),promo:get('#bizPromo').value.trim(),km:Number(get('#bizKm :checked').value)})
     if([fields.title,fields.place,fields.promo].some(t=>!t||/[<>]/.test(t))){get('#bizError').textContent='请填写所有内容，避免使用尖括号。';return}
    }
    await call(a,fields);return refresh()

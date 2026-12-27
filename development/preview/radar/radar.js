@@ -150,7 +150,9 @@ function ntRadarDraw(){
  $('ntGuide').hidden=!!ntDemo||!sharing||!(lowAccuracy||fixFailed)
  $('locate').hidden=!!ntDemo
  $('ntBio').disabled=!!ntDemo
- $('ntPull').querySelector('span').textContent=sharing?'范围 · 公里':'附近展示'
+ show('dTitle',sharing?'附近筛选':'附近展示')
+ show('dKm',radius+' km')
+ show('dState',$('nearOnline').checked?'已过滤暂时离线的人':'当前显示全部状态')
  const count=peers.filter(q=>q.online).length
  show('skyOptions',ntDemo?'模拟 · '+peers.length+' 人':!sharing?(data.cell?'停止待确认':'展示已关'):ntExpired?'连接中断':waiting?'定位中':count+' 人在线')
  show('skyScope',(ntX||ntY?'回到我':ntZoom>1?'查看全景':radius+' km 全景')+' · '+peers.length+' 人')
@@ -174,7 +176,7 @@ function ntRadarDraw(){
   !ntDemo&&ntExpired?['正在恢复连接','暂时收不到附近成员的信息','重试',()=>{if(!pending&&!requesting)void sync()}]:
   waiting?['等待大致位置','请检查定位开关和应用权限','重新定位',()=>{if(!locating)locateForSharing()}]:
   filtered?['这个范围还没有人','试试扩大范围或清除筛选','查看全部',()=>{
-   $('nearOnline').value=$('nearGender').value='all';ntRange(ntLimit());renderNearby(data);ntRadarDraw()
+   $('nearOnline').checked=false;dSelect('nearGender','all');ntRange(ntLimit());renderNearby(data);ntRadarDraw()
   }]:['附近暂时很安静','也可以逛逛大家的动态','去发现',()=>go('discover')]
  show('ntQuietTitle',title);show('ntHint',hint);show('ntTry',cta);$('ntTry').onclick=action
 }
@@ -268,7 +270,10 @@ function ntSheet(open){
  $('ntPull').setAttribute('aria-expanded',String(open))
  $('ntList').hidden=wide&&!open
  $('ntRadar').inert=wide&&open
- if(!open)$('ntList').scrollTop=0
+ if(!open){
+  $('ntList').scrollTop=0
+  if(wide&&$('ntDraw').contains(document.activeElement))$('skyOptions').focus({preventScroll:true})
+ }
  $('skyOptions').setAttribute('aria-expanded',String(open))
  if(wide&&open){ntDismiss();$('ntPull').focus({preventScroll:true})}
 }
@@ -321,9 +326,9 @@ ntExpand.onclick=()=>{
   ntRange(50);locateForSharing(true)
  },'同意并刷新')
 }
-$('ntList').prepend($('locate'),document.querySelector('.nt-tools'),ntExpand,$('ntScale'),$('ntGuide'),$('ntDemoToggle'),$('ntSizes'))
-document.querySelector('.nt-tools').prepend($('locate'))
-$('ntList').prepend($('ntScale'),$('nearFilters'))
+const tools=document.querySelector('.nt-tools')
+tools.append($('locate'),$('refreshFix'),$('ntDemoToggle'))
+$('ntList').prepend($('ntScale'),$('nearFilters'),$('ntGuide'),$('improveFix'),ntExpand,$('ntSizes'),tools)
 $('skyShop').onclick=()=>{if(ntDemo){ntPicked=-1;ntRadarDraw()}}
 $('skyBack').onclick=$('skyGrip').onclick=ntDismiss
 let ntDragStart

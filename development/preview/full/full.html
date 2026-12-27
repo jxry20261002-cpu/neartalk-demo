@@ -31,7 +31,7 @@
   <div class="pass-rule" id="bindRule" role="status">8–80 位，须含英文字母和数字</div>
   <label>确认密码<input type="password" autocomplete="new-password" class="field" id="ntPwd2" required></label>
   <label>年龄（默认隐藏）<input type="number" class="field" id="ntAge" min="18" max="110" required></label>
-  <label>性别<select class="field" id="ntGender"><option value="">保密</option><option>♂</option><option>♀</option></select></label>
+  <div class="field-label">性别</div><div class="d-choice " id="ntGender" role="radiogroup" aria-label="设置账号性别"><label><input type="radio" name="ntGender" value="" checked><span>保密</span></label><label><input type="radio" name="ntGender" value="♂"><span>男</span></label><label><input type="radio" name="ntGender" value="♀"><span>女</span></label></div>
   <label><input type="checkbox" id="ntAdult" required> 我已年满 18 岁并同意内测说明</label>
   <button class="primary">保存登录信息</button>
  </form>

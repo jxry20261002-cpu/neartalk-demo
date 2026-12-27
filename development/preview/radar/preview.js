@@ -25,7 +25,7 @@ function ntIllustratedFace(i){
 function ntPortrait(i){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ntIllustratedFace([0,1,2,3,4,5,7,6,9,8][i%10]))}
 function ntPreviewSize(n){
  if(!data||activeTab!=='near')return
- if(n&&!ntDemo)ntPriorView=[ntFilter,ntZoom,ntX,ntY,ntPhase,ntStart,ntPicked,$('nearOnline').value,$('nearGender').value]
+ if(n&&!ntDemo)ntPriorView=[ntFilter,ntZoom,ntX,ntY,ntPhase,ntStart,ntPicked,$('nearOnline').checked,dValue('nearGender')]
  ntDismiss();ntSheet(false);ntTouches.clear();ntLayoutKey=''
  if(n){
   const names='南星 梨子 阿川 可乐 星屿 小满 阿泽 夏禾 远山 月白 木木 叶子 方糖 小雨 北辰 梧桐 晨光 云朵 阿宁 桃子'.split(' ')
@@ -35,12 +35,12 @@ function ntPreviewSize(n){
    bio:['周末骑行，喜欢看日落','在找一起看展的搭子','一起散步，顺便拍照','咖啡和独立书店','想约一场羽毛球'][i%5]
   }))
   ntPhase=22;ntStart=0;ntPicked=null
-  $('nearOnline').value=$('nearGender').value='all'
+  $('nearOnline').checked=false;dSelect('nearGender','all')
   ntFilter=50;ntZoomTo(1)
  }else if(ntDemo){
   ntDemo=null
   const [radius,z,x,y,phase,start,picked,online,gender]=ntPriorView
-  $('nearOnline').value=online;$('nearGender').value=gender
+  $('nearOnline').checked=online;dSelect('nearGender',gender)
   ntFilter=radius;ntChange(z,x,y);ntPhase=phase;ntStart=start;ntPicked=picked;ntPriorView=null
  }
  $('ntDemoToggle').textContent=n?'退出模拟':'模拟预览'

@@ -8,7 +8,11 @@ function leave(){
  return true
 }
 const originalClose=window.closeFull,originalOpen=window.fullOpen
-window.closeFull=()=>leave()||originalClose()
+window.closeFull=()=>{
+ const shade=!host.hidden&&host.shadowRoot?.querySelector('.shade')
+ if(shade){shade.remove();return true}
+ return leave()||originalClose()
+}
 window.fullOpen=()=>!host.hidden||originalOpen()
 $('opsLaunch').onclick=()=>{
  if(!data?.me?.admin||!host.hidden)return
