@@ -8,13 +8,14 @@
 
 | 分支 | 最新提交 | 隔离开发验证 | 内测部署任务 |
 |---|---|---|---|
-| main | [`1aca2141`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/1aca2141d544951ccb8cac63e30e75e8f2dbc79b) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/52144055841) | 不适用 |
+| main | [`47394b6b`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/47394b6b155695cbb69e4dd04aa79c449c366670) | 此提交暂无记录 | 不适用 |
 | ntlab03 | [`7791729b`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/7791729b06ecfbf91b64b6af7a1d6de7df186b57) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/52143706749) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/52143706793) |
 
 ## main 最近变更
 
 | 提交日期 | 代码差异 | 涉及范围 |
 |---|---|---|
+| 2026-12-28 | [`47394b6b`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/47394b6b155695cbb69e4dd04aa79c449c366670) | 项目记忆 |
 | 2026-12-28 | [`1aca2141`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/1aca2141d544951ccb8cac63e30e75e8f2dbc79b) | 内测验收、项目记忆 |
 | 2026-12-28 | [`266054c7`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/266054c7eb0c697549efd211b4ff59f151aff412) | 交互测试、内测验收、完整客户端、雷达、项目记忆 |
 | 2026-12-27 | [`f450f823`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/f450f823270b44ab376315b8dfb7ef1d27f3f631) | 交互测试、内测验收、完整客户端、视觉验证、设计规范、运营界面、雷达、项目记忆 |
@@ -22,7 +23,6 @@
 | 2026-12-27 | [`f39814fb`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/f39814fbaae3a7869c8b29f96bb06128e47237a5) | 交互测试、内测验收、完整客户端、界面资源、设计规范、运营界面、雷达、项目记忆 |
 | 2026-12-27 | [`58e77a31`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/58e77a31594eca5782a3788e7cbf8f76c994175b) | 交互测试、内测验收、完整客户端、界面资源、设计规范、运营界面、雷达、项目记忆 |
 | 2026-12-27 | [`a85532f5`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/a85532f5c4c0a3879e8af87ef52404b1ef7ba648) | 内测验收、项目记忆 |
-| 2026-12-27 | [`b12cb2d9`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/b12cb2d91c56176f1b00dfae0084a4c5b1aa3d66) | 交互测试、内测验收、协作约定、完整客户端、开发验证、界面资源、设计规范、雷达、项目记忆 |
 
 ## ntlab03 最近变更
 
