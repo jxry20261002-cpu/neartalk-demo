@@ -1,6 +1,6 @@
 'use strict'
 const ws=require('ws'),https=require('node:https'),path=require('node:path')
-module.exports=({browser,assets,ca,errors,build=101})=>{
+module.exports=({browser,assets,ca,errors,build=102})=>{
  async function page(token,width,port=18443){
  const p=await browser.newPage({viewport:{width,height:780},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
@@ -13,7 +13,7 @@ module.exports=({browser,assets,ca,errors,build=101})=>{
  })
  let socket
  function listen(){
-  socket=new ws('wss://127.0.0.1:'+port+'/events',{ca,headers:{Authorization:'Bearer '+token,...(build>=101?{'X-NearTalk-Region':'1'}:{'X-NearTalk-Rooms':'2'})}})
+  socket=new ws('wss://127.0.0.1:'+port+'/events',{ca,headers:{Authorization:'Bearer '+token,...(build>=102?{'X-NearTalk-Region':'1'}:{'X-NearTalk-Rooms':'2'})}})
   socket.on('message',raw=>p.evaluate(e=>window.streamEvent?.(e),JSON.parse(raw)).catch(()=>{}))
   socket.on('error',()=>{})
  }
