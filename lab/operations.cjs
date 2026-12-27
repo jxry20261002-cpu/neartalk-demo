@@ -25,6 +25,7 @@ function cpu(){
  return {idle,total}
 }
 function create(db,core,sockets,issue){
+ const drafts=require("./merchant-drafts.cjs")(db)
  const all=(q,...args)=>db.prepare(q).all(...args)
  const one=(q,...args)=>db.prepare(q).get(...args)
  const run=(q,...args)=>db.prepare(q).run(...args)
@@ -147,7 +148,7 @@ function create(db,core,sockets,issue){
    rotation[m.build===92||m.build===93?'dual':m.build>0&&m.build<92?'legacy':'unknown']++
   }
   const updated=users.filter(m=>m.build===meta.code).length
-  return {now,start,version,meta:{code:meta.code,notes:meta.notes,size:meta.size,updated,rotation,prestage:!!meta.prestage},
+  return {merchantDrafts:drafts.list(),now,start,version,meta:{code:meta.code,notes:meta.notes,size:meta.size,updated,rotation,prestage:!!meta.prestage},
    members,groups,series,content,storage,slots,memberLimit,check,stats,alerts,cases,retention:[retention(1),retention(7)],
    passes:all('SELECT id,issued,expires,used,revoked FROM passes ORDER BY id DESC LIMIT 40'),
    events:all('SELECT ts,op,target,ref FROM events40 ORDER BY rowid DESC LIMIT 60')}
@@ -155,6 +156,7 @@ function create(db,core,sockets,issue){
  function action(x,web=false){
   const now=Date.now(),{action:op,kind,id}=x
   const audit=(op,t=0,ref=0)=>run('INSERT INTO events40 VALUES(?,1,?,?,?)',now,op,t,ref)
+  if(op==='saveMerchant'||op==='archiveMerchant')return drafts.change(x,audit)
   if(op==='snapshot')return snapshot()
   if(op==='bandwidth')return network.snapshot()
   if(op==='pair'&&!web){

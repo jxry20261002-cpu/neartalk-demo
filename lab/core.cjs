@@ -132,11 +132,11 @@ const displayName=m=>m?.nickname||m?.login||'已注销用户'
 function publicInfo(m,known,rev,budget){
  const jpeg=rev&&!known.has(m.id+':'+rev)&&(!budget||budget.remaining-->0)?get('SELECT jpeg FROM portraits WHERE id=?',m.id)?.jpeg:undefined
  return {id:m.id,number:'NT'+(100000+m.id),rev:rev??undefined,jpeg,name:displayName(m),age:m.visible?m.age:null,face:m.face,gender:m.gender,bio:m.bio}}
-function distance(a,b,build){
+function distance(a,b,build,extended){
  if(!a||!b)return null
  const d=Math.PI/180
  const km=12742*Math.asin(Math.min(1,Math.sqrt(Math.sin((a[0]-b[0])*d/2)**2+Math.cos(a[0]*d)*Math.cos(b[0]*d)*Math.sin((a[1]-b[1])*d/2)**2)))
- return nearby.band(km,build)
+ return nearby.band(km,build,extended)
 }
 const dateKey=n=>new Date(n+8*3600000).toISOString().slice(0,10)
 function quota(id,now,active){
@@ -561,7 +561,7 @@ function handle(x,id){
   WHERE m.id<>:viewer AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1)
   AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:viewer AND target=m.id) OR (target=:viewer AND owner=m.id)) ORDER BY m.id`,
   {viewer:id}).map(p=>{
-  const theirs=pos.get(p.id),range=distance(mine?.xy,theirs?.xy,x.build)
+  const theirs=pos.get(p.id),range=distance(mine?.xy,theirs?.xy,x.build,mine?.sky50&&theirs?.sky50)
   const sector=range&&x.build>=97&&mine.directionEnabled&&theirs.directionEnabled?nearby.sector(mine.xy,theirs.xy):undefined
   const area=range&&mine?.shareArea&&theirs?.shareArea&&x.areas===true&&!(x.build>=73)?theirs.xy:undefined
   const recent=p.mid==null?undefined:{id:p.mid,body:p.body,ts:p.ts,sender:p.sender,kind:p.kind}
@@ -573,7 +573,7 @@ function handle(x,id){
  const ownedBlocks=all('SELECT target FROM peer_blocks WHERE owner=?',id).map(b=>({id:b.target,name:displayName(member(b.target))}))
  const batch=selected?page(id,selected.id,Number.MAX_SAFE_INTEGER):{messages:[],hasMore:false,peerRead:0}
  const latestIncoming=get('SELECT d.id FROM direct d JOIN members m ON m.id=d.sender WHERE d.recipient=? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1) AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=m.id) OR (target=? AND owner=m.id)) AND '+visibleSQL+' ORDER BY d.id DESC LIMIT 1',id,id,id,id,id)?.id||0
- return {version:12,conversationMenuSupport:true,nicknameSupport:true,voiceSupport:true,deleteSupport:true,recallSupport:true,reviewSupport:true,imageReview:imageReviewMode,socialSupport:true,notificationSupport:true,radius:20,areaSupport:true,photoSupport:true,me:{...publicInfo(me,known,get("SELECT rev FROM portraits WHERE id=?",id)?.rev),bound:!!me.pw,admin:id===1,tags:JSON.parse(me.tags),name:x.nicknameAware===true?displayName(me):me.login,account:x.nicknameAware===true?me.login:undefined,age:me.age,visible:!!me.visible},peers,ownedBlocks,selected:selected?.id||null,...batch,ack,latestIncoming,quota:q,cell:mine?.xy,minutes:Math.ceil(((mine?.freshUntil||now)-now)/60000)}
+ return {version:12,conversationMenuSupport:true,nicknameSupport:true,voiceSupport:true,deleteSupport:true,recallSupport:true,reviewSupport:true,imageReview:imageReviewMode,socialSupport:true,notificationSupport:true,radius:20,skyRadius:x.build>=100?50:undefined,areaSupport:true,photoSupport:true,me:{...publicInfo(me,known,get("SELECT rev FROM portraits WHERE id=?",id)?.rev),bound:!!me.pw,admin:id===1,tags:JSON.parse(me.tags),name:x.nicknameAware===true?displayName(me):me.login,account:x.nicknameAware===true?me.login:undefined,age:me.age,visible:!!me.visible},peers,ownedBlocks,selected:selected?.id||null,...batch,ack,latestIncoming,quota:q,cell:mine?.xy,minutes:Math.ceil(((mine?.freshUntil||now)-now)/60000)}
 }
 // Preserve IDs, old invitations, valid bearer tokens and remaining daily allowance.
 db.exec(`CREATE TABLE IF NOT EXISTS full_clients(uid INTEGER PRIMARY KEY);
