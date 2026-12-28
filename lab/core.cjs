@@ -6,6 +6,9 @@ const c=require('node:crypto')
 const nearby=require('./nearby.cjs')
 const random=()=>c.randomBytes(16).toString('hex'),hash=v=>c.createHash('sha256').update(v).digest('hex')
 module.exports=function full(db,{notify,issue,pair,sockets,fail}){
+if(!db.prepare("SELECT name FROM sqlite_master WHERE name='nt105_origin'").get())throw Error('Requires verified migration or synthetic fixture')
+const origin=db.prepare('SELECT ceiling,caseCeiling FROM nt105_origin WHERE version=105').get()
+if(!origin||![origin.ceiling,origin.caseCeiling].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Missing migration bounds')
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;
 CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY,login TEXT UNIQUE,salt TEXT,pw BLOB,session TEXT,expires INTEGER,age INTEGER,visible INTEGER DEFAULT 1,face TEXT,gender TEXT,bio TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY,author INTEGER,body TEXT,ts INTEGER);
@@ -47,7 +50,9 @@ function statement(s){
  if(!statements.has(s))statements.set(s,db.prepare(s))
  return statements.get(s)
 }
-const run=(s,...a)=>statement(s).run(...a),get=(s,...a)=>statement(s).get(...a),all=(s,...a)=>statement(s).all(...a)
+// Query timings are driver internals. Exclude them before computing delta hashes.
+function rowData(row){if(row&&Object.hasOwn(row,'_metadata'))delete row._metadata;return row}
+const run=(s,...a)=>statement(s).run(...a),get=(s,...a)=>rowData(statement(s).get(...a)),all=(s,...a)=>statement(s).all(...a).map(rowData)
 if(!get('SELECT done FROM migration093 WHERE done=1')){
  db.exec(`BEGIN IMMEDIATE;
  INSERT INTO direct(id,sender,recipient,body,ts) SELECT id,author,3-author,body,ts FROM chat WHERE author IN (1,2);
@@ -97,9 +102,10 @@ function jpegBytes(value){
 const visibleSQL=' NOT EXISTS (SELECT 1 FROM chat_deleted h WHERE h.owner=? AND h.message_id=d.id) AND NOT EXISTS (SELECT 1 FROM chat_visibility c WHERE c.owner=? AND c.peer=CASE WHEN d.sender=c.owner THEN d.recipient ELSE d.sender END AND d.id<=c.through_id)'
 const peerVisible=visibleSQL.replaceAll('?',':viewer')
 const revision=(id,peer)=>get('SELECT revision FROM chat_visibility WHERE owner=? AND peer=?',id,peer)?.revision||0
+const vault=require('./private.cjs')(db,{origin,get,run,visibleSQL,jpegBytes,allowed:(a,b)=>!!member(b)&&!blocked(a,b)&&!suspended(b)})
 function page(id,peer,before){
  const rows=all("SELECT id,sender=? AS mine,CASE WHEN recalled>0 THEN '[消息已撤回]' ELSE body END AS body,ts,CASE WHEN recalled>0 THEN 'text' ELSE kind END AS kind,recalled,CASE WHEN sender=? THEN client_id ELSE NULL END AS clientId FROM direct d WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) AND id<? AND "+visibleSQL+" ORDER BY id DESC LIMIT ?",id,id,id,peer,peer,id,before,id,id,PAGE+1)
- return {messages:rows.slice(0,PAGE).reverse(),hasMore:rows.length>PAGE,chatRevision:revision(id,peer),peerRead:get('SELECT last FROM read_marks WHERE owner=? AND peer=?',peer,id)?.last||0}
+ return {messages:vault.page(rows.slice(0,PAGE).reverse()),hasMore:rows.length>PAGE,chatRevision:revision(id,peer),peerRead:get('SELECT last FROM read_marks WHERE owner=? AND peer=?',peer,id)?.last||0}
 }
 const pos=new Map(),seen=new Map(),last=new Map(),ticks=new Map()
 const reqMember=new Map(),authIP=new Map(),authName=new Map(),authGlobal=new Map()
@@ -332,6 +338,7 @@ function handle(x,id){
  if(suspended(id)&&op!=='logout'){pos.delete(id);seen.delete(id);ticks.delete(id);return 423}
  // Revoke any grid opt-in carried over from the previous client before answering legacy viewers.
  if(x.build>=73&&pos.has(id))pos.get(id).shareArea=false
+ if(op==='privateKeys')return vault.keys(id,x)
  if(op==='pulse'&&hasDelta(x)){
   const q=quota(id,now,true)
   markActive(id,now);clean()
@@ -414,15 +421,16 @@ function handle(x,id){
    markActive(id,now)
    return {history:true,target:target.id,...page(id,target.id,x.before)}
   }
+  if(x.messageId>origin.ceiling)return vault.media(id,x)
   if(!Number.isSafeInteger(x.messageId)||x.messageId<=0)return 400
   if(op==='voice'){
    const aud=get("SELECT v.audio FROM direct d JOIN direct_voice v ON v.message_id=d.id WHERE d.id=? AND d.kind='voice' AND d.recalled=0 AND ((d.sender=? AND d.recipient=?) OR (d.sender=? AND d.recipient=?)) AND "+visibleSQL,x.messageId,id,target.id,target.id,id,id,id)
-   return aud?{messageId:x.messageId,audio:Buffer.from(aud.audio).toString('base64')}:404
+   return aud?{legacy:true,messageId:x.messageId,audio:Buffer.from(aud.audio).toString('base64')}:404
   }
   const pic=get("SELECT m.jpeg FROM direct d JOIN direct_media m ON m.message_id=d.id WHERE d.id=? AND d.kind='image' AND d.recalled=0 AND ((d.sender=? AND d.recipient=?) OR (d.sender=? AND d.recipient=?)) AND "+visibleSQL,x.messageId,id,target.id,target.id,id,id,id)
   if(!pic)return 404
   markActive(id,now)
-  return {messageId:x.messageId,jpeg:Buffer.from(pic.jpeg).toString('base64')}
+  return {legacy:true,messageId:x.messageId,jpeg:Buffer.from(pic.jpeg).toString('base64')}
  }
  if(op==='pinChat'){
   if(suspended(target.id)||blocked(id,target.id))return 403
@@ -479,61 +487,39 @@ function handle(x,id){
   let evidence
   if(x.reportMid!=null){
    if(!Number.isSafeInteger(x.reportMid))return 400
+   if(x.reportMid<=origin.ceiling){
    evidence=get('SELECT d.id,d.kind,d.body,COALESCE(m.jpeg,v.audio) media FROM direct d LEFT JOIN direct_media m ON m.message_id=d.id LEFT JOIN direct_voice v ON v.message_id=d.id WHERE d.id=? AND d.sender=? AND d.recipient=? AND d.recalled=0 AND '+visibleSQL,x.reportMid,target.id,id,id,id)
+   }else evidence=vault.evidence(id,x)
    if(!evidence)return 404
   }
   db.exec('BEGIN IMMEDIATE')
   try{
    const rid=run('INSERT INTO moderation(author,target,reason,note,ts) VALUES(?,?,?,?,?)',id,target.id,x.reason,x.note,now).lastInsertRowid
-   if(evidence)run('INSERT INTO case_media VALUES(?,?,?,?,?)',rid,evidence.id,evidence.kind,evidence.body,evidence.media)
+   if(evidence)run('INSERT INTO case_media VALUES(?,?,?,?,?)',...require('./evidence.cjs').protect(rid,evidence))
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
  }
  if(op==='send'){
   if(suspended(target.id)||blocked(id,target.id))return 403
   if(typeof x.clientId!=='string'||! /^[a-f0-9]{32}$/.test(x.clientId))return 400
-  let body,jpg,audio,digest
-  if(x.kind==='text'){
-   if(typeof x.text!=='string'||!x.text.trim()||x.text.length>500)return 400
-   body=x.text.trim();if(review.rejectText(id,'chat',body,now))return 451;digest=hash('text:'+body)
-  }else if(x.kind==='image'){
-   jpg=jpegBytes(x.jpeg);if(!jpg)return 400
-   body='[图片]';digest=hash(jpg)
-  }else if(x.kind==='voice'){
-   if(typeof x.audio!=='string'||x.audio.length>135000||! /^[a-zA-Z0-9+/]+=*$/.test(x.audio))return 400
-   audio=Buffer.from(x.audio,'base64')
-   if(audio.length<100||audio.length>100000||audio.toString('base64')!==x.audio||audio.toString('ascii',4,8)!=='ftyp')return 400
-   body=require('./voice-preview.cjs')(audio);digest=hash(audio)
-  }else return 400
+  const packet=vault.check(id,x)
+  if(typeof packet==='number')return packet
+  const digest=x.commitment,body=x.kind==='voice'?'[语音]':x.kind==='image'?'[图片]':'[加密消息]'
   const prior=get('SELECT id,recipient,kind,content_hash FROM direct WHERE sender=? AND client_id=?',id,x.clientId)
   if(prior){
    if(prior.recipient!==target.id||prior.kind!==x.kind||prior.content_hash!==digest)return 409
    ack={id:prior.id,clientId:x.clientId}
   }else{
-   const rjob=get("SELECT id FROM review_jobs WHERE owner=? AND kind='chat' AND nonce=?",id,x.clientId)
-   if(rjob&&!jpg)return 409
-   if(jpg&&(manualImages||rjob)&&x.reviewAware!==true)return 426
-   if(rjob)return review.queue(id,'chat',target.id,x.clientId,'',jpg,now)
    if(!q.vip&&q.left<=0)return 402
    if(now-(last.get(id)||0)<400)return 429
-   if(audio){
-    const midnight=Math.floor((now+8*3600000)/86400000)*86400000-8*3600000
-    if(get("SELECT COUNT(*) AS n FROM direct WHERE sender=? AND kind='voice' AND ts>=?",id,midnight).n>=30)return 422
-    if((get('SELECT SUM(raw_bytes) AS n FROM direct_voice').n||0)+audio.length>64*1024*1024)return 507
-   }
-   if(jpg){
-    const midnight=Math.floor((now+8*3600000)/86400000)*86400000-8*3600000
-    if(get("SELECT COUNT(*) AS n FROM direct WHERE sender=? AND kind='image' AND ts>=?",id,midnight).n+get("SELECT COUNT(*) n FROM review_jobs WHERE owner=? AND kind='chat' AND status='pending' AND ts>=?",id,midnight).n>=20)return 422
-    if((get('SELECT SUM(raw_bytes) AS n FROM direct_media').n||0)+jpg.length>96*1024*1024)return 507
-    if(review.isBanned(jpg))return 451
-    if(manualImages){const result=review.queue(id,'chat',target.id,x.clientId,'',jpg,now);if(typeof result!=='number')last.set(id,now);return result}
-   }
+   const midnight=Math.floor((now+28800000)/86400000)*86400000-28800000
+   if(x.kind!=='text'&&get('SELECT count(*) n FROM direct WHERE sender=? AND kind=? AND ts>=?',id,x.kind,midnight).n>=(x.kind==='voice'?30:20))return 422
    db.exec('BEGIN IMMEDIATE')
    try{
-    const result=run('INSERT INTO direct(sender,recipient,body,ts,kind,client_id,content_hash) VALUES(?,?,?,?,?,?,?)',id,target.id,body,now,x.kind,x.clientId,digest)
+    const result=run('INSERT INTO direct(id,sender,recipient,body,ts,kind,client_id,content_hash) VALUES((SELECT last+1 FROM nt104_seq),?,?,?,?,?,?,?)',id,target.id,body,now,x.kind,x.clientId,digest)
     const mid=Number(result.lastInsertRowid)
-    if(jpg)run('INSERT INTO direct_media VALUES(?,?,?)',mid,jpg,jpg.length)
-    if(audio)run('INSERT INTO direct_voice VALUES(?,?,?)',mid,audio,audio.length)
+    run('UPDATE nt104_seq SET last=?',mid)
+    run('INSERT INTO nt104_boxes VALUES(?,?)',mid,packet)
     db.exec('COMMIT');last.set(id,now)
     ack={id:mid,clientId:x.clientId}
     notify({type:'message',msg:{id,peer:target.id,seq:mid}},target.id)
@@ -636,36 +622,53 @@ function fullAuth(x,addr){
 }
 // peer=0 retains the original room and cursor. Positive peers are legacy DMs.
 const roomPresence=new Map()
-const {cities,suggest}=require('./city-room.cjs')
-const changes=new Map()
+const cities=require('./cities.json'),{locate}=require('./locality.cjs')
+const changes=new Map(),grants=new Map()
 windows.push(changes)
-function selectedCity(uid){return get('SELECT code FROM city_room WHERE uid=?',uid)?.code||0}
-function cityInfo(code){return code?{code,name:cities[code]}:null}
+// A cursor has no authority. A restart revokes all temporary admissions.
+run('DELETE FROM city_room')
+function dropCity(id){
+ grants.delete(id);roomPresence.delete(id)
+ run('DELETE FROM city_room WHERE uid=?',id)
+ const socket=sockets.get(id)
+ if(socket)socket.city=0
+}
+function selectedCity(uid){
+ const g=grants.get(uid)
+ if(!g)return 0
+ const now=Date.now()
+ if(now<g.start||now>=g.end||!get('SELECT id FROM users WHERE id=? AND session=? AND expires>?',uid,g.session,now)||suspended(uid)){
+  dropCity(uid);return 0
+ }
+ return g.code
+}
+function cityInfo(code,id){return code?{code,name:cities[code],remaining:Math.max(0,grants.get(id).end-Date.now())}:null}
 function cursorFor(id,peer){
  if(peer< -1)return get('SELECT cursor FROM city_room WHERE uid=? AND code=?',id,-peer)?.cursor||0
  return get(peer===0?'SELECT seq FROM room_marks WHERE uid=?':'SELECT seq FROM lilac_state WHERE uid=?',id)?.seq||0
 }
-function changeCity(id,x){
- const code=x.code,prior=selectedCity(id)
- if(!Number.isSafeInteger(code)||code!==0&&!Object.hasOwn(cities,code))return 400
- if(prior===code)return {city:cityInfo(code)}
- if(x.previous!==prior)return 409
- if(code&&!take(changes,id,6,600000))return 429
- if(code){
-  // Existing conversations remain readable but are never replayed as new alerts.
+function changeCity(id,x,session){
+ const prior=selectedCity(id)
+ if(x.op==='cityLeave'){dropCity(id);notify({type:'refresh',reconcile:true},id);return {city:null}}
+ if(!take(changes,id,6,60000))return 429
+ const code=locate(x)
+ if(!code){dropCity(id);notify({type:'refresh',reconcile:true},id);return 409}
+ if(prior!==code){
+  dropCity(id)
   const last=get('SELECT MAX(seq) seq FROM msgs WHERE peer=?',-code).seq||0
-  run('INSERT INTO city_room VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET code=excluded.code,cursor=excluded.cursor',id,code,last)
- }else run('DELETE FROM city_room WHERE uid=?',id)
- roomPresence.delete(id)
+  run('INSERT INTO city_room VALUES(?,?,?)',id,code,last)
+ }
+ const start=Date.now()
+ grants.set(id,{code,session,start,end:start+300000-x.ageMs})
  const socket=sockets.get(id)
  if(socket?.regional)socket.city=code
  notify({type:'refresh',reconcile:true},id)
- return {city:cityInfo(code)}
+ return {city:cityInfo(code,id)}
 }
 function viewers(id,peer,now,allowed){
  const ids=[]
  for(const [uid,v] of roomPresence){
-  if(now-v.at>15000){roomPresence.delete(uid);continue}
+  if(now-v.at>15000||(v.peer< -1&&selectedCity(uid)!==-v.peer)){roomPresence.delete(uid);continue}
   if(peer===v.peer&&nowOnline(uid)&&(allowed?allowed.has(uid):visibleMember(id,uid)))ids.push(uid)
  }
  return ids
@@ -735,21 +738,30 @@ function syncPeers(x,id,session,out,now){
   if(match&&(previous.rows.get(peer.id)!==digest||peer.jpeg))changes.push(peer)
  }
  const thread=out.selected?c.hash('sha256',JSON.stringify([out.selected,out.chatRevision,out.messages])):null
+ const digests=new Map()
+ if(out.selected&&Array.isArray(out.messages)){
+  for(const m of out.messages)digests.set(m.id,c.hash('sha256',JSON.stringify(m)))
+ }
  if(match){
   if(thread&&previous.thread===thread){
    delete out.messages
    out.sameThread=true
+  }else if(x.reuse===1&&out.selected&&previous.selected===out.selected&&digests.size){
+   out.messages=out.messages.map(m=>previous.digests.get(m.id)===digests.get(m.id)?m.id:m)
   }
   out.base=previous.cursor
   out.removed=[...previous.rows.keys()].filter(k=>!rows.has(k))
   out.peers=changes
  }
  out.cursor=random()
- baselines.set(id,{session,rows,thread,cursor:out.cursor,until:now+120000})
+ baselines.set(id,{session,rows,thread,digests,selected:out.selected,cursor:out.cursor,until:now+120000})
  if(baselines.size>maxPeer)baselines.delete(baselines.keys().next().value)
 }
 function request(x,token,addr){
  if(!x||x.version!==12||typeof x.op!=='string')return 426
+ const previous=x.build===102
+ if(x.build!==105&&!previous&&x.op!=='inbox')return 426
+ if(previous&&['send','privateKeys','cityJoin','cityRoom','cityLeave','citySelect','cityList'].includes(x.op))return 426
  if(['login','register'].includes(x.op))return fullAuth(x,addr)
  const session=hash(token)
  const user=get('SELECT id FROM users WHERE session=? AND expires>?',session,Date.now())
@@ -772,6 +784,7 @@ function request(x,token,addr){
    run('UPDATE users SET session=NULL,expires=0,name=? WHERE id=?','closed:'+id,id)
    run("UPDATE members SET login=?,nickname='已注销用户',pw=NULL,salt=NULL,age=NULL,gender='',face='',visible=0,bio='',tags='[]',session=NULL WHERE id=?",'closed:'+id,id)
    run('INSERT INTO privileges(uid,suspended) VALUES(?,1) ON CONFLICT(uid) DO UPDATE SET suspended=1,until_ms=0',id)
+   vault.drop(id)
    run('DELETE FROM city_room WHERE uid=?',id)
    run('DELETE FROM portraits WHERE id=?',id)
    run('DELETE FROM follows WHERE owner=? OR target=?',id,id)
@@ -784,7 +797,7 @@ function request(x,token,addr){
    run("INSERT INTO events40 VALUES(?,?,'closed',?,0)",now,id,id)
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
-  sockets.get(id)?.terminate();baselines.delete(id);pos.delete(id);ticks.delete(id);seen.delete(id);roomPresence.delete(id)
+  grants.delete(id);sockets.get(id)?.terminate();baselines.delete(id);pos.delete(id);ticks.delete(id);seen.delete(id);roomPresence.delete(id)
   notify({type:'refresh',reconcile:true})
   return {closed:true,receipt:{opened:x.opened,closed:now}}
  }
@@ -801,10 +814,11 @@ function request(x,token,addr){
   if(member(id).pw)return 409
   bind(id,x,credentials(x));return {ok:true}
  }
- if(['cityList','citySelect','cityRoom'].includes(x.op)){
+ x={...x,regional:true}
+ if(['citySelect','cityList'].includes(x.op))return 409
+ if(['cityJoin','cityLeave','cityRoom'].includes(x.op)){
   if(!take(reqMember,id,90,60000))return 429
-  if(x.op==='cityList')return {cities,suggested:x.suggest===true?suggest(pos.get(id),Date.now()):null}
-  if(x.op==='citySelect')return changeCity(id,x)
+  if(x.op!=='cityRoom')return changeCity(id,x,session)
   const code=selectedCity(id)
   if(!code||x.city!==code||x.roomId!==1)return 409
   const result=room(id,{...x,campus:true},-code)
@@ -818,7 +832,7 @@ function request(x,token,addr){
  }else if(x.roomId===2)return 400
  if(x.roomId!==undefined&&x.roomId!==1&&x.roomId!==2)return 400
  const peer=x.roomId===2?-1:0
- if(x.op==='logout')baselines.delete(id)
+ if(x.op==='logout'){baselines.delete(id);dropCity(id)}
  if(x.op==='logout'||x.op==='pause'||x.op==='sync'&&!x.viewingRoom)roomPresence.delete(id)
  if(x.op==='manage'){
   if(!take(reqMember,id,90,60000))return 429
@@ -834,6 +848,15 @@ function request(x,token,addr){
   return room(id,x,peer)
  }
  const response=handle(x,id)
+ if(previous&&Array.isArray(response?.messages)){
+  response.messages=response.messages.map(m=>m.legacy||m.recalled?m:{id:m.id,ts:m.ts,mine:m.mine,kind:'text',body:'[加密消息，请升级后查看]'})
+ }
+ if(response?.me&&!previous){
+  response.private104=true
+  response.deviceKey=get('SELECT fp FROM nt104_keys WHERE uid=?',id)?.fp||null
+  const key=response.selected?get('SELECT pub,fp FROM nt104_keys WHERE uid=?',response.selected):null
+  response.peerKey=key&&x.knownPeer===key.fp?'same':key?.pub||null
+ }
  if(response?.me){
   const now=Date.now()
   if(x.build>=98)response.socialSignals=socialSignals(id)
@@ -859,8 +882,8 @@ function request(x,token,addr){
    return result
   }
   if(x.regional===true){
-   const code=selectedCity(id)
-   response.city=cityInfo(code)
+   const code=previous?0:selectedCity(id)
+   response.city=cityInfo(code,id)
    response.rooms=code?[snapshot(-code)]:[]
    response.roomUnread=response.rooms[0]?.unread||0
    response.roomPreview=response.rooms[0]?.preview||null
@@ -996,6 +1019,5 @@ function room(id,x,peer){
  }
  return {roomPhotos:hasRoomPhotos(x)&&!manualImages,photoSeq,messages,more,muted,quota:q,roomId:peer===-1?2:1,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
 }
-return {admin,seen,selectedCity,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review,unreadSnapshot}
+return {vault,admin,seen,selectedCity,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review,unreadSnapshot}
 }
-

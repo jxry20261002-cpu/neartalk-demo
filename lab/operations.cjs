@@ -91,7 +91,7 @@ function create(db,core,sockets,issue){
    ram:os.totalmem(),mem:memory(),rss:process.memoryUsage().rss,
    disk,uptime:Math.floor(process.uptime()),hostUptime:Math.floor(os.uptime()),node:process.version,traffic,
    db:one('PRAGMA page_count').page_count*one('PRAGMA page_size').page_size,
-   wal:(()=>{try{return fs.statSync('db/devices.sqlite-wal').size}catch{return 0}})()}
+   wal:(()=>{try{return fs.statSync(process.env.NT105_LOCAL==='synthetic'?'db/devices.sqlite-wal':'db/devices105.sqlite-wal').size}catch{return 0}})()}
  }
  function snapshot(){
   const now=Date.now(),today=day(now),start=one('SELECT ts FROM telemetry_start').ts
@@ -176,10 +176,11 @@ function create(db,core,sockets,issue){
   if(op==='details'){
    let d
    if(kind==='group')d=one("SELECT g.target,g.excerpt body,m.jpeg media,CASE WHEN m.jpeg IS NOT NULL THEN 'image' END kind FROM group_cases g LEFT JOIN room_media m ON m.seq=g.seq AND m.ts>? WHERE g.seq=? AND g.closed IS NULL",now-DAY,id)
-   if(kind==='member')d=one("SELECT m.target,m.note,e.kind,e.body,e.media FROM moderation m LEFT JOIN case_media e ON e.case_id=m.id WHERE m.id=? AND m.status='pending'",id)
+   if(kind==='member')d=one("SELECT m.target,m.note,e.mid,e.kind,e.body,e.media FROM moderation m LEFT JOIN case_media e ON e.case_id=m.id WHERE m.id=? AND m.status='pending'",id)
    if(kind==='social')d=one(`SELECT s.target,s.note,CASE WHEN s.kind='post' THEN p.body ELSE c.body END body,sm.jpeg media,'image' kind FROM social_reports s LEFT JOIN social_posts p ON s.kind='post' AND p.id=s.content_id LEFT JOIN social_media sm ON sm.post=p.id LEFT JOIN social_comments c ON s.kind='comment' AND c.id=s.content_id WHERE s.id=? AND s.status='pending'`,id)
    if(!d)return 404
    audit('details',d.target,id)
+   if(kind==='member'&&id>one('SELECT caseCeiling FROM nt105_origin WHERE version=105').caseCeiling)d=require('./evidence.cjs').open(id,d)
    if(d.media)d.media=Buffer.from(d.media).toString('base64')
    return d
   }

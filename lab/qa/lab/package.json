@@ -1,0 +1,14 @@
+{
+  "name": "neartalk-private-lab",
+  "version": "0.9.73",
+  "description": "",
+  "scripts": {
+    "test": "node unit.cjs && node boundary.cjs && node storage-test.cjs && node delta.cjs"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "openpgp": "6.3.3"
+  },
+  "private": true
+}
