@@ -39,7 +39,7 @@ function create(db,core,sockets,issue){
   run('DELETE FROM group_cases WHERE closed IS NOT NULL AND closed<?',now-30*DAY)
   run('DELETE FROM activity WHERE day<?',day(now-90*DAY))
   run('DELETE FROM passes WHERE expires<?',now-30*DAY)
-  run('DELETE FROM events40 WHERE ts<?',now-90*DAY)
+  core.security.maintain(now)
   require('./retention.cjs').trend(db,inspection.capacity(one).storage,now)
   maintenanceError=false
   for(const m of [vouchers,sessions])for(const [k,v] of m)if(v.until<=now)m.delete(k)
@@ -133,6 +133,8 @@ function create(db,core,sockets,issue){
   const check=monitor.report(now)
   const content=one(`SELECT ? posts,(SELECT count(*) FROM social_comments WHERE hidden=0) comments,(SELECT count(*) FROM social_likes) likes,(SELECT count(*) FROM follows) follows,(SELECT count(*) FROM peer_blocks) blocks`,posts)
   const stats=system(now),alerts=[]
+  if(core.security.failed())alerts.push('安全日志写入失败，请核查存储')
+  if(one("SELECT COUNT(*) n FROM security106 WHERE ts>? AND status IN (401,403,423,429)",now-600000).n>=10)alerts.push('近 10 分钟认证或访问拒绝已达 10 次')
   if(maintenanceError)alerts.push('定时清理失败，检查数据库和存储空间')
   for(const item of storage)if(item.used>=item.cap*.9)alerts.push(item.name+'已达 90%，请尽快处理')
   if(!check.ok)alerts.push('自动巡检中断，请检查服务及存储')
@@ -148,7 +150,7 @@ function create(db,core,sockets,issue){
    rotation[m.build===92||m.build===93?'dual':m.build>0&&m.build<92?'legacy':'unknown']++
   }
   const updated=users.filter(m=>m.build===meta.code).length
-  return {merchantDrafts:drafts.list(),now,start,version,meta:{code:meta.code,notes:meta.notes,size:meta.size,updated,rotation,prestage:!!meta.prestage},
+  return {images:all("SELECT id,kind,ts FROM review_jobs WHERE status='pending' AND kind IN ('avatar','post') ORDER BY id LIMIT 30"),merchantDrafts:drafts.list(),now,start,version,meta:{code:meta.code,notes:meta.notes,size:meta.size,updated,rotation,prestage:!!meta.prestage},
    members,groups,series,content,storage,slots,memberLimit,check,stats,alerts,cases,retention:[retention(1),retention(7)],
    passes:all('SELECT id,issued,expires,used,revoked FROM passes ORDER BY id DESC LIMIT 40'),
    events:all('SELECT ts,op,target,ref FROM events40 ORDER BY rowid DESC LIMIT 60')}
@@ -156,6 +158,16 @@ function create(db,core,sockets,issue){
  function action(x,web=false){
   const now=Date.now(),{action:op,kind,id}=x
   const audit=(op,t=0,ref=0)=>run('INSERT INTO events40 VALUES(?,1,?,?,?)',now,op,t,ref)
+  if(web&&!['snapshot','bandwidth','details','resolve','remove','imageView','imageAllow','imageReject'].includes(op))return 403
+  if(['imageView','imageAllow','imageReject'].includes(op)){
+   if(!Number.isSafeInteger(id)||id<1)return 400
+   const item=one("SELECT owner,body,jpeg,kind FROM review_jobs WHERE id=? AND kind IN ('avatar','post') AND status='pending' AND ts>=?",id,now-7*DAY)
+   if(!item)return 409
+   audit(op,item.owner,id)
+   if(op==='imageView')return {body:item.body,media:Buffer.from(item.jpeg).toString('base64')}
+   if(op==='imageAllow'&&item.kind==='post'&&one("SELECT count(*) n FROM social_posts WHERE author=? AND ts>=?",item.owner,now-(now+28800000)%DAY).n>=10)return 429
+   try{return core.review.decide(id,op==='imageAllow',now)}catch{return 409}
+  }
   if(op==='saveMerchant'||op==='archiveMerchant')return drafts.change(x,audit)
   if(op==='snapshot')return snapshot()
   if(op==='bandwidth')return network.snapshot()
@@ -209,6 +221,8 @@ function create(db,core,sockets,issue){
  }
  let failures=0,reset=0
  function portal(req,res){
+  let who=0,request={}
+  res.once('finish',()=>{if(req.method==='POST')core.security.record('console',who,request,res.statusCode)})
   const headers={'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; media-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
   function finish(status,value,type='application/json'){res.writeHead(status,{...headers,'Content-Type':type+'; charset=utf-8'});res.end(typeof value==='string'?value:JSON.stringify(value))}
   const host='127.0.0.1:'+req.socket.localPort
@@ -222,19 +236,21 @@ function create(db,core,sockets,issue){
   req.on('end',()=>{
    try{
     const x=JSON.parse(raw),now=Date.now()
-    const valid=v=>v&&v.until>now&&v.owner&&one('SELECT 1 FROM users WHERE id=1 AND session=? AND expires>?',v.owner,now)&&!core.suspended(1)
+    request=x||{}
+    const valid=v=>v&&v.until>now&&v.owner&&one('SELECT 1 FROM users WHERE id=1 AND session=? AND expires>?',v.owner,now)&&core.eligible(1)&&!core.suspended(1)
     if(x.action==='login'){
      if(now>=reset){failures=0;reset=now+60000}
      if(++failures>6)return finish(429,{})
      const key=digest(String(x.code)),entry=vouchers.get(key)
      if(!valid(entry))return finish(401,{})
-     vouchers.delete(key)
+     who=1;vouchers.delete(key)
      const auth=token()
      sessions.clear();sessions.set(digest(auth),{owner:entry.owner,until:now+1800000})
      return finish(200,{auth})
     }
     const key=digest(req.headers.authorization||'')
     if(!valid(sessions.get(key)))return finish(401,{})
+    who=1
     if(x.action==='logout'){sessions.delete(key);return finish(200,{ok:true})}
     const result=action(x,true)
     return typeof result==='number'?finish(result,{}):finish(200,result)

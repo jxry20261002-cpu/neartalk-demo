@@ -74,7 +74,11 @@ try{
 }catch(e){db.exec('ROLLBACK');throw e}
 
 const review=require('../server/review.cjs').createReview(db,'db/')
-const manualImages=false,imageReviewMode='off'
+for(const flag of ['NT_REVIEW_IMAGES','NT_REQUIRE_VERIFIED'])if(![undefined,'0','1'].includes(process.env[flag]))throw Error('Invalid policy flag')
+const manualImages=process.env.NT_REVIEW_IMAGES==='1',imageReviewMode=manualImages?'manual':'off'
+const security=require('./security.cjs')(db)
+const requireAdult=process.env.NT_REQUIRE_VERIFIED==='1'
+const eligible=id=>!requireAdult||!!get('SELECT 1 FROM eligibility106 WHERE uid=? AND verified=1 AND adult=1 AND expires>?',id,Date.now())
 const MAX_PHOTO=128*1024, PAGE=40
 function jpegBytes(value){
  if(typeof value!=='string'||value.length>Math.ceil(MAX_PHOTO/3)*4||!/^[/]9j[/][a-zA-Z0-9+/]+=*$/.test(value))return null
@@ -402,10 +406,15 @@ function handle(x,id){
   }
   run('UPDATE members SET visible=?,face=?,bio=?,tags=COALESCE(?,tags) WHERE id=?',x.visible?1:0,x.face,x.bio,tags,id)
  }
- if(op==='hide')pos.delete(id)
+ if(op==='hide'){
+  if(pos.has(id))security.record('app',id,x,200)
+  pos.delete(id)
+ }
  if(op==='loc'){
   if(!Array.isArray(x.cell)||x.cell.length!==2||!x.cell.every(Number.isInteger)||Math.abs(x.cell[0])>9000||Math.abs(x.cell[1])>18000)return 400
-  pos.set(id,nearby.position(x.build>=73?{...x,shareArea:false}:x,now))
+  const prev=pos.get(id),next=nearby.position(x.build>=73?{...x,shareArea:false}:x,now)
+  if(!prev||prev.freshUntil<=now||prev.sky50!==next.sky50)security.record('app',id,{op:'loc',policyRev:x.policyRev,sky50:next.sky50},200)
+  pos.set(id,next)
  }
  const target=Number.isInteger(x.target)&&x.target!==id?member(x.target):null
  if(['block','unblock','report','send','history','image','voice','recall','deleteMessage','clearChat','pinChat'].includes(op)&&!target)return 400
@@ -760,14 +769,16 @@ function syncPeers(x,id,session,out,now){
 function request(x,token,addr){
  if(!x||x.version!==12||typeof x.op!=='string')return 426
  const previous=x.build===102
- if(x.build!==105&&!previous&&x.op!=='inbox')return 426
+ if(x.build!==105&&x.build!==106&&!previous&&x.op!=='inbox')return 426
  if(previous&&['send','privateKeys','cityJoin','cityRoom','cityLeave','citySelect','cityList'].includes(x.op))return 426
+ if(requireAdult&&x.op==='register')return 403
  if(['login','register'].includes(x.op))return fullAuth(x,addr)
  const session=hash(token)
  const user=get('SELECT id FROM users WHERE session=? AND expires>?',session,Date.now())
  if(!user)return 401
  const id=user.id
  if(suspended(id)&&x.op!=='logout')return 423
+ if(requireAdult&&!['login','logout','exitRequest','confirmExit','hide','cityLeave','pause','reviewCancel','report','reportContent'].includes(x.op)&&!eligible(id))return 403
  if(!upgraded(id)){
   run('INSERT INTO full_clients VALUES(?)',id)
   run('UPDATE users SET expires=MAX(expires,?) WHERE id=?',Date.now()+7*86400000,id)
@@ -784,6 +795,7 @@ function request(x,token,addr){
    run('UPDATE users SET session=NULL,expires=0,name=? WHERE id=?','closed:'+id,id)
    run("UPDATE members SET login=?,nickname='已注销用户',pw=NULL,salt=NULL,age=NULL,gender='',face='',visible=0,bio='',tags='[]',session=NULL WHERE id=?",'closed:'+id,id)
    run('INSERT INTO privileges(uid,suspended) VALUES(?,1) ON CONFLICT(uid) DO UPDATE SET suspended=1,until_ms=0',id)
+   run('DELETE FROM eligibility106 WHERE uid=?',id)
    vault.drop(id)
    run('DELETE FROM city_room WHERE uid=?',id)
    run('DELETE FROM portraits WHERE id=?',id)
@@ -864,7 +876,7 @@ function request(x,token,addr){
   if(hasDelta(x))response.capabilities={idlePulse:true,roomPhotos:hasRoomPhotos(x)&&!manualImages}
   response.exit=ticket?.status||'none'
   if(ticket){response.exitOpened=ticket.opened;response.exitUpdated=ticket.updated}
-  const build=hasDelta(x)?x.build:x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
+  const build=hasDelta(x)?(x.build===105&&x.clientRev===106?106:x.build):x.build===74?74:x.build===73?73:x.build===72?72:x.campus===true?70:0
   run('INSERT INTO activity VALUES(?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET stamp=excluded.stamp,build=excluded.build WHERE stamp<excluded.stamp-60000 OR build<>excluded.build',id,dateKey(now),now,build)
   const allowed=new Set([id,...response.peers.map(p=>p.id)])
   function snapshot(peer){
@@ -1019,5 +1031,5 @@ function room(id,x,peer){
  }
  return {roomPhotos:hasRoomPhotos(x)&&!manualImages,photoSeq,messages,more,muted,quota:q,roomId:peer===-1?2:1,online:x.campus===true?viewers(id,peer,now).length:all('SELECT id FROM members').filter(u=>visibleMember(id,u.id)&&nowOnline(u.id)).length}
 }
-return {vault,admin,seen,selectedCity,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review,unreadSnapshot}
+return {security,eligible,manualImages,vault,admin,seen,selectedCity,roomPresence,pos,request,hydrate,blocked,suspended,upgraded,quota,member,review,unreadSnapshot}
 }

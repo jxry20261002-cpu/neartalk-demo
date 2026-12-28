@@ -74,6 +74,7 @@ function service(db){
   const destinations=target?(recipient?[[target,recipient]]:[]):sockets
   for(const [id,s] of destinations){
    if(id===skip)continue
+   if(!core.eligible(id)){s.terminate();continue}
    if(group&&Boolean(s.regional)!==cityEvent)continue
    if(cityEvent&&(s.city!==-event.msg.peer||s.expires<=Date.now()||core.selectedCity(id)!==s.city))continue
    if(event.msg?.peer===-1&&!s.campus)continue
@@ -100,7 +101,7 @@ function service(db){
    if(!user&&!allowVisitor(req)){
     socket.end('HTTP/1.1 429 Too Many Requests\r\nRetry-After: 10\r\nConnection: close\r\n\r\n');return
    }
-   if(req.url!=='/events'||!user||core.suspended(user.id)||req.headers.origin){
+   if(req.url!=='/events'||!user||!core.eligible(user.id)||core.suspended(user.id)||req.headers.origin){
     socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');return
    }
    hub.handleUpgrade(req,socket,head,s=>{
@@ -127,8 +128,8 @@ function service(db){
    })
   })
   const tick=setInterval(()=>{
-   for(const s of sockets.values()){
-    if(!s.alive||s.expires<=Date.now())s.terminate()
+   for(const [id,s] of sockets){
+    if(!core.eligible(id)||!s.alive||s.expires<=Date.now())s.terminate()
     else{s.alive=false;s.ping()}
    }
   },20000).unref()
@@ -173,6 +174,11 @@ function service(db){
   res.setHeader('Cache-Control','no-store')
   try{
    const member=sessionFor(req)
+   let actor=member?.id,entry
+   res.once('finish',()=>{
+    if(entry&&(['loc','hide'].includes(entry.op)&&res.statusCode===200))return
+    if(req.url==='/full')core.security.record('app',actor,entry,res.statusCode)
+   })
    // Local rollout probes must stay independent of the public request budget.
    const health=req.method==='GET'&&req.url==='/health'
    // Only disclose sampler freshness, never resource levels or incidents.
@@ -206,15 +212,18 @@ function service(db){
    const auth=req.headers.authorization||''
    const token=auth.startsWith('Bearer ')?auth.slice(7):''
    if(!d||typeof d!=='object'||Array.isArray(d))fail(400,'请求无效')
+   entry=d
+   if(d.op==='login'||d.op==='register')actor=0
    if(!member){
     const enroll=req.url==='/full'?['login','register'].includes(d.op):d.action==='pair'
     if(!enroll)fail(401,'请登录')
    }else await pace(d,token,res)
    if(res.destroyed)return
    if(req.url==='/full'){
-    if(d.op==='operations'&&(member?.id!==1||core.suspended(1)||d.version!==12))fail(403,'仅管理员')
+    if(d.op==='operations'&&(member?.id!==1||!core.eligible(1)||core.suspended(1)||d.version!==12))fail(403,'仅管理员')
     const value=d.op==='operations'?ops.action(d):core.request(d,token,req.socket.remoteAddress)
     if(typeof value==='number')return fail(value,'操作未完成')
+    if(value.session)actor=activeSession.get(hash(value.session),Date.now())?.id
     const raw=JSON.stringify(value,(k,v)=>k==='_metadata'?undefined:v)
     // Opt in by encoding, never compress login/registration or credential responses.
     if((d.op==='sync'||d.op==='loc'||d.op==='send')&&value.me||

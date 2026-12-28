@@ -3,7 +3,7 @@
   "version": "0.9.73",
   "description": "",
   "scripts": {
-    "test": "node unit.cjs && node boundary.cjs && node storage-test.cjs && node delta.cjs"
+    "test": "node unit.cjs && node boundary.cjs && node storage-test.cjs && node delta.cjs && node security106.cjs"
   },
   "keywords": [],
   "type": "commonjs",

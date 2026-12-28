@@ -59,10 +59,21 @@ async function run(){
  const db=require('../../storage.cjs')('db/devices105.sqlite')
  assert.equal(db.prepare('SELECT count(*) n FROM direct').get().n,3)
  assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok')
- db.close()
+ require('../lab/checkpoint.cjs')(db,'db/devices105.sqlite','db/cold-copy.sqlite')
+ const verify=require('../../tools/verify-recovery.cjs')
+ const src='db/cold-copy.sqlite',sum=hash(src)
+ const totals=verify(src,sum,true)
+ assert.equal(totals.legacy,3)
+ assert.equal(totals.recentFormatOver30d,0)
+ assert(Object.values(totals).every(Number.isSafeInteger))
+ console.log('PASS aggregate-only retention inventory, historical rows untouched')
+ assert(verify(src,sum));assert.throws(()=>verify(src,'0'.repeat(64)))
+ assert.equal(hash(src),sum)
+ console.log('PASS offline recovery copy, checksum, integrity, case binding and unchanged original')
  for(const key of ['database','cases']){
   const f='nt105/'+key+'.key'
   fs.renameSync(f,f+'.saved');fs.writeFileSync(f,random())
+  assert.throws(()=>verify(src,sum))
   await probe('new',false)
   fs.renameSync(f,f+'.wrong');fs.renameSync(f+'.saved',f)
  }
