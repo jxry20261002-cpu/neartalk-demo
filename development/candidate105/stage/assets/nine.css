@@ -674,7 +674,7 @@ body { background: var(--canvas); padding: 0; }
   font-size: var(--text-hero);
   box-shadow: 0 0 0 3px white, 0 4px 13px #17212915;
 }
-.identity-name, .my-stats, .my-edit-button, .quota-heading, .my-plan h3, #openMembership {
+.identity-name, .my-stats, .my-edit-button, .quota-heading, #openMembership {
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -713,51 +713,40 @@ body { background: var(--canvas); padding: 0; }
   background: white;
   box-shadow: 0 4px 14px #1b283206;
 }
-.my-benefits { overflow: hidden; background: #f7f9ff; color: #0c1b46; }
-.quota-banner {
-  position: relative;
-  overflow: hidden;
-  padding: var(--space-16) var(--space-20);
-  min-height: 143px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  background: linear-gradient(115deg,#e0f6ff,#c8e4ff 42%,#839fff);
+#myBenefits {
+  position: relative; isolation: isolate; overflow: hidden;
+  background: linear-gradient(112deg,#153f69,#1c5d99 53%,#2c81be);
+  color: white; padding: var(--space-16) var(--space-20);
+  box-shadow: inset 0 0 0 var(--space-hair) #ffffff1a, 0 var(--space-4) var(--space-12) #17446b12;
 }
-#me .quota-art { position: absolute; right: 0; top: 0; width: 50%; height: 100%; stroke: none; pointer-events: none; }
-#activeMembership { background: linear-gradient(110deg,#0a1544,#182e67); color: white; }
-#me #activeMembership .quota-art { width: 44%; }
-#activeMembership #vipExpiry { color: #d9e6ff; max-width: 60%; line-height: 1.4; }
-.quota-heading { font-size: var(--text-small); font-weight: 440; }
-#me .quota-heading svg { width: 17px; height: 17px; }
-#quotaState { font-weight: 440; font-size: var(--text-nav); }
+#me .quota-sky {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
+  stroke: none; fill: none; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg,transparent 20%,#0002 45%,#000 95%);
+  mask-image: linear-gradient(90deg,transparent 20%,#0002 45%,#000 95%);
+}
+.quota-banner:not([hidden]) { display: grid; gap: var(--space-8); }
+.quota-heading { font-size: var(--text-small); padding-right: 40%; min-height: var(--size-icon); line-height: 1.45; }
+#me .quota-heading svg { flex: none; width: var(--size-icon); height: var(--size-icon); color: #b5e7ff; }
+.quota-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-6); }
 .my-countdown {
-  display: block;
-  font: 480 var(--text-hero)/1.12 Arial,sans-serif;
-  letter-spacing: -1px;
-  font-variant-numeric: tabular-nums;
-  margin: var(--space-6) 0 var(--space-10);
+  font: 400 var(--text-display)/1.2 Arial,sans-serif;
+  letter-spacing: calc(-1 * var(--space-hair)); font-variant-numeric: tabular-nums;
 }
-#memberRemaining { font-size: clamp(var(--text-title),7.6vw,var(--text-display)); margin: var(--space-14) 0 var(--space-16); }
-.my-quota-track { width: 43%; height: 5px; border-radius: var(--radius-xs); background: #ffffffaa; }
-.my-quota-track span { display: block; width: var(--quota-percent,0%); height: 100%; border-radius: inherit; background: linear-gradient(90deg,#86ceff,#a1dbff); }
-.my-benefits p { font-size: var(--text-caption); margin: var(--space-8) 0 0; color: #354870; }
-.my-plan { display: flex; gap: var(--space-6); justify-content: space-between; align-items: center; padding: var(--space-12) var(--space-20); }
-.my-plan h3 { font-size: var(--text-list); margin: 0; color: #101c40; }
-#me .my-plan h3 svg { color: #96652a; fill: #efc788; stroke-width: 1.35; width: 18px; height: 18px; }
-.my-plan p { margin-top: var(--space-4); }
+#memberUnit { font-size: var(--text-section); margin-top: var(--space-6); }
+#memberPerk { font-size: var(--text-small); margin: var(--space-4) 0 0 var(--space-8); border-left: var(--space-hair) solid #b9e3ff9c; padding-left: var(--space-12); }
+.my-quota-track { width: 35%; height: var(--space-6); border-radius: var(--radius-pill); background: #ffffff40; margin-left: var(--space-10); }
+.my-quota-track span { display: block; width: var(--quota-percent,0%); height: 100%; border-radius: inherit; background: linear-gradient(90deg,#ccecff,#81d4ff); }
+#myBenefits p { font-size: var(--text-label); margin: 0; line-height: 1.4; color: #e5f4ff; }
 #openMembership {
-  min-height: var(--size-tool);
-  padding: 0 var(--space-16);
-  border: 0;
-  border-radius: var(--radius-sheet);
-  background: #112154;
-  color: white;
-  font-size: var(--text-label);
-  font-weight: 440;
-  flex: none;
+  position: absolute; inset: 0; width: 100%; height: 100%; justify-content: flex-end;
+  align-items: flex-start; gap: var(--space-2); padding: var(--space-16) var(--space-20);
+  color: white; border: 0; background: transparent; font: inherit; font-size: var(--text-label);
+  line-height: var(--size-icon); border-radius: inherit; cursor: pointer;
 }
-#openMembership span { font-size: var(--text-heading); }
+#me #openMembership svg { width: var(--size-icon-sm); height: var(--size-icon); color: inherit; }
+#openMembership:active { background: #10284022; }
+#openMembership:focus-visible { outline: var(--space-2) solid white; outline-offset: calc(-1 * var(--space-4)); }
 .my-plan-price { display: flex; align-items: baseline; gap: var(--space-6); }
 .membership-detail { padding: var(--space-20) var(--page-gutter); }
 .membership-plan { padding: var(--space-20); border-radius: var(--radius-panel); background: #e7edf2; color: #25323c; }
@@ -820,10 +809,9 @@ body { background: var(--canvas); padding: 0; }
   .my-identity { padding: var(--space-6) 0 var(--space-14); }
   .my-shortcuts { padding-inline: var(--space-14); margin-top: var(--space-12); }
   .my-shortcut, .my-shortcuts .settings-group > summary { min-height: var(--size-touch); }
-  .quota-banner { min-height: 131px; padding: var(--space-12) var(--space-16); }
-  .my-plan { padding: var(--space-10) var(--space-14); }
-  .my-plan p { font-size: var(--text-nav); }
-  #openMembership { padding-inline: var(--space-12); }
+  #myBenefits { padding-inline: var(--space-16); }
+  #openMembership { padding-inline: var(--space-16); }
+
 }
 #tagEditor { padding: var(--space-16) 0; border-bottom: 1px solid var(--line); }
 .tag-title,.tag-input { display:flex; justify-content:space-between; align-items:center; gap:var(--space-8); }

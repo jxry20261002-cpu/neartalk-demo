@@ -1111,7 +1111,7 @@ let expiryRequestedFor=0
 function clockDigits(value){return String(value).padStart(2,'0')}
 function memberTimeLabel(seconds){
  if(seconds<=0)return '待同步'
- if(seconds>86400)return Math.ceil(seconds/86400)+' 天'
+ if(seconds>86400)return String(Math.ceil(seconds/86400))
  return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(clockDigits).join(':')
 }
 function quotaNow(){return window.performance?.now()??Date.now()}
@@ -1151,19 +1151,19 @@ function updateQuotaUI(){
  show('myTier',expired?'待同步':q.vip?'内测会员':'免费用户')
  $('freeQuota').hidden=!!q.vip
  $('activeMembership').hidden=!q.vip
- show('vipStatus',expired?'会员到期，待确认':q.vip?'会员生效中':'月度会员')
- show('membershipOffer',expired?'正在核对剩余时长':q.vip?'有效期内不限时畅聊':'¥5.9 / 30 天 · 方案预览')
+ $('memberUnit').hidden=seconds<=86400
+ $('memberPerk').hidden=expired
  if(q.vip){
   show('memberRemaining',memberTimeLabel(seconds))
   const end=new Date(q.until).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
-  show('vipExpiry',end+' 到期（北京时间）')
+  show('vipExpiry',expired?'会员已到期，正在核对可用时长':end+' 到期（北京时间）')
  }else{
   const pct=Math.min(100,Math.ceil(left/36))
   $('myBenefits').style.setProperty('--quota-percent',pct+'%')
   $('quotaProgress').setAttribute('aria-valuenow',String(pct))
   show('freeRemaining',clockDigits(Math.floor(left/60))+':'+clockDigits(left%60))
   const stale=left>0&&elapsedQuotaSeconds()>=10
-  show('quotaState',waiting||stale?'待同步':!left?'已用完':active?'':'已暂停')
+  show('quotaState',waiting||stale?'剩余时长待同步':!left?'今日已用完 · 零点恢复，仍可收消息':active?'每天 60 分钟 · 零点恢复':'已暂停 · 零点恢复')
  }
  $('msg').disabled=$('send-chat').disabled=$('attachImage').disabled=$('holdVoice').disabled=!allowed
  window.ntChatState({allowed,waiting,left,q,active})

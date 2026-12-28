@@ -1,0 +1,74 @@
+html{--bar:calc(44px + env(safe-area-inset-top,0px));--nt-inset:var(--bar);--blue:#1a598e}
+html,body{font-family:-apple-system,BlinkMacSystemFont,Arial,"PingFang SC","Noto Sans CJK SC",sans-serif;font-synthesis:none}
+#shell button:not(#openMembership),#shell summary{pointer-events:none}
+#tools,#flow,#drawer{width:min(100%,var(--size-shell));margin:auto;color:#162f46;font-size:15px;line-height:1.55;letter-spacing:0}
+.sim button{font:inherit;color:inherit;cursor:pointer;border:0;margin:0;min-height:44px;padding:0 12px;background:transparent;display:flex;align-items:center;justify-content:center;gap:8px;-webkit-tap-highlight-color:transparent}
+.sim button:active{opacity:.8}
+.sim button:focus-visible{outline:2px solid #59b3f0;outline-offset:-2px}
+.sim svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;width:22px;height:22px;flex:none}
+#tools{position:fixed;top:0;inset-inline:0;height:var(--bar);padding:env(safe-area-inset-top,0px) 8px 0 20px;z-index:3100;display:flex;align-items:center;justify-content:space-between;background:#deedfa;font-size:13px;color:#224971}
+#tools i{display:inline-block;width:7px;height:7px;margin-right:7px;background:#2679ba;border-radius:100%}
+#tools button{font-size:13px;color:#10568b}
+#flow:not([hidden]){position:fixed;inset:var(--bar) 0 0;z-index:3000;display:flex;flex-direction:column;background:linear-gradient(#deedfa,#f4f8fc 255px);overflow:auto;overscroll-behavior:contain}
+.sim *{box-sizing:border-box}
+.sim h1,.sim h2,.sim h3,.sim p,.sim dl,.sim dd{margin:0;line-height:1.5;font-weight:400}
+.sim .heading{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;min-height:54px;text-align:center}
+.sim h1,.sim h2{font-size:18px;font-weight:500}
+.sim h3{font-size:15px;margin:22px 2px 10px}
+.sim .content{padding:8px 20px 20px;flex:auto}
+.sim .hero{border-radius:22px;background:linear-gradient(112deg,#153f69,#1c5d99 53%,#2c81be);color:white;padding:20px 22px;position:relative;overflow:hidden;isolation:isolate;box-shadow:0 6px 18px #153f6917}
+.sim .hero .quota-sky{position:absolute;inset:0;width:100%;height:100%;stroke:none;z-index:-1;mask-image:linear-gradient(90deg,transparent 25%,#000 98%)}
+.sim .hero .name{display:flex;align-items:center;gap:8px}
+.sim .name svg{color:#b2e5ff}
+.sim .hero p{font-size:13px;color:#ebf7ff}
+.sim .amount{font-size:38px;line-height:1.3;font-weight:500;letter-spacing:-1px;margin:9px 0 6px;font-variant-numeric:tabular-nums}
+.sim .amount span{font-size:20px;margin-right:3px}
+.sim .amount small{letter-spacing:0;font-size:14px;margin-left:8px;color:#d3ebff}
+.sim .panel{padding:6px 16px;background:white;border-radius:19px;box-shadow:0 1px 4px #315d8009}
+.sim .channel{width:100%;height:60px;padding:0;gap:12px;border-radius:0}
+.sim .channel+.channel{border-top:1px solid #eff3f8}
+.sim .badge{width:31px;height:31px;display:grid;place-items:center;background:#1786f7;color:white;font-size:19px;border-radius:10px}
+.sim .wx{background:#11b76b}
+.sim .channel i{width:20px;height:20px;border:1.5px solid #c6d1db;border-radius:50%;margin-left:auto;display:grid;place-items:center}
+.sim .channel[aria-pressed=true] i{background:#1968a6;border-color:#1968a6}
+.sim .channel[aria-pressed=true] i:after{content:'';width:8px;height:4px;border-left:2px solid white;border-bottom:2px solid white;transform:translateY(-1px) rotate(-45deg)}
+.sim .hint,.sim .sub,.sim details p{color:#566e83;font-size:13px;line-height:1.7}
+.sim .hint{margin:13px 2px 0;display:flex;gap:6px}
+.sim .hint svg{width:17px;height:17px;margin-top:2px}
+.sim details{margin-top:14px;padding:0 2px}
+.sim summary{cursor:pointer;color:#365671;font-size:14px;min-height:44px;display:flex;justify-content:space-between;align-items:center}
+.sim summary::after{content:'＋';font-size:19px}
+.sim details[open] summary::after{content:'−'}
+.sim .bar{position:sticky;bottom:0;background:#fff;padding:14px 20px max(16px,env(safe-area-inset-bottom));border-top:1px solid #eaf0f6}
+.sim .primary,.sim .secondary{border-radius:16px;min-height:50px;width:100%;font-size:16px;background:#184f7c;color:white}
+.sim .secondary{background:#eff5fb;color:#1a507c;margin-top:10px}
+.sim .bar .sub{margin:0 0 9px;text-align:center}
+#drawer{position:fixed;inset:auto 0 0;border:0;border-radius:26px 26px 0 0;padding:0 20px max(14px,env(safe-area-inset-bottom));max-width:100%;max-height:91dvh;background:#fff;overscroll-behavior:contain}
+#drawer::backdrop{background:#10273d70}
+#drawer .handle{height:24px;display:grid;place-items:center;touch-action:none}
+#drawer .handle:before{content:'';border-radius:4px;background:#d8e1e8;width:38px;height:4px}
+#drawer .close{position:absolute;top:13px;right:8px;width:44px;color:#607b90}
+#drawer .amount{text-align:center;margin:16px 0 2px}
+#drawer .sub{text-align:center}
+#drawer h2{text-align:center}
+.sim dl{margin:18px 0;font-size:14px}
+.sim dl div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0}
+.sim dt{flex:none;color:#64798a}
+.sim dd{text-align:right;font-variant-numeric:tabular-nums}
+.sim .plain{margin:4px auto 0;width:100%;color:#42607b}
+.sim .choices{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.sim .choices button{flex:auto;min-width:29%;font-size:14px;border-radius:14px;background:#f2f6fa;padding:0 8px}
+.sim .choices.results button{min-width:45%}
+.sim .choices button[aria-pressed=true]{color:white;background:#1c598c}
+.sim .result{text-align:center;padding:clamp(24px,7vh,66px) 0 12px}
+.sim .seal{width:74px;height:74px;margin:0 auto 20px;display:grid;place-items:center;background:linear-gradient(140deg,#398bbe,#124a7f);color:white;border-radius:50%;box-shadow:0 0 0 9px #fff6}
+.sim .failed{background:#aa572a}
+.sim .seal svg{width:38px;height:38px}
+.sim .result h2{font-size:23px;margin:0 0 6px}
+.sim .receipt dl{margin:6px 0}
+.sim .receipt dl div{padding:11px 0}
+.sim .receipt dl div+div{border-top:1px solid #edf1f5}
+@media (max-width:360px),(max-height:690px){
+ .sim .content{padding:4px 14px 14px}.sim .hero{padding:14px 16px}.sim .amount{font-size:32px;margin:5px 0}.sim .channel{height:52px}.sim h3{margin:15px 0 8px}.sim .bar{padding:10px 14px max(10px,env(safe-area-inset-bottom))}.sim .result{padding-top:15px}.sim .seal{width:56px;height:56px;margin-bottom:14px}.sim .receipt dl div{padding:8px 0}.sim dl{font-size:13px}
+}
+#shell #openMembership,.sim button,.sim summary{-webkit-tap-highlight-color:transparent}

@@ -481,16 +481,7 @@
 #myProfile #ntNumber{grid-column:2;align-self:start;color:#41525f;font-size:var(--text-label)}
 #myProfile #profileBio,#myProfile #myStats{grid-column:1/-1;padding-right:0;margin-top:var(--space-8);font-size:var(--text-small)}
 #myProfile #myStats b{font-size:var(--text-section)}
-#me .my-benefits,#me .my-shortcuts{background:white;color:var(--ink);box-shadow:0 0 0 1px var(--line);border-radius:var(--radius-panel)}
-#freeQuota,#activeMembership{
- background:linear-gradient(120deg,#16191f,#353c45);color:white
-}
-.my-benefits .quota-banner p,#quotaState{color:#e1e6ed}
-.my-quota-track{background:#ffffff40}
-.my-quota-track span{background:linear-gradient(90deg,#dceefc,#56b1ed)}
-#me .my-plan h3{color:var(--ink)}
-#me .my-plan h3 svg{fill:none;color:var(--mint)}
-#me #openMembership{background:white;color:var(--pine);padding-inline:var(--space-6)}
+#me .my-shortcuts{background:white;color:var(--ink);box-shadow:0 0 0 1px var(--line);border-radius:var(--radius-panel)}
 #me .my-shortcuts svg{color:var(--mint)}
 @media(max-width:370px){
  #ntRangeBox button[aria-pressed=false]:after{content:none}
@@ -595,7 +586,7 @@ body :where(b,strong,h1,h2,h3,h4,th) {font-weight:480}
 #thread .chat-message.incoming .bubble,#ntLog article:not(.self) > p {background:var(--control-surface);color:var(--ink)}
 #thread .chat-message.outgoing .bubble,#ntLog article.self > p,#ntLog .self .room-photo {background:#d6ebfc;color:var(--ink)}
 #chatComposer #send-chat,#ntSend,#postSend,#commentSend {background:var(--accent-surface);color:var(--accent-ink)}
-#me .my-shortcuts svg,#me .my-plan h3 svg {color:var(--icon-slate)}
+#me .my-shortcuts svg {color:var(--icon-slate)}
 #me #privacy[aria-pressed=true] .geo-switch {background:var(--accent-mark)}
 #me #myName {font-weight:480}
 
@@ -710,7 +701,6 @@ html{--safe-top:var(--nt-inset,env(safe-area-inset-top,0px))}
 #shell.chat-screen #skyArt{display:none}
 #shell:not(.nt-wide,.chat-screen){background:#f2f7fc}
 #shell:not(.nt-wide,.chat-screen) #skyArt{opacity:.54}
-#shell #myBenefits .quota-banner{background:linear-gradient(116deg,#24394e,#386b91)}
 #shell .nav button.active{color:var(--icon-active)}
 #ntRadar #ntContact #ntHello{background:var(--action)}
 #shell #openPost,#chatComposer #send-chat,#ntSend,#postSend,#commentSend{background:var(--accent-surface);color:var(--accent-ink)}
@@ -736,7 +726,7 @@ html[data-scrolled] #welcome:before,
 #ntRadar #skyShop,#ntRadar #ntTrial button,#ntRadar #ntHello{ -webkit-tap-highlight-color:transparent }
 #ntRadar #skyShop:active,#ntRadar #ntTrial button:active,#ntRadar #ntHello:active{opacity:.78}
 
-#shell .nav button:not(.active),#shell #chatComposer :is(#voiceBtn,#emojiBtn,.attach-btn),#shell #me .my-shortcuts svg,#shell #me .my-plan h3 svg,#shell #details,#shell #backChats{color:var(--icon-slate)}
+#shell .nav button:not(.active),#shell #chatComposer :is(#voiceBtn,#emojiBtn,.attach-btn),#shell #me .my-shortcuts svg,#shell #details,#shell #backChats{color:var(--icon-slate)}
 #shell .nav button.active svg{fill:#c5e8ff;stroke:var(--icon-active)}
 #shell #chatComposer button[aria-expanded=true],#shell #openPost svg,#shell #me .my-edit-button svg{color:var(--icon-active)}
 #mintStart canvas,#mintStart:before{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

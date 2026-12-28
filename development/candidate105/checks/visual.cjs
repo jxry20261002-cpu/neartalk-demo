@@ -91,6 +91,7 @@ module.exports=async({page,tokens,errors,db})=>{
  }
  if(process.env.NT_POLICY_ONLY==="1"){await p.close();return await require("./policy.cjs")({page,tokens,errors,out})}
  if(process.env.NT_PRIVATE_VISUAL==='1'){
+  await require('./membership.cjs')({page,tokens,out,errors})
   await p.waitForSelector('#ntRadar')
   await p.waitForFunction(()=>data?.me&&NTPrivate.ready()&&!requesting&&!pending)
   await tab('discover')
