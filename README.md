@@ -8,13 +8,14 @@
 
 | 分支 | 最新提交 | 隔离开发验证 | 内测部署任务 |
 |---|---|---|---|
-| main | [`7eedd8f4`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/7eedd8f405c2787c964596c05f45dcee8ad9d713) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/52197930655) | 不适用 |
+| main | [`989420ec`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/989420ecfeb7f7d7ee0746e75eee3409ab295c3d) | 此提交暂无记录 | 不适用 |
 | ntlab03 | [`cc9e21b5`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/cc9e21b56d7e8c66686a59fec09951afde37035b) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/52198079442) | [通过](https://github.com/jxry20261002-cpu/neartalk-demo/actions/runs/52198079454) |
 
 ## main 最近变更
 
 | 提交日期 | 代码差异 | 涉及范围 |
 |---|---|---|
+| 2026-12-28 | [`989420ec`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/989420ecfeb7f7d7ee0746e75eee3409ab295c3d) | 项目记忆 |
 | 2026-12-28 | [`7eedd8f4`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/7eedd8f405c2787c964596c05f45dcee8ad9d713) | 交互测试、内测验收、工具、开发验证、项目记忆 |
 | 2026-12-28 | [`37fd2598`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/37fd2598608cbf79cf0d517dcd3b02c616cfcaf3) | 内测验收、开发验证、项目记忆 |
 | 2026-12-28 | [`ebce46f0`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/ebce46f088dbf5ad28ba134a513ee4254d42f5f0) | 内测验收、开发验证 |
@@ -22,7 +23,6 @@
 | 2026-12-28 | [`fb34f38a`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/fb34f38a3532149e764f5c05dd17df2101a3c479) | 交互测试、内测验收、完整客户端、开发验证、界面资源、设计规范、雷达、项目记忆 |
 | 2026-12-28 | [`77f10320`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/77f10320ee9fe1b600543e46631a94e1ef0323c2) | 项目记忆 |
 | 2026-12-28 | [`47394b6b`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/47394b6b155695cbb69e4dd04aa79c449c366670) | 项目记忆 |
-| 2026-12-28 | [`1aca2141`](https://github.com/jxry20261002-cpu/neartalk-demo/commit/1aca2141d544951ccb8cac63e30e75e8f2dbc79b) | 内测验收、项目记忆 |
 
 ## ntlab03 最近变更
 
