@@ -31,7 +31,7 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 })()
 </script>
 <div id="welcome"><div class="wrap">
-<div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#ntLogo"/></svg>NearTalk</div><p class="meta">0.9.73　/　邀请制内测</p>
+<div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#ntLogo"/></svg>NearTalk</div><p class="meta">0.9.74　/　邀请制内测</p>
 <button type="button" id="welcomeUpdate" class="btn">检查内测更新</button><h1 id="title">欢迎回来</h1>
 <form id="access">
 <label class="field-label" for="account">用户名</label>
@@ -93,6 +93,8 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 <p>NearTalk 的个人信息处理者为【运营主体全称待确认】，联系地址和个人信息保护联系邮箱均待确认。更新日期、生效日期待确认。本稿用于内测前审阅，尚未生效。</p>
 <p>内测仅面向受邀的年满 18 周岁人士。若发现未成年人注册，请停止使用并告知邀请你的内测组织者。我们会核实，采取限制使用、删除相关信息等必要措施。</p>
 <h4>账号与个人资料</h4>
+<p>0.9.74 在手机上使用 Android 密钥库保护登录凭据。首次读取旧凭据时，先验证加密副本，再替换旧记录。设备密钥不可用时可能需要重新登录。</p>
+<p>配套服务记录登录结果、管理操作、协议版本声明和附近展示变化等安全事件，保留约 200 天。安全记录不包含密码、登录凭据、聊天正文、图片或具体坐标。此期限不适用于聊天内容。开启人工审核时，头像和含图动态须通过后才公开，未处理的待审图片最长保存约 7 天。</p>
 <p>为创建账号、验证登录和管理邀请，我们处理用户名、密码、一次性邀请码和你填写的年龄，分配账号编号，并保存密码校验值、登录凭据及邀请使用记录。不提供必要注册信息将无法注册。请勿向他人提供密码或邀请码。</p>
 <p>其他成员可以查看你的昵称、头像、公开资料和在线状态。年龄默认展示，可在注册时或编辑资料时关闭展示。性别可选保密。你可自行决定是否填写简介、兴趣等内容。隐藏年龄不会删除用于判断资格的年龄信息。</p>
 <p>为提供关注、屏蔽、消息同步和内测权益，我们记录关注和黑名单关系、会话与已读进度、权益有效期和使用量。关闭附近展示后，成员仍可能通过动态、历史会话等入口看到你的公开资料。</p>
@@ -253,7 +255,7 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
   <div class="my-shortcuts">
     <details class="settings-group" id="reviewCard"><summary><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6m-6 4h6m-6 4h4"/></svg><span>内容审核</span></summary><div class="settings"><span>审核记录</span><button class="btn" id="reviewRefresh">刷新</button></div><p class="meta" id="reviewMode">文字规则检测已开启 · 图片审核暂未启用</p><div id="reviewList" class="meta">暂无图片审核记录</div></details>
     <button type="button" class="my-shortcut" id="updateCheck">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 5v6h-6"/></svg><span>检查更新</span><span class="my-shortcut-status">0.9.73</span><span class="chevron" aria-hidden="true"></span>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 5v6h-6"/></svg><span>检查更新</span><span class="my-shortcut-status">0.9.74</span><span class="chevron" aria-hidden="true"></span>
     </button>
   </div>
 </div>
@@ -324,7 +326,7 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 <details id="loginAccount"  class="card settings-group"><summary>登录账号</summary><p id="ntAccount" class="meta"></p><div class="settings"><span>退出当前账号</span><button id="exit" class="btn">退出登录</button></div><div id="publishTools" hidden><p class="meta">仅本次内测管理员发布测试包</p><div class="line"><input class="field" id="publishCode" inputmode="numeric" maxlength="10" placeholder="发布授权码"><button class="btn" id="publishRelease">发布测试版</button></div></div></details>
 
 <details class="card settings-group" id="exitSection" hidden><summary>注销账号</summary><p>组织者核验后，由你确认是否注销。确认前可以撤销申请。</p><p id="exitReceipt" role="status" hidden></p><button class="btn" type="button" id="exitRequest" hidden>申请注销账号</button><button class="btn" id="exitCancel" hidden>撤销申请</button></details><details class="card settings-group policy-box" id="policy-settings"><summary>隐私政策与安全保护</summary>
-<div class="policy-body"><p class="policy-lead">0.9.73 · 邀请内测</p>
+<div class="policy-body"><p class="policy-lead">0.9.74 · 邀请内测</p>
 <p class="policy-key">核对安全码后，新私聊使用端到端加密。标有“历史”的旧消息、群聊和动态不在保护范围内。</p>
 <!-- policy:settings -->
 <details class="policy-part"><summary>私聊与安全码</summary>
@@ -371,6 +373,8 @@ header{height:auto;min-height:66px;padding-block:var(--space-10);gap:var(--space
 <p>NearTalk 的个人信息处理者为【运营主体全称待确认】，联系地址和个人信息保护联系邮箱均待确认。更新日期、生效日期待确认。本稿用于内测前审阅，尚未生效。</p>
 <p>内测仅面向受邀的年满 18 周岁人士。若发现未成年人注册，请停止使用并告知邀请你的内测组织者。我们会核实，采取限制使用、删除相关信息等必要措施。</p>
 <h4>账号与个人资料</h4>
+<p>0.9.74 在手机上使用 Android 密钥库保护登录凭据。首次读取旧凭据时，先验证加密副本，再替换旧记录。设备密钥不可用时可能需要重新登录。</p>
+<p>配套服务记录登录结果、管理操作、协议版本声明和附近展示变化等安全事件，保留约 200 天。安全记录不包含密码、登录凭据、聊天正文、图片或具体坐标。此期限不适用于聊天内容。开启人工审核时，头像和含图动态须通过后才公开，未处理的待审图片最长保存约 7 天。</p>
 <p>为创建账号、验证登录和管理邀请，我们处理用户名、密码、一次性邀请码和你填写的年龄，分配账号编号，并保存密码校验值、登录凭据及邀请使用记录。不提供必要注册信息将无法注册。请勿向他人提供密码或邀请码。</p>
 <p>其他成员可以查看你的昵称、头像、公开资料和在线状态。年龄默认展示，可在注册时或编辑资料时关闭展示。性别可选保密。你可自行决定是否填写简介、兴趣等内容。隐藏年龄不会删除用于判断资格的年龄信息。</p>
 <p>为提供关注、屏蔽、消息同步和内测权益，我们记录关注和黑名单关系、会话与已读进度、权益有效期和使用量。关闭附近展示后，成员仍可能通过动态、历史会话等入口看到你的公开资料。</p>

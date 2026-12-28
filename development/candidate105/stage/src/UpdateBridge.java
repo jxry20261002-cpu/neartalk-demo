@@ -20,7 +20,7 @@ public final class UpdateBridge {
  private final AtomicBoolean busy=new AtomicBoolean(false);
  private long pendingInstallCode=0;
  private volatile long lastAutoCheck=0;
- private String session(){return a.prefs.getString("session","");}
+ private String session(){String token=SessionVault.read(a.prefs);return token==null?"":token;}
  private HttpsURLConnection connect(String path,String token)throws Exception{
   HttpsURLConnection h=(HttpsURLConnection)new URL("https://"+Main.HOST+":18443"+path).openConnection();
   h.setSSLSocketFactory(a.factory);h.setInstanceFollowRedirects(false);h.setUseCaches(false);

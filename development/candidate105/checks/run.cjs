@@ -45,6 +45,7 @@ const errors=[]
  }
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',args:['--no-sandbox']})
  const page=require('./page.cjs')({browser,assets,ca,errors})
+ if(process.env.NT106_REVIEW==='1')return await require('./review106.cjs')({page,tokens,errors,db,ca})
  if(process.env.NT105_HISTORY==='1')return await require('./history.cjs')({page,tokens,errors,db,ca,assets,browser,meta})
  await require('./visual.cjs')({page,tokens,errors,db});await browser.close();browser=null
  await require('./reconnect.cjs')({ca,tokens})

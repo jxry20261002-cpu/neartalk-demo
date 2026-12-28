@@ -6,6 +6,8 @@ module.exports=async({page,tokens,out,errors})=>{
   await p.tap('.nav [data-id="me"]')
   await p.waitForSelector('#myBenefits')
   await p.evaluate(()=>document.fonts.ready)
+  await p.waitForFunction(()=>data?.quota&&!pending&&!requesting)
+  await p.evaluate(()=>{requesting=true})
   // Render a snapshot of each allowance in an isolated browser. No privileged RPC.
   for(const width of [320,359,360,361,390,430]){
    await p.setViewportSize({width,height:width===320?568:844})
@@ -22,13 +24,14 @@ module.exports=async({page,tokens,out,errors})=>{
      const row=card.querySelector('.quota-banner:not([hidden])')
      const facts={width:bounds.width,height:bounds.height,full:hit.width===bounds.width&&hit.height===bounds.height,
       overflow:row.scrollWidth>row.clientWidth+1,text:card.innerText,progress:$('quotaProgress').getAttribute('aria-valuenow')}
-     data.quota=orig
+     window.restoreTestQuota=()=>{data.quota=orig}
      return facts
     },mode)
     assert(state.full&&!state.overflow&&state.height>=48&&state.height<165,JSON.stringify({width,mode,state}))
     assert.match(state.text,({free:/42:36/,zero:/仍可收消息/,vip:/27/,last:/0[12]:[05][09]:[05][09]/,expired:/待同步/})[mode])
     if(mode==='free'||mode==='zero')assert.equal(state.progress,mode==='free'?'71':'0')
     if([320,390].includes(width))await p.locator('#myBenefits').screenshot({path:path.join(out,'benefits-'+mode+'-'+width+'.png')})
+    await p.evaluate(()=>{window.restoreTestQuota();delete window.restoreTestQuota})
    }
    await p.evaluate(()=>updateQuotaUI())
    await p.tap('#openMembership',{position:{x:20,y:56}})

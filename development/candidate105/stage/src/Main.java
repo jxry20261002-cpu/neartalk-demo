@@ -395,7 +395,7 @@ public class Main extends android.app.Activity {
    startForeground(STATUS,n);
    android.content.SharedPreferences p=getSharedPreferences("device",MODE_PRIVATE);
    if(i!=null&&"stop".equals(i.getAction()))p.edit().putBoolean("background",false).apply();
-   if(!allowed(this)||!p.contains("session")||!p.getBoolean("background",true)){
+   if(!allowed(this)||SessionVault.read(p)==null||!p.getBoolean("background",true)){
     stopSelf();return START_NOT_STICKY;
    }
    if(stream.client==null)try{initialize(this);}catch(GeneralSecurityException e){stopSelf();return START_NOT_STICKY;}
@@ -472,7 +472,7 @@ public class Main extends android.app.Activity {
   }
   void connect(){
    if((visible==null&&receiver==null)||socket!=null||client==null)return;
-   String session=context.getSharedPreferences("device",0).getString("session",null);
+   String session=SessionVault.read(context.getSharedPreferences("device",0));
    if(session==null)return;
    watch();
    if(offline)return;
@@ -487,7 +487,7 @@ public class Main extends android.app.Activity {
      }
      public void onTextMessage(WebSocket s,String msg){
       handler.post(()->{
-       if(s!=socket||!session.equals(context.getSharedPreferences("device",0).getString("session",null)))return;
+       if(s!=socket||!session.equals(SessionVault.read(context.getSharedPreferences("device",0))))return;
        failures=0;ready=true;lastFrame=android.os.SystemClock.elapsedRealtime();
        try{
         JSONObject event=new JSONObject(msg);
@@ -892,7 +892,7 @@ public class Main extends android.app.Activity {
   if(status!=0)prefs.edit().remove("sessionExit").apply();
   return status;
  }
- @JavascriptInterface public boolean paired(){return prefs.contains("session");}
+ @JavascriptInterface public boolean paired(){return SessionVault.read(prefs)!=null;}
  public class NoticeBridge {
   @JavascriptInterface public boolean enabled(){return backgroundEnabled();}
   @JavascriptInterface public boolean running(){return receiver!=null;}
@@ -913,10 +913,10 @@ public class Main extends android.app.Activity {
  private volatile int unlockedUid=0;
  // The local vault opens only after an authenticated response for this account.
  @JavascriptInterface public String privateRead(int uid,String key){
-  return uid>0 && uid==unlockedUid && prefs.contains("session") ? IdentityVault.access(this,uid,key,null):null;
+  return uid>0 && uid==unlockedUid && SessionVault.read(prefs)!=null ? IdentityVault.access(this,uid,key,null):null;
  }
  @JavascriptInterface public boolean privateSave(int uid,String key,String value){
-  return value!=null && uid>0 && uid==unlockedUid && prefs.contains("session") && "ok".equals(IdentityVault.access(this,uid,key,value));
+  return value!=null && uid>0 && uid==unlockedUid && SessionVault.read(prefs)!=null && "ok".equals(IdentityVault.access(this,uid,key,value));
  }
  @JavascriptInterface public void connectPair(int id,String unused,String body){submit(id,body);}
  void submit(int id,String body){
@@ -929,7 +929,7 @@ public class Main extends android.app.Activity {
     String op=request.getString("op");
     if(op.equals("send")&&(!request.has("box")||request.has("text")||request.has("jpeg")||request.has("audio"))){reply(id,"412",0);return;}
     boolean login=op.equals("login")||op.equals("register");
-    String token=prefs.getString("session",null);
+    String token=SessionVault.read(prefs);
     if(!login&&token==null){reply(id,"401",0);return;}
     conn=(HttpsURLConnection)new URL("https://"+HOST+":18443/full").openConnection();
     conn.setSSLSocketFactory(factory);conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(5500);conn.setReadTimeout(7500);
@@ -956,16 +956,15 @@ public class Main extends android.app.Activity {
       unlockedUid=0;
       String session=new JSONObject(result).getString("session");
       if(!session.matches("[a-f0-9]{64}"))throw new IOException();
+      if(!SessionVault.write(prefs,session))throw new IOException();
       DraftVault.clear(this);
-      prefs.edit().remove("sessionExit").putString("session",session).commit();
       runOnUiThread(()->{stream.stop();resetAlerts(this);if(visible==this)enable();});
       result="{\"ok\":true}";
      }
     }
-    if(!login&&(status==401||status==423||(op.equals("logout")||op.equals("confirmExit"))&&status==200)){
+    if(!login&&(status==401||status==423||(op.equals("logout")||op.equals("confirmExit"))&&status==200)&&SessionVault.clearCurrent(prefs,token,status)){
      if(status==200&&op.equals("confirmExit")&&unlockedUid>0)IdentityVault.clear(this,unlockedUid);
      unlockedUid=0;
-     prefs.edit().remove("session").putInt("sessionExit",status).commit();
      DraftVault.clear(this);
      runOnUiThread(()->{stream.stop();stopService(new Intent(this,ReceiverService.class));resetAlerts(this);});
     }

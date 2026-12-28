@@ -140,7 +140,7 @@ function rawRpc(op,args={},code=''){
   const id=++seq
   const timer=setTimeout(()=>{pending=null;no(504)},14000)
   pending={id,ok,no,timer}
-  try{NearLink.connectPair(id,code,JSON.stringify({version:12,reviewAware:true,nicknameAware:true,op,target:selected,read:!window.fullOpen?.()&&foreground&&!document.hidden&&$('messages').classList.contains('active')?selected:null,readThrough:foreground&&!document.hidden&&$('messages').classList.contains('active')?threads.get(selected)?.readThrough||0:0,...args,campus:true,regional:true,build:105,features:'delta1-room1',knownPeer:NTPrivate.known(args.target||selected),search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.(),known:op==='pulse'?[]:[...photos].map(([k,x])=>k+':'+x.rev)}))}catch{clearTimeout(timer);pending=null;no(503)}
+  try{NearLink.connectPair(id,code,JSON.stringify({version:12,reviewAware:true,nicknameAware:true,op,target:selected,read:!window.fullOpen?.()&&foreground&&!document.hidden&&$('messages').classList.contains('active')?selected:null,readThrough:foreground&&!document.hidden&&$('messages').classList.contains('active')?threads.get(selected)?.readThrough||0:0,...args,campus:true,regional:true,build:105,clientRev:106,policyRev:106,features:'delta1-room1',knownPeer:NTPrivate.known(args.target||selected),search:op==='sync'?$('chatSearch').value.trim().slice(0,32):undefined,roomPreview:true,viewingRoom:!!window.viewingRoom?.(),known:op==='pulse'?[]:[...photos].map(([k,x])=>k+':'+x.rev)}))}catch{clearTimeout(timer);pending=null;no(503)}
  })
 }
 let serverOffset=0

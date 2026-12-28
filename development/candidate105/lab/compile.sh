@@ -14,7 +14,7 @@ javac -proc:none --release 8 -encoding UTF-8 -classpath "$sdkjar:$NV_JAR" -d cla
 "$tools/d8" --release --min-api 26 --lib "$sdkjar" --output dex classes/app/neartalk/lab04/*.class "$NV_JAR"
 "$tools/aapt" package -f -M AndroidManifest.xml -S res -A assets -I "$sdkjar" -F raw.apk
 zip -qj raw.apk dex/*.dex
-"$tools/zipalign" -f 4 raw.apk "$Z/NearTalk-105-lab-unsigned.apk"
-"$tools/aapt" dump badging "$Z/NearTalk-105-lab-unsigned.apk" >info
+"$tools/zipalign" -f 4 raw.apk "$Z/NearTalk-106-lab-unsigned.apk"
+"$tools/aapt" dump badging "$Z/NearTalk-106-lab-unsigned.apk" >info
 head -1 info
-unzip -oq "$Z/NearTalk-105-lab-unsigned.apk" 'assets/*' -d "$Z/apk"
+unzip -oq "$Z/NearTalk-106-lab-unsigned.apk" 'assets/*' -d "$Z/apk"

@@ -1,3 +1,7 @@
+# 106 候选验证说明
+
+本目录保留原路径。stage 为 106，api 和 legacy 是历史夹具。配套服务分支 candidate/service-106 需独立检出，在其根目录用 bash lab/bundle.sh 和 bash lab/test.sh 进行隔离构建与测试。用 NT_SERVICE 指向这份检出，在客户端 development 运行 npm test。JDK 环境额外运行 python3 candidate105/checks/session106.py。手机和 105 接口兼容，新增审核验收要求配套服务，按 check.sh 的移动测试步骤准备临时 Z 目录后，以 NT106_REVIEW=1 NT_REVIEW_IMAGES=1 运行该目录的 lab/test.sh 并传入解包的 apk/assets。只允许使用合成数据及回环测试包。旧版 verify.sh 仅用于历史兼容验证。
+
 # 0.9.73 兼容候选
 
 本目录用于隔离验收。未连接生产数据库，未附带可分发的安装包。stage 为 Android 候选源文件，api 为服务端，legacy 为 102 迁移基线，checks 和 lab 为验证程序。使用 102 加密更新文件作下载夹具。当前分支不会切换手机更新，常规开发工作流在发现 compat102 时同时验证 105 客户端和 ntlab03 实际更新清单。

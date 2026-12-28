@@ -32,7 +32,7 @@ final class DraftVault {
  static synchronized void clear(Context c){store(c).edit().clear().apply();}
  static synchronized String access(Context c,String peer,String value){
   if(peer==null||!peer.matches("[dq][1-9][0-9]{0,5}|r[12]|r[1-9][0-9]{5}")||(value!=null&&value.length()>(peer.startsWith("q")?16384:4096)))return "";
-  String session=c.getSharedPreferences("device",0).getString("session",null);
+  String session=SessionVault.read(c.getSharedPreferences("device",0));
   if(session==null)return "";
   SharedPreferences p=store(c);
   if("".equals(value)){p.edit().remove(peer).apply();return "";}

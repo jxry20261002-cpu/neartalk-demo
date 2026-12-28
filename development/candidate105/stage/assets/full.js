@@ -825,7 +825,12 @@ function mount(host,bridge,close,demo=false){
   if(tab===2)return '<div class="spacer">'+box('内测成员 · '+data.members.length+(data.scale?' 人':' / '+(data.memberLimit||200)),'<div class="controls spacer"><input id="search" placeholder="昵称 / NT 号" value="'+esc(query)+'">'+choices('filter','成员状态',['全部','在线','会员','已暂停','时长用完'],filter)+'</div><div id="rows">'+members()+'</div>',btn('生成邀请码','invite','','primary'))+'</div>'+box('邀请记录',table(['编号','生成时间','失效时间','状态'],passes.map(p=>[p.id,date(p.issued),date(p.expires),p.revoked?'已撤销':p.used?'已使用':p.expires<=data.now?'已过期':btn('撤销','revoke',p.id)])))
   if(tab===3)return cards([['今日私聊',fmt(d.dm),'按发送条数统计',spark('dm')],['今日群消息',fmt(d.rose),'附近热聊'],['今日动态',fmt(d.posts),'含后续隐藏',spark('posts')],['今日评论',fmt(d.comments),'含后续隐藏',spark('comments')]])+
   '<div class="spacer">'+box('群消息趋势',chart(trend,[['rose','附近热聊']]),period)+'</div><div class="grid">'+box('群聊活跃度',rooms())+box('互动存量',row('可见动态',c.posts)+row('可见评论',c.comments)+row('点赞 / 关注',c.likes+' / '+c.follows)+row('拉黑关系',c.blocks))+'</div>'+scope
-  if(tab===4)return '<div class="spacer">'+box('待办 · '+cases.length,list(cases),tag('先处理最早受理的案件','gray'))+'</div>'+box('管理员操作记录',table(['时间','操作','对象','编号'],events.map(e=>[date(e.ts),esc(verbs[e.op]||e.op),e.target?fmtId(e.target):'—',e.ref||'—'])))
+  if(tab===4&&data.images?.length)return imageBox()+reviewList()
+  if(tab===4)return reviewList()
+  function imageBox(){
+   return '<div class="spacer">'+box('待审图片 · 本页 '+data.images.length,data.images.map(j=>row((j.kind==='avatar'?'头像':'动态')+' #'+j.id+'　'+date(j.ts),btn('查看图片','imageView',j.id))).join(''))+'</div>'
+  }
+  function reviewList(){return '<div class="spacer">'+box('待办 · '+cases.length,list(cases),tag('先处理最早受理的案件','gray'))+'</div>'+box('管理员操作记录',table(['时间','操作','对象','编号'],events.map(e=>[date(e.ts),esc(verbs[e.op]||e.op),e.target?fmtId(e.target):'—',e.ref||'—'])))}
   if(tab===7){
    if(!data.merchantDrafts)return box('商家草稿','当前服务尚未启用草稿管理。商业推广已关闭。')
    return box('商家草稿','<p>推广已关闭，资料仅运营人员可见。保存草稿不会投放。</p>'+btn('新增商家','merchant',0,'primary'))+
@@ -933,6 +938,18 @@ function mount(host,bridge,close,demo=false){
   if(a==='user'){
    const m=data.members.find(m=>m.id===id)
    return modal(esc(m.name)+' · '+fmtId(id),'<p>账号管理</p><div class="controls">'+[m.suspended?'resume':'suspend',m.vip?'free':'vip'].map(op=>btn(verbs[op],op,id)).join('')+'</div>'+['附近热聊'].map((n,i)=>'<p>'+n+'</p><div class="controls">'+btn(verbs.mute,'mute',id+'-'+(i+1))+btn(verbs.unmute,'unmute',id+'-'+(i+1))+'</div>').join(''))
+  }
+  if(!bridge&&['invite','revoke','approveExit','rejectExit','review','mute','unmute','suspend','resume','vip','free','saveMerchant','archiveMerchant'].includes(a))return modal('仅限管理员手机','<p>请在手机运营中心完成此操作。</p>')
+  if(a==='imageView'){
+   const d=await call(a,{id})
+   if(!/^[a-zA-Z0-9+/=]+$/.test(d.media))throw 409
+   return modal('待审图片 #'+id,'<p>'+esc(d.body)+'</p><img alt="待审图片" src="data:image/jpeg;base64,'+d.media+'"><div class="controls">'+btn('拒绝','imageReject',id)+btn('通过并展示','imageAllow',id,'primary')+'</div>')
+  }
+  if(a==='imageAllow'||a==='imageReject'){
+   const result=await call(a,{id})
+   await refresh()
+   if(result.status==='cancelled')modal('已取消','<p>内容已失效，未展示。</p>')
+   return
   }
   if(a==='details'){
    const [kind,num]=k.split('-')
