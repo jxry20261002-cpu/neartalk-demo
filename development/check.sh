@@ -3,7 +3,12 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
 service=$(realpath "${NT_SERVICE:-../service}")
-work=$(mktemp -d)
+live=$service
+if [[ -d "$live/compat102/lab" ]]; then
+  service="$live/compat102"
+  export NT_SERVICE="$service"
+fi
+work=$(mktemp -d /tmp/nt.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 export TMPDIR=$work
 export NODE_PATH="$service/lab/node_modules${NODE_PATH:+:$NODE_PATH}" NT_SQLITE_44=1
@@ -36,3 +41,24 @@ echo '::group::Design tokens and screenshots from packaged assets'
 node design/check.cjs
 bash design/render.sh "$assets"
 echo '::endgroup::'
+if [[ "$live" != "$service" ]]; then
+  echo '::group::105 packaged Android UI and real update manifest'
+  export Z="$work/mobile" NV_JAR="$work/android/nv.jar"
+  export NODE_PATH="$live/lab/qa/tools/node_modules:$live/lab/qa/lab/node_modules:$live/lab/node_modules:$PWD/node_modules"
+  export NT105_BOUNDARIES="$live/lab/qa/tools/node_modules/@lzxue/l7-tianditu-data"
+  export NT_VISUAL_DIR="$Z/visual"
+  mkdir -p "$Z"/{tmp,lab,visual}
+  cp -r candidate105/{stage,checks,policy} "$Z/"
+  cp candidate105/lab/{test,compile}.sh "$Z/lab/"
+  cp "$live/lab/qa/lab/node_modules/openpgp/dist/openpgp.min.js" "$Z/stage/assets/"
+  cmp "$Z/stage/assets/box.js" "$live/lab/qa/lab/box.js"
+  ln -s "$live" "$Z/api"
+  ln -s "$service" "$Z/legacy"
+  ln -s "$live/lab/qa/lab/fixtures" "$Z/lab/fixtures"
+  cp "$live/lab/release.cjs" "$Z/server105.cjs"
+  bash "$Z/lab/compile.sh"
+  if [[ -n ${NT_102_ASSETS:-} ]]; then NT105_HISTORY=1 bash "$Z/lab/test.sh" "$Z/apk/assets"; fi
+  NT_POLICY_ONLY=1 bash "$Z/lab/test.sh" "$Z/apk/assets"
+  bash "$Z/lab/test.sh" "$Z/apk/assets"
+  echo '::endgroup::'
+fi

@@ -249,7 +249,10 @@ module.exports=async({page,tokens,errors,db})=>{
   rpc=async(...args)=>{
    if(args[0]==='cityList'){
     rpc=send
+    // Delay the response, keeping the original dispatch inside the idle window.
+    const reply=await send(...args)
     await new Promise(resolve=>window.releaseCities=resolve)
+    return reply
    }
    return send(...args)
   }

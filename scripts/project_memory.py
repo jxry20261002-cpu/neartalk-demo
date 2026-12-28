@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 REPO = 'jxry20261002-cpu/neartalk-demo'
 URL = 'https://github.com/' + REPO
-MANIFEST = 'development/preview/full/AndroidManifest.xml'
+MANIFEST = 'development/candidate105/stage/AndroidManifest.xml'
 ANDROID = '{http://schemas.android.com/apk/res/android}'
 MODULES = [
     ('development/preview/radar/', '雷达'),
