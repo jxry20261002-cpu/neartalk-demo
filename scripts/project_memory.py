@@ -6,9 +6,10 @@ import xml.etree.ElementTree as ET
 
 REPO = 'jxry20261002-cpu/neartalk-demo'
 URL = 'https://github.com/' + REPO
-MANIFEST = 'development/candidate105/stage/AndroidManifest.xml'
+MANIFEST = 'development/candidate111/stage/AndroidManifest.xml'
 ANDROID = '{http://schemas.android.com/apk/res/android}'
 MODULES = [
+    ('development/candidate111/', '国内版 0.9.78'),
     ('development/preview/radar/', '雷达'),
     ('development/preview/multi/', '升级组件'),
     ('development/preview/ops/', '运营界面'),
@@ -46,7 +47,7 @@ def version(xml, metadata):
             and type(lab) is int and lab > 0):
         raise ValueError('Invalid public version metadata')
     state = '一致' if int(code) == lab else '不一致，需核对两端发布进度'
-    return f'客户端 **{name}**（{code}），包名 `{package}`。内测更新清单版本码 **{lab}**。两端版本码{state}。'
+    return f'客户端 **{name}**（{code}），包名 `{package}`。内测发布记录版本码 **{lab}**。两端版本码{state}。'
 
 
 def evidence(workflow, branch, sha):
@@ -77,7 +78,13 @@ def rows(head):
 
 def render():
     main, lab = git('rev-parse', 'HEAD'), git('rev-parse', 'refs/remotes/origin/ntlab03')
-    info = version(git('show', main + ':' + MANIFEST), git('show', lab + ':lab/large.json'))
+    published = git('show', lab + ':lab/published.json')
+    cached = git('show', lab + ':lab/large.json')
+    info = version(git('show', main + ':' + MANIFEST), published)
+    if json.loads(cached) != json.loads(published):
+        info += ' **仓库密文配套清单与发布记录不同，巡检不能通过，禁止部署。**'
+    else:
+        info += ' 仓库密文配套清单与发布记录一致，实际文件以自动巡检为准。'
     out = ['# NearTalk · 开发进度', '',
            f'[项目记忆]({URL}/blob/main/PROJECT_MEMORY.md) · [版本验收]({URL}/blob/main/development/LAUNCH_CHECKLIST.md) · [刷新记录]({URL}/actions/workflows/project-memory.yml)', '',
            info, '', '以下结果只对应表中提交。部署成功不能证明手机已安装或真机已验收。', '',

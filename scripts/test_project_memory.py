@@ -14,6 +14,16 @@ class MemoryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 memory.version(self.xml, bad)
 
+    @patch('project_memory.rows', return_value=[])
+    @patch('project_memory.evidence', return_value='fixture')
+    @patch('project_memory.git')
+    def test_release_and_cached_package_are_distinct(self, git, evidence, rows):
+        for cached, warning in [('{"code":87}', True), ('{"code":88}', False)]:
+            git.side_effect = ['a'*40, 'b'*40, '{"code":88}', cached, self.xml]
+            report = memory.render()
+            self.assertIn('版本码一致', report)
+            self.assertEqual('禁止部署' in report, warning)
+
     @patch('project_memory.api')
     def test_evidence(self, api):
         run = dict(head_sha='abc', head_branch='ntlab03', id=42, event='push', conclusion='success')
