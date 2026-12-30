@@ -1,5 +1,9 @@
 # NearTalk
 
+国内邀请内测 0.9.78（111）的服务源码在 lab，构建入口为 lab/bundle.sh。详见[巡检清单](.github/inspection/README.md)和[项目记忆](https://github.com/jxry20261002-cpu/neartalk-demo/blob/main/PROJECT_MEMORY.md)。
+
+## 历史资料 · 0.9.24
+
 面向中国大陆及新加坡的成年人附近社交应用。当前仅为约定人员内测，非正式上线。使用 Android WebView + Java 原生桥接与 Node.js 24 / SQLite 后端。
 
 **交接基线：0.9.24，versionCode 36。** 已完成 APK 签名、逻辑与接口测试及 OTA 文件；是否已经发布到用户实际服务器，以真实服务器及手机版本为准。0.9.25 UI 仅有已确认设计图，未实现。

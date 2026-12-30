@@ -19,7 +19,7 @@ function issue(db,admin){
 function fail(status,error){throw Object.assign(Error(error),{status})}
 const tls={key:fs.readFileSync('key.pem'),cert:fs.readFileSync('cert.pem'),minVersion:"TLSv1.2",handshakeTimeout:8000,requestTimeout:9000,headersTimeout:6000,connectionsCheckingInterval:2000,maxHeaderSize:8192}
 const large=require('./large.cjs')
-function service(db){
+function service(db,dbfile){
  const updates=require('./update.cjs')(require('./update.json'),db)
  const last=new Map(),attempts=new Map()
  // Mobile networks can change addresses or share an egress. Authenticate sessions
@@ -41,9 +41,10 @@ function service(db){
   visitors.set(addr,count+1);totalVisitors++
   return true
  }
- let second=0,count=0,nextRead=0
+ let nextRead=0
+ const gate=require('./admission.cjs')()
  const waiting=new Set()
- async function pace(d,token,res){
+ async function pace(d,token,res,uid,size){
   if(d.action==='read' && token.length===64){
    const digest=hash(token)
    if(db.prepare('SELECT 1 FROM users WHERE session=? AND expires>?').get(digest,Date.now())){
@@ -58,32 +59,31 @@ function service(db){
     }
    }
   }
-  const s=Math.floor(Date.now()/1000)
-  if(second!==s){second=s;count=0}
-  if(++count>100){res.setHeader('Retry-After','1');fail(429,'请稍后重试')}
+  if(!await gate.permit(uid,res,size,d.op)){res.setHeader('Retry-After','1');fail(429,'请稍后重试')}
+
  }
  const sockets=new Map()
- const core=require('./core.cjs')(db,{notify,issue,pair,sockets,fail})
+ let reader
+ const proxy={read:id=>reader.read(id),consume:r=>reader.consume(r)}
+ const core=require('./core.cjs')(db,{notify,issue,pair,sockets,fail,reader:proxy})
+ reader=require("./reader.cjs").pool(db,dbfile)
  const ops=require('./operations.cjs')(db,core,sockets,issue)
  const hub=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false})
  function notify(event,target=0,skip=0){
-  const group=event.msg?.peer<=0,cityEvent=event.msg?.peer< -1
-  const raw=JSON.stringify(cityEvent?{type:'message',msg:{regional:true,peer:0,id:event.msg.id,seq:event.msg.seq,time:event.msg.time}}:event)
+  if(event.msg?.peer<=0)return
+  const raw=JSON.stringify(event)
   // Direct messages and private refreshes must not scan every connected socket.
   const recipient=target?sockets.get(target):null
   const destinations=target?(recipient?[[target,recipient]]:[]):sockets
   for(const [id,s] of destinations){
    if(id===skip)continue
-   if(group&&Boolean(s.regional)!==cityEvent)continue
-   if(cityEvent&&(s.city!==-event.msg.peer||s.expires<=Date.now()||core.selectedCity(id)!==s.city))continue
-   if(event.msg?.peer===-1&&!s.campus)continue
    if(event.msg&&core.blocked(event.msg.id,id))continue
    if(s.expires<=Date.now()||s.bufferedAmount>131072){s.terminate();continue}
    if(s.readyState===WebSocket.OPEN){
      if(event.msg?.peer>0&&event.msg.id>s.maxPeer)s.send('{"type":"refresh"}')
      else s.send(raw)
      if(event.reconcile&&s.recovery){
-      try{s.send(JSON.stringify({type:'unread',rows:core.unreadSnapshot(id,s.campus,Date.now(),s.maxPeer,s.regional)}))}
+      try{s.send(JSON.stringify({type:'unread',rows:core.unreadSnapshot(id,false,Date.now(),s.maxPeer,false)}))}
       catch{s.terminate()}
      }
     }
@@ -107,9 +107,6 @@ function service(db){
     const id=user.id
     sockets.get(id)?.terminate()
     s.maxPeer=req.headers['x-neartalk-maxpeer']===String(maxPeer)?maxPeer:200
-    s.regional=true
-    if(s.regional)s.city=core.selectedCity(id)
-    s.campus=req.headers['x-neartalk-rooms']==='2'
     sockets.set(id,s);s.expires=user.expires;s.alive=true
     s.on('error',()=>s.terminate())
     s.on('pong',()=>{s.alive=true})
@@ -120,7 +117,7 @@ function service(db){
     try{
      const recovery=req.headers['x-neartalk-unread']==='1'&&core.upgraded(id)
      s.recovery=recovery
-     const rows=recovery?core.unreadSnapshot(id,s.campus,Date.now(),s.maxPeer,s.regional):null
+     const rows=recovery?core.unreadSnapshot(id,false,Date.now(),s.maxPeer,false):null
      s.send(JSON.stringify(recovery?{type:'ready',unread:true}:{type:'ready'}))
      if(recovery)s.send(JSON.stringify({type:'unread',rows}))
     }catch{s.terminate()}
@@ -133,7 +130,7 @@ function service(db){
    }
   },20000).unref()
   server.operations=ops
-  server.shutdown=()=>{ops.stop();core.vault.stop();clearInterval(tick);for(const s of sockets.values())s.terminate()}
+  server.shutdown=()=>{gate.stop();if(process.env.NT105_LOCAL==='synthetic')console.log('ADMISSION',JSON.stringify(gate.stats));reader.stop();ops.stop();core.vault.stop();clearInterval(tick);for(const s of sockets.values())s.terminate()}
   server.once('close',server.shutdown)
   return server
  }
@@ -209,16 +206,17 @@ function service(db){
    if(!member){
     const enroll=req.url==='/full'?['login','register'].includes(d.op):d.action==='pair'
     if(!enroll)fail(401,'请登录')
-   }else await pace(d,token,res)
+   }else await pace(d,token,res,member.id,size)
    if(res.destroyed)return
    if(req.url==='/full'){
-    if(d.op==='operations'&&(member?.id!==1||core.suspended(1)||d.version!==12))fail(403,'仅管理员')
-    const value=d.op==='operations'?ops.action(d):core.request(d,token,req.socket.remoteAddress)
+    if(d.op==='operations'&&(member?.id!==1||sessionFor(req)?.id!==1||core.suspended(1)||d.version!==12))fail(403,'仅管理员')
+    const value=d.op==='operations'?ops.action(d):await core.request(d,token,req.socket.remoteAddress,()=>!res.destroyed&&!res.writableEnded)
+    if(res.destroyed)return
     if(typeof value==='number')return fail(value,'操作未完成')
     const raw=JSON.stringify(value,(k,v)=>k==='_metadata'?undefined:v)
     // Opt in by encoding, never compress login/registration or credential responses.
     if((d.op==='sync'||d.op==='loc'||d.op==='send')&&value.me||
-       ['feed','postImage','comments','history','voice','image','room','room2','cityRoom','cityList'].includes(d.op)&&!value.session){
+       ['feed','postImage','comments','history','voice','image'].includes(d.op)&&!value.session){
      res.setHeader('Vary','Accept-Encoding')
      if(raw.length>1024&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')){
       return gzip(raw,{level:3},(err,bytes)=>{
@@ -264,7 +262,7 @@ async function start(){
   console.log(issue(db,true));db.close();return
  }
  await large.prepare()
- const live=service(db)
+ const live=service(db,dbfile)
  live.listen(18443,local?'127.0.0.1':'0.0.0.0')
  live.operations.start()
  process.once('SIGTERM',()=>{live.shutdown();live.close(()=>{db.close();process.exit(0)})})

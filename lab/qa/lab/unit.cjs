@@ -4,7 +4,7 @@ globalThis.openpgp=require('openpgp')
 require('./box.js')
 const bin=name=>fs.readFileSync(path.join(__dirname,'fixtures',name))
 const inputs={text:'认得这条晚霞吗？周末一起去公园看落日🌤️',image:bin('sample.jpg').toString('base64'),voice:bin('clip.m4a').toString('base64')}
-function fresh(baseline=false){
+function fresh(baseline=false,file='db/test.sqlite'){
  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'local-only-'))
  process.chdir(dir);fs.mkdirSync('db')
  process.env.NT104_CASE_FILE=path.resolve('audit-test.key')
@@ -14,7 +14,7 @@ function fresh(baseline=false){
   process.env.NT105_DB_KEY_FILE=path.resolve('temp-db.key')
   fs.writeFileSync(process.env.NT105_DB_KEY_FILE,c.randomBytes(32),{mode:0o600})
  }
- const db=onDisk?require('../../storage.cjs')('db/test.sqlite',true):new DatabaseSync(':memory:')
+ const db=onDisk?require('../../storage.cjs')(file,true):new DatabaseSync(':memory:')
  db.exec('CREATE TABLE users(id INTEGER PRIMARY KEY,name TEXT,session TEXT,expires INTEGER,used INTEGER DEFAULT 0,day INTEGER,mute INTEGER DEFAULT 0);CREATE TABLE msgs(seq INTEGER PRIMARY KEY AUTOINCREMENT,id INTEGER,peer INTEGER,text TEXT,time INTEGER,report INTEGER DEFAULT 0)')
  if(!baseline)db.exec("CREATE TABLE nt105_origin(version INTEGER PRIMARY KEY,ceiling INTEGER,caseCeiling INTEGER);INSERT INTO nt105_origin VALUES(105,0,0)")
  const tokens=[null,...Array.from({length:3},()=>c.randomBytes(32).toString('hex'))]

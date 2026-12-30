@@ -61,7 +61,7 @@ def probe(host, meta, port=18443, pins=(PIN, NEXT_PIN)):
         role = "原证书" if fingerprint == pins[0] else "备用证书"
         if days < 14:
             raise Failure(f"{role}有效期不足 14 天（剩余 {days} 天），健康和更新清单验证通过")
-        return f"{role} · 公网与服务端巡检心跳通过（含证书握手 {ms} ms），证书剩余 {days} 天，更新清单和仓库加密包一致，版本码 {meta['code']}"
+        return f"{role} · 公网与服务端巡检心跳通过（含证书握手 {ms} ms），证书剩余 {days} 天，线上清单与发布记录一致，版本码 {meta['code']}"
     finally:
         conn.close()
 
@@ -69,7 +69,10 @@ def probe(host, meta, port=18443, pins=(PIN, NEXT_PIN)):
 def check():
     try:
         host = str(ipaddress.IPv4Address(os.environ["NTLAB_HOST"]))
-        meta = manifest(Path("lab"))
+        cached = manifest(Path("lab"))
+        meta = json.loads(Path("lab/published.json").read_bytes())
+        if type(meta.get("code")) is not int or meta["code"] < 1:
+            raise Failure("发布记录版本无效")
     except Failure as exc:
         return False, str(exc)
     except Exception:
@@ -78,7 +81,11 @@ def check():
         if attempt:
             time.sleep(5 * attempt)
         try:
-            return True, probe(host, meta) + f"（第 {attempt + 1} 次）"
+            status = probe(host, meta)
+            if cached != meta:
+                return False, (status + f"。仓库加密包仍对应版本码 {cached['code']}，"
+                               "与已发布版本不一致，需核对密文和配套清单。")
+            return True, status + f"。仓库加密包一致（第 {attempt + 1} 次）"
         except Failure as exc:
             error = str(exc)
         except ssl.SSLCertVerificationError:

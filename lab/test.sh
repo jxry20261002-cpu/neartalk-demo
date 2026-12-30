@@ -13,3 +13,7 @@ export NODE_PATH=$root/lab/qa/lab/node_modules:$root/lab/qa/tools/node_modules:$
 (cd lab/qa/lab && NT105_TEST_STORAGE=1 npm test)
 node lab/qa/checks/upgrade.cjs
 node lab/qa/checks/cutover.cjs
+node admission-test.cjs
+node roster-test.cjs
+node lab/qa/lab/clock-test.cjs
+node owner-test.cjs
