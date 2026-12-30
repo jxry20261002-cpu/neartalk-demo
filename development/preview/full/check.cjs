@@ -325,8 +325,14 @@ const errors=[]
    assert.match(await a.innerText('#ntOps .modal'),/周末第二杯半价/)
    assert.match(await a.innerText('#ntOps .modal'),/未投放/)
    await a.tap('#ntOps [data-act=hide]')
-   await b.waitForFunction(()=>!requesting&&!pending)
+   // Check the idle state and start the RPC in the same browser task.
+   // A pulse between two Playwright calls can cause a local busy response.
    assert.equal(await b.evaluate(async()=>{
+    const until=performance.now()+9000
+    while(requesting||pending){
+     if(performance.now()>until)throw Error('Permission probe did not become idle')
+     await new Promise(done=>setTimeout(done,40))
+    }
     try{await rpc('operations',{action:'snapshot'});return 200}catch(code){return Number(code)}
    }),403)
    console.log('PASS admin-only merchant draft and activity preview')
