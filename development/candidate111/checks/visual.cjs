@@ -124,11 +124,32 @@ module.exports=async({page,tokens,errors,db})=>{
   for(const a of [p,other]){await a.waitForFunction(()=>NTPrivate.hasPair());await a.tap('#privateStatus')}
   assert.equal(await p.innerText('#privateCode'),await other.innerText('#privateCode'))
   for(const a of [p,other]){await a.tap('#privateTrust');await a.waitForFunction(()=>NTPrivate.verified())}
-  await p.tap('#send-chat')
-  await other.waitForSelector('#thread :text("晚风很好")')
+  // Trust confirmation and the first delivery both trigger asynchronous reads.
+  // Verify the actual send and receipt, without refreshing either conversation.
+  const idle=a=>a.waitForFunction(()=>NTPrivate.verified()&&!pending&&!requesting&&
+    chatState(selected).outbox.size===0)
+  async function deliver(from,to,text,expected){
+   await Promise.all([idle(from),idle(to)])
+   assert.equal(await from.inputValue('#msg'),text)
+   await from.tap('#send-chat')
+   try{
+    await to.waitForSelector('#thread :text("'+text+'")')
+    await Promise.all([idle(from),idle(to)])
+   }catch(err){
+    const state=a=>a.evaluate(()=>({
+     pending:!!pending,requesting:!!requesting,verified:NTPrivate.verified(),
+     queued:chatState(selected).outbox.size,
+     verificationFailed:document.getElementById('thread').textContent.includes('[消息验证失败]')
+    }))
+    console.error('Simulated delivery',expected,db.prepare('SELECT count(*) n FROM direct').get().n,
+      await state(from),await state(to))
+    throw err
+   }
+   assert.equal(db.prepare('SELECT count(*) n FROM direct').get().n,expected)
+  }
+  await deliver(p,other,'晚风很好',1)
   await other.fill('#msg','明天湖边见')
-  await other.tap('#send-chat')
-  await p.waitForSelector('#thread :text("明天湖边见")')
+  await deliver(other,p,'明天湖边见',2)
   await p.waitForTimeout(2100)
   await p.fill('#msg','草稿测试')
   await snap('chat')
