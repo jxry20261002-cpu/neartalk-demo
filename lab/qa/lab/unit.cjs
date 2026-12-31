@@ -4,7 +4,7 @@ globalThis.openpgp=require('openpgp')
 require('./box.js')
 const bin=name=>fs.readFileSync(path.join(__dirname,'fixtures',name))
 const inputs={text:'认得这条晚霞吗？周末一起去公园看落日🌤️',image:bin('sample.jpg').toString('base64'),voice:bin('clip.m4a').toString('base64')}
-function fresh(baseline=false,file='db/test.sqlite'){
+function fresh(baseline=false,file='db/test.sqlite',notify=()=>{}){
  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'local-only-'))
  process.chdir(dir);fs.mkdirSync('db')
  process.env.NT104_CASE_FILE=path.resolve('audit-test.key')
@@ -19,7 +19,7 @@ function fresh(baseline=false,file='db/test.sqlite'){
  if(!baseline)db.exec("CREATE TABLE nt105_origin(version INTEGER PRIMARY KEY,ceiling INTEGER,caseCeiling INTEGER);INSERT INTO nt105_origin VALUES(105,0,0)")
  const tokens=[null,...Array.from({length:3},()=>c.randomBytes(32).toString('hex'))]
  for(let id=1;id<=3;id++)db.prepare('INSERT INTO users(id,name,session,expires) VALUES(?,?,?,?)').run(id,'Test'+id,c.hash('sha256',tokens[id]),Date.now()+86400000)
- const core=(baseline?require('../../../compat102/lab/core.cjs'):require('../../core.cjs'))(db,{sockets:new Map(),notify(){}})
+ const core=(baseline?require('../../../compat102/lab/core.cjs'):require('../../core.cjs'))(db,{sockets:new Map(),notify})
  const call=(id,op,extra={})=>core.request({version:12,build:baseline?103:105,campus:true,regional:true,features:'delta1-room1',op,...extra},tokens[id],'127.0.0.1')
  return {db,core,call}
 }
@@ -46,6 +46,9 @@ async function main(){
  assert.equal(call(1,'send',{...args('text'),build:103}),426)
  assert.equal(call(1,'sync',{target:2}).private104,true)
  console.log('PASS no downgrade, wrong version, mismatched keys, device replacement, matching codes')
+ // Establish an incoming message for the existing media and retention suite.
+ const hello=call(2,'send',await NTBox.seal(ba,{...args('text'),target:1})).ack.id
+ assert(call(2,'recall',{target:1,messageId:hello}).me)
  let lastId,first,firstRow,firstBox
  for(const kind of ['text','image','voice']){
   const message={...args(kind),salt:c.randomBytes(32).toString('hex')},box=await NTBox.seal(ab,message)

@@ -16,6 +16,8 @@ node lab/qa/checks/cutover.cjs
 node admission-test.cjs
 node roster-test.cjs
 node lab/qa/lab/clock-test.cjs
+NT105_TEST_STORAGE=1 node lab/qa/lab/introductions.cjs
+NT105_TEST_STORAGE=1 node lab/qa/lab/activity.cjs
 node owner-test.cjs
 node lab/qa/checks/staff.cjs
 node lab/qa/checks/recovery.cjs

@@ -8,6 +8,8 @@ function bytes(v){
  const {call,core,db}=fresh()
  const a=await NTBox.identity(1),b=await NTBox.identity(2),ab=await NTBox.pair(a,2,b.pub),ba=await NTBox.pair(b,1,a.pub)
  for(const it of [a,b])call(it.uid,'privateKeys',{pub:it.pub})
+ const hello=call(2,'send',await NTBox.seal(ba,{...args('text'),target:1})).ack.id
+ assert(call(2,'deleteMessage',{target:1,messageId:hello}).me)
  const opts={target:1,delta:1,reuse:1}
  let prev=call(2,'sync',opts),full=0,delta=0,reused=0,mid
  for(let i=1;i<=25;i++){
@@ -22,7 +24,7 @@ function bytes(v){
   assert.equal(rows.length,i)
   assert(rows.every(Boolean))
   assert.equal((await NTBox.open(ba,rows.at(-1))).value,msg.text)
-  assert.equal(JSON.stringify(rows),JSON.stringify(core.vault.page(db.prepare('SELECT id,0 AS mine,body,ts,kind,recalled,NULL as clientId FROM direct ORDER BY id').all())))
+  assert.equal(JSON.stringify(rows),JSON.stringify(core.vault.page(db.prepare('SELECT id,0 AS mine,body,ts,kind,recalled,NULL as clientId FROM direct WHERE sender=1 ORDER BY id').all())))
   delta+=bytes(view);full+=bytes({...view,messages:rows})
   prev={...view,messages:rows}
   await new Promise(r=>setTimeout(r,420))

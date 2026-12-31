@@ -196,12 +196,13 @@ function socialSignals(me){
   AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:me AND target=p.author) OR (target=:me AND owner=p.author))
   AND (p.author=:me OR EXISTS(SELECT 1 FROM social_links l JOIN social_comments t ON t.id=l.parent
    WHERE l.cid=c.id AND t.post=p.id AND t.author=:me AND t.hidden=0))
-  ORDER BY a.cid DESC LIMIT 12`,{me})
+  ORDER BY a.cid DESC LIMIT 13`,{me})
  const stars=all(`SELECT s.post,MAX(s.seq) star,COUNT(*) total FROM social_stars s
   JOIN members m ON m.id=s.actor JOIN social_posts p ON p.id=s.post AND p.hidden=0 AND p.author=:me
   JOIN social_likes l ON l.post=s.post AND l.uid=s.actor
-  WHERE s.recipient=:me AND ${visibleAuthor} GROUP BY s.post ORDER BY star DESC LIMIT 8`,{me})
- return {latest,alerts,stars}
+  WHERE s.recipient=:me AND ${visibleAuthor} GROUP BY s.post ORDER BY star DESC LIMIT 9`,{me})
+ const more=alerts.length>12||stars.length>8
+ return {latest,alerts:alerts.slice(0,12),stars:stars.slice(0,8),more}
 }
 function replyInfo(me,cid){
  const r=get('SELECT c.author,c.id FROM social_links l JOIN social_comments c ON c.id=l.parent WHERE l.cid=? AND c.hidden=0',cid)
@@ -275,18 +276,21 @@ function socialHandle(id,x,now){
   run('UPDATE social_posts SET hidden=1 WHERE id=?',p.id);return {ok:true}
  }
  if(op==='like'){
+  let changed=false
   if(typeof x.on!=='boolean')return 400
   db.exec('BEGIN IMMEDIATE')
   try{
    if(x.on){
     const added=run('INSERT OR IGNORE INTO social_likes VALUES(?,?)',p.id,id)
+    changed=!!added.changes
     if(added.changes&&p.author!==id)run('INSERT OR IGNORE INTO social_stars(recipient,post,actor) VALUES(?,?,?)',p.author,p.id,id)
    }else{
-    run('DELETE FROM social_likes WHERE post=? AND uid=?',p.id,id)
+    changed=!!run('DELETE FROM social_likes WHERE post=? AND uid=?',p.id,id).changes
     run('DELETE FROM social_stars WHERE post=? AND actor=?',p.id,id)
    }
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
+  if(changed&&p.author!==id)notify({type:'refresh'},p.author)
   return {post:postView(id,p)}
  }
  if(op==='comment'){
@@ -302,15 +306,15 @@ function socialHandle(id,x,now){
     parent=get('SELECT id,author FROM social_comments WHERE id=? AND post=? AND hidden=0',x.replyTo,p.id)
     if(!parent||!visibleMember(id,parent.author))return 403
    }
+   const recipients=new Set([p.author,parent?.author].filter(uid=>uid&&uid!==id))
    db.exec('BEGIN IMMEDIATE')
    try{
     const cid=run('INSERT INTO social_comments(post,author,body,ts,nonce) VALUES(?,?,?,?,?)',p.id,id,x.text.trim(),now,x.clientId).lastInsertRowid
     if(parent)run('INSERT INTO social_links VALUES(?,?)',cid,parent.id)
-    for(const uid of new Set([p.author,parent?.author])){
-     if(uid&&uid!==id)run('INSERT INTO social_alerts VALUES(?,?,?)',uid,cid,p.id)
-    }
+    for(const uid of recipients)run('INSERT INTO social_alerts VALUES(?,?,?)',uid,cid,p.id)
     db.exec('COMMIT')
    }catch(e){db.exec('ROLLBACK');throw e}
+   for(const uid of recipients)if(visibleMember(uid,p.author))notify({type:'refresh'},uid)
   }else if((get('SELECT parent FROM social_links WHERE cid=?',old.id)?.parent)!==x.replyTo){
    return 409
   }
@@ -527,6 +531,8 @@ function handle(x,id,projection){
    if(x.kind!=='text'&&get('SELECT count(*) n FROM direct WHERE sender=? AND kind=? AND ts>=?',id,x.kind,midnight).n>=(x.kind==='voice'?30:20))return 422
    db.exec('BEGIN IMMEDIATE')
    try{
+    const denied=introductions.accept(id,target.id,x.kind)
+    if(denied){db.exec('ROLLBACK');return denied}
     const result=run('INSERT INTO direct(id,sender,recipient,body,ts,kind,client_id,content_hash) VALUES((SELECT last+1 FROM nt104_seq),?,?,?,?,?,?,?)',id,target.id,body,now,x.kind,x.clientId,digest)
     const mid=Number(result.lastInsertRowid)
     run('UPDATE nt104_seq SET last=?',mid)
@@ -585,6 +591,7 @@ if(!get('SELECT 1 FROM upgrades WHERE v=27')){
  }catch(e){db.exec('ROLLBACK');throw e}
 }
 require('./schema40.cjs')(db)
+const introductions=require('./introductions.cjs')(db)
 const upgraded=id=>!!get('SELECT 1 FROM full_clients WHERE uid=?',id)
 function credentials(x){
  if(typeof x.pass!=='string'||x.pass.length<8||x.pass.length>80||!/[A-Za-z]/.test(x.pass)||!/[0-9]/.test(x.pass)||
@@ -761,6 +768,7 @@ function request(x,token,addr,connected,projection){
    run('DELETE FROM city_room WHERE uid=?',id)
    run('DELETE FROM portraits WHERE id=?',id)
    run('DELETE FROM follows WHERE owner=? OR target=?',id,id)
+   run('DELETE FROM dm_intros WHERE sender=? OR recipient=?',id,id)
    run('UPDATE social_posts SET hidden=1 WHERE author=?',id)
    run('DELETE FROM social_stars WHERE recipient=? OR actor=?',id,id)
    run('DELETE FROM social_alerts WHERE recipient=? OR cid IN (SELECT id FROM social_comments WHERE author=?) OR post IN (SELECT id FROM social_posts WHERE author=?)',id,id,id)
@@ -807,6 +815,7 @@ function request(x,token,addr,connected,projection){
  }
  if(response?.me&&!previous){
   response.private104=true
+  if(response.selected)response.introLeft=introductions.left(id,response.selected)
   response.deviceKey=get('SELECT fp FROM nt104_keys WHERE uid=?',id)?.fp||null
   const key=response.selected?get('SELECT pub,fp FROM nt104_keys WHERE uid=?',response.selected):null
   response.peerKey=key&&x.knownPeer===key.fp?'same':key?.pub||null

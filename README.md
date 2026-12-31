@@ -1,6 +1,6 @@
 # NearTalk
 
-国内邀请内测 0.9.79（113）的服务源码在 lab，构建入口为 lab/bundle.sh。详见[巡检清单](.github/inspection/README.md)和[项目记忆](https://github.com/jxry20261002-cpu/neartalk-demo/blob/main/PROJECT_MEMORY.md)。
+国内邀请内测 0.9.80（115）的服务源码在 lab，构建入口为 lab/bundle.sh。详见[巡检清单](.github/inspection/README.md)和[项目记忆](https://github.com/jxry20261002-cpu/neartalk-demo/blob/main/PROJECT_MEMORY.md)。
 
 ## 历史资料 · 0.9.24
 
