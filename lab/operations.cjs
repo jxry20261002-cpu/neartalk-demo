@@ -39,7 +39,7 @@ function create(db,core,sockets,issue){
   run('DELETE FROM group_cases WHERE closed IS NOT NULL AND closed<?',now-30*DAY)
   run('DELETE FROM activity WHERE day<?',day(now-90*DAY))
   run('DELETE FROM passes WHERE expires<?',now-30*DAY)
-  run('DELETE FROM events40 WHERE ts<?',now-90*DAY)
+  require('./staff.cjs').prune(db,now)
   require('./retention.cjs').trend(db,inspection.capacity(one).storage,now)
   maintenanceError=false
   for(const m of [vouchers,sessions])for(const [k,v] of m)if(v.until<=now)m.delete(k)
@@ -222,7 +222,8 @@ function create(db,core,sockets,issue){
      if(now>=reset){failures=0;reset=now+60000}
      if(++failures>6)return finish(429,{})
      const key=digest(String(x.code)),entry=vouchers.get(key)
-     if(!valid(entry))return finish(401,{})
+     if(!valid(entry)){run("INSERT INTO events40 VALUES(?,0,'portalDenied',0,0)",now);return finish(401,{})}
+     run("INSERT INTO events40 VALUES(?,1,'portalLogin',0,0)",now)
      vouchers.delete(key)
      const auth=token()
      sessions.clear();sessions.set(digest(auth),{owner:entry.owner,until:now+1800000})

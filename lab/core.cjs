@@ -107,13 +107,13 @@ function page(id,peer,before){
  const rows=all("SELECT id,sender=? AS mine,CASE WHEN recalled>0 THEN '[消息已撤回]' ELSE body END AS body,ts,CASE WHEN recalled>0 THEN 'text' ELSE kind END AS kind,recalled,CASE WHEN sender=? THEN client_id ELSE NULL END AS clientId FROM direct d WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) AND id<? AND "+visibleSQL+" ORDER BY id DESC LIMIT ?",id,id,id,peer,peer,id,before,id,id,PAGE+1)
  return {messages:vault.page(rows.slice(0,PAGE).reverse()),hasMore:rows.length>PAGE,chatRevision:revision(id,peer),peerRead:get('SELECT last FROM read_marks WHERE owner=? AND peer=?',peer,id)?.last||0}
 }
-const pos=new Map(),seen=new Map(),last=new Map(),ticks=new Map()
+const pos=new (require('./scale/geo.cjs').Geo)(),seen=new Map(),last=new Map(),ticks=new Map()
 const reqMember=new Map(),authIP=new Map(),authName=new Map(),authGlobal=new Map()
 const windows=[reqMember,authIP,authName,authGlobal]
 function take(map,key,limit,period){
  const now=Date.now();let w=map.get(key)
  if(!w||w.end<=now){
-  if(map.size>=2048&&!map.has(key))return false
+  if(map.size>=(map===reqMember?maxPeer:2048)&&!map.has(key))return false
   w={n:0,end:now+period};map.set(key,w)
  }
  if(w.n>=limit)return false
@@ -128,8 +128,12 @@ function markActive(id,now){
  nearby.active(pos,id,now)
  seen.set(id,now)
 }
+let sweep=0
 function clean(){
  const now=Date.now()
+ if(now<sweep&&sweep-now<=1000)return
+ sweep=now+1000
+ for(const [uid,t] of seen)if(now-t>=nearby.ONLINE_MS)seen.delete(uid)
  for(const [id,p] of pos)if(nearby.deadline(p)<=now)pos.delete(id)
  for(const map of windows)for(const [k,w] of map)if(w.end<=now)map.delete(k)
 }
@@ -169,8 +173,9 @@ function socialPerson(me,id){
  return {id,number:'NT'+(100000+id),name:displayName(m),face:m.face,gender:m.gender,age:m.visible?m.age:null,bio:m.bio,tags:JSON.parse(m.tags),following,followers,follows:!!get('SELECT 1 FROM follows WHERE owner=? AND target=?',me,id),followsMe:!!get('SELECT 1 FROM follows WHERE owner=? AND target=?',id,me),online:nowOnline(id)}
 }
 function nowOnline(id){return Date.now()-(seen.get(id)||0)<nearby.ONLINE_MS}
-const visibleAuthor=`NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1)
- AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=:me AND target=m.id) OR (target=:me AND owner=m.id))`
+const queries=require('./scale/read/queries.cjs')
+const {visibleAuthor,latestSQL}=queries
+const {feed}=queries({get,all})
 function postView(me,p){
  const author=member(p.author)
  const counts=get(`SELECT
@@ -179,31 +184,9 @@ function postView(me,p){
  const {likes,comments}=counts
  return {id:p.id,author:{id:p.author,name:displayName(author),face:author.face},body:p.body,ts:p.ts,mine:p.author===me,image:!!get('SELECT post FROM social_media WHERE post=?',p.id),likes,liked:!!get('SELECT 1 FROM social_likes WHERE post=? AND uid=?',p.id,me),comments}
 }
-function feed(me,x){
- const before=Number.isSafeInteger(x.before)&&x.before>0?x.before:Number.MAX_SAFE_INTEGER
- const filter=x.filter==='following'?'following':'all'
- const target=Number.isSafeInteger(x.target)&&x.target>0?x.target:0
- if(target&&!visibleMember(me,target))return 403
- // One prepared query for the page, instead of 64 separate lookups.
- const detail=`,m.nickname,m.login,m.face,
-   EXISTS(SELECT 1 FROM social_media WHERE post=p.id) image,
-   EXISTS(SELECT 1 FROM social_likes WHERE post=p.id AND uid=:me) liked,
-   (SELECT count(*) FROM social_likes l JOIN members m ON m.id=l.uid WHERE l.post=p.id AND ${visibleAuthor}) likes,
-   (SELECT count(*) FROM social_comments c JOIN members m ON m.id=c.author WHERE c.post=p.id AND c.hidden=0 AND ${visibleAuthor}) comments`
- const rows=all(`SELECT p.*${detail} FROM social_posts p JOIN members m ON m.id=p.author
-  WHERE p.hidden=0 AND p.id<:before AND (:target=0 OR p.author=:target)
-  AND (:onlyFollowed=0 OR p.author=:me OR EXISTS(SELECT 1 FROM follows WHERE owner=:me AND target=p.author))
-  AND ${visibleAuthor} ORDER BY p.id DESC LIMIT 17`,{me,before,target,onlyFollowed:+(filter==='following')})
- const items=rows.slice(0,16).map(p=>({
-  id:p.id,author:{id:p.author,name:displayName(p),face:p.face},body:p.body,ts:p.ts,mine:p.author===me,
-  image:!!p.image,likes:p.likes,liked:!!p.liked,comments:p.comments
- }))
- return {feed:true,items,hasMore:rows.length>16}
-}
 // No comment text or location in sync. Check visibility again on every read.
 function socialSignals(me){
- const latest=get(`SELECT p.id FROM social_posts p JOIN members m ON m.id=p.author
-  WHERE p.hidden=0 AND ${visibleAuthor} ORDER BY p.id DESC LIMIT 1`,{me})?.id||0
+ const latest=get(latestSQL,{me})?.id||0
  const alerts=all(`SELECT a.post,a.cid,c.author,EXISTS(SELECT 1 FROM social_links l JOIN social_comments t ON t.id=l.parent
    WHERE l.cid=c.id AND t.author=:me AND t.hidden=0) AS reply FROM social_alerts a
   JOIN social_comments c ON c.id=a.cid AND c.post=a.post AND c.hidden=0
@@ -558,7 +541,10 @@ function handle(x,id,projection){
  const me=member(id),mine=pos.get(id)
  const budget={remaining:96}
  const known=new Set(Array.isArray(x.known)?x.known:[])
- const peers=(projection?.rows??require("./projection.cjs").peers(all,id)).map(p=>{
+ const wide=!!get('SELECT 1 FROM members WHERE id>500 LIMIT 1')
+ const sparse=wide?require('./window.cjs')({all,id,x,now,mine,seen,pos,distance,online:nearby.ONLINE_MS,
+   overlay:projection?.sparse?projection.rows:null}):null
+ const peers=(sparse?.rows??(!projection?.sparse?projection?.rows:null)??require("./projection.cjs").peers(all,id)).map(p=>{
   const theirs=pos.get(p.id),range=distance(mine?.xy,theirs?.xy,x.build,mine?.sky50&&theirs?.sky50)
   const online=now-seen.get(p.id)<nearby.ONLINE_MS
   if(range===null&&!p.rev&&p.mid==null&&!p.unread&&!p.pinnedAt&&!p.chatRevision&&Object.isFrozen(p))
@@ -574,7 +560,7 @@ function handle(x,id,projection){
  const ownedBlocks=all('SELECT target FROM peer_blocks WHERE owner=?',id).map(b=>({id:b.target,name:displayName(member(b.target))}))
  const batch=selected?page(id,selected.id,Number.MAX_SAFE_INTEGER):{messages:[],hasMore:false,peerRead:0}
  const latestIncoming=get('SELECT d.id FROM direct d JOIN members m ON m.id=d.sender WHERE d.recipient=? AND NOT EXISTS(SELECT 1 FROM privileges WHERE uid=m.id AND suspended=1) AND NOT EXISTS(SELECT 1 FROM peer_blocks WHERE (owner=? AND target=m.id) OR (target=? AND owner=m.id)) AND '+visibleSQL+' ORDER BY d.id DESC LIMIT 1',id,id,id,id,id)?.id||0
- return {version:12,conversationMenuSupport:true,nicknameSupport:true,voiceSupport:true,deleteSupport:true,recallSupport:true,reviewSupport:true,imageReview:imageReviewMode,socialSupport:true,notificationSupport:true,radius:20,skyRadius:x.build>=100?50:undefined,areaSupport:true,photoSupport:true,me:{...publicInfo(me,known,get("SELECT rev FROM portraits WHERE id=?",id)?.rev),bound:!!me.pw,admin:id===1,tags:JSON.parse(me.tags),name:x.nicknameAware===true?displayName(me):me.login,account:x.nicknameAware===true?me.login:undefined,age:me.age,visible:!!me.visible},peers,ownedBlocks,selected:selected?.id||null,...batch,ack,latestIncoming,quota:q,cell:mine?.xy,minutes:Math.ceil(((mine?.freshUntil||now)-now)/60000)}
+ return {...sparse?.meta,version:12,conversationMenuSupport:true,nicknameSupport:true,voiceSupport:true,deleteSupport:true,recallSupport:true,reviewSupport:true,imageReview:imageReviewMode,socialSupport:true,notificationSupport:true,radius:20,skyRadius:x.build>=100?50:undefined,areaSupport:true,photoSupport:true,me:{...publicInfo(me,known,get("SELECT rev FROM portraits WHERE id=?",id)?.rev),bound:!!me.pw,admin:id===1,tags:JSON.parse(me.tags),name:x.nicknameAware===true?displayName(me):me.login,account:x.nicknameAware===true?me.login:undefined,age:me.age,visible:!!me.visible},peers,ownedBlocks,selected:selected?.id||null,...batch,ack,latestIncoming,quota:q,cell:mine?.xy,minutes:Math.ceil(((mine?.freshUntil||now)-now)/60000)}
 }
 // Preserve IDs, old invitations, valid bearer tokens and remaining daily allowance.
 db.exec(`CREATE TABLE IF NOT EXISTS full_clients(uid INTEGER PRIMARY KEY);
@@ -698,15 +684,20 @@ function admin(id,x,peer){
 // One short-lived acknowledgement per authenticated member. Cache only IDs
 // and digests, never messages, coordinates, photos or bearer tokens.
 const baselines=new Map()
+let retained=0
+function forget(uid){
+ const b=baselines.get(uid)
+ if(b){retained-=b.rows.size+b.digests.size;baselines.delete(uid)}
+}
 const supportsDelta=({build,features})=>Number.isSafeInteger(build)&&
  (build>=83&&build<=89||build===92||build>92&&['delta1','delta1-room1'].includes(features))
 const hasDelta=x=>[75,76,82].includes(x.build)||supportsDelta(x)
 function syncPeers(x,id,session,out,now){
  const previous=baselines.get(id)
- baselines.delete(id)
+ forget(id)
  for(const [uid,b] of baselines){
   if(b.until>now)break
-  baselines.delete(uid)
+  forget(uid)
  }
  if(!hasDelta(x)||x.delta!==1||!['sync','loc','send'].includes(x.op))return
  const match=previous&&previous.session===session&&previous.until>now&&previous.cursor===x.cursor
@@ -734,7 +725,8 @@ function syncPeers(x,id,session,out,now){
  }
  out.cursor=random()
  baselines.set(id,{session,rows,thread,digests,selected:out.selected,cursor:out.cursor,until:now+120000})
- if(baselines.size>maxPeer)baselines.delete(baselines.keys().next().value)
+ retained+=rows.size+digests.size
+ while(baselines.size>12000||retained>260000)forget(baselines.keys().next().value)
 }
 const retired=new Set(['room','room2','cityRoom','citySelect','cityList','cityLeave','cityJoin','manage2'])
 function request(x,token,addr,connected,projection){
@@ -778,7 +770,7 @@ function request(x,token,addr,connected,projection){
    run("INSERT INTO events40 VALUES(?,?,'closed',?,0)",now,id,id)
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
-  sockets.get(id)?.terminate();baselines.delete(id);pos.delete(id);ticks.delete(id);seen.delete(id)
+  sockets.get(id)?.terminate();forget(id);pos.delete(id);ticks.delete(id);seen.delete(id)
   notify({type:'refresh',reconcile:true})
   return {closed:true,receipt:{opened:x.opened,closed:now}}
  }
@@ -795,7 +787,7 @@ function request(x,token,addr,connected,projection){
   if(member(id).pw)return 409
   bind(id,x,credentials(x));return {ok:true}
  }
- if(x.op==='logout')baselines.delete(id)
+ if(x.op==='logout')forget(id)
  if(x.op==='manage'){
   if(!take(reqMember,id,90,60000))return 429
   if(['mute','unmute','dismiss','hide'].includes(x.command))return 410
@@ -805,7 +797,8 @@ function request(x,token,addr,connected,projection){
  // after IPC. Reads that advance a thread's read marker stay on the writer.
  if(reader?.read&&x.op==='sync'&&!x.read&&!projection&&typeof connected==='function'){
   if(!take(reqMember,id,90,60000))return 429
-  return reader.read(id).then(rows=>connected()?request(x,token,addr,connected,{id,rows:reader.consume(rows)}):503)
+  const sparse=!!get('SELECT 1 FROM members WHERE id>500 LIMIT 1')
+  return reader.read(id).then(rows=>connected()?request(x,token,addr,connected,{id,sparse,rows:reader.consume(rows,sparse)}):503)
  }
  if(projection&&projection.id!==id)return 401
  const response=handle(x,id,projection)

@@ -3,6 +3,12 @@
 // the original indexed SQL and the actual public response shape.
 const assert=require('node:assert/strict')
 const sleep=require('node:timers/promises').setTimeout
+const cp=require('node:child_process'), originalFork=cp.fork
+let isolatedChild
+cp.fork=function(file,args,opts){
+  assert.equal(file,process.argv[1]);assert.equal(args[0],'cn-reader')
+  return isolatedChild=originalFork(file,args,opts)
+}
 const worker=require('./lab/reader.cjs')
 if(process.argv[2]==='cn-reader'){worker.child();return}
 process.env.NT105_LOCAL='synthetic'
@@ -57,6 +63,10 @@ async function main(){
  try{
   for(let i=0;i<120&&!reader.stats.starts;i++)await sleep(25)
   assert.equal(reader.stats.starts,1)
+  const burst=await Promise.all(Array.from({length:4},()=>reader.read(2)))
+  assert.equal(reader.stats.joined,3)
+  for(const result of burst)assert.deepEqual(reader.consume(result).map(visible),before(2).map(visible))
+  console.log('PASS four identical pending reads use one worker lookup')
   for(const i of [1,2,5,29,33,41,100,299,499,500])await compare(i)
   console.log('PASS 500 profiles and 4096 history rows, sparse and dense threads, read marks, deletion, clear, recall, pin, bidirectional blocks, suspension')
   const pending=await reader.read(1)
@@ -76,6 +86,14 @@ async function main(){
   await compare(1)
   db.exec('DELETE FROM peer_blocks; DELETE FROM privileges; DELETE FROM portraits; DELETE FROM direct; DELETE FROM chat_deleted; DELETE FROM chat_visibility; DELETE FROM chat_pins')
   await compare(1);await compare(2)
+  const hits=reader.stats.hits
+  const cached=await reader.read(1)
+  assert.equal(reader.stats.hits,hits+1)
+  db.exec("INSERT INTO peer_blocks VALUES(3,1)")
+  assert.equal(reader.consume(cached),null)
+  await compare(1)
+  db.exec('DELETE FROM peer_blocks')
+  console.log('PASS revision invalidates cached results before delivery')
   const token=crypto.randomBytes(32).toString('hex')
   db.prepare('UPDATE users SET session=? WHERE id=1').run(crypto.hash('sha256',token))
   const candidate=require('./lab/core.cjs')(db,{reader,sockets:new Map(),notify(){}})
@@ -83,6 +101,39 @@ async function main(){
   try{
    const a=await call(core,{}), b=await call(candidate,{})
    assert.equal(a.peers.length,499);assert.deepEqual(a.peers,b.peers)
+   db.exec("UPDATE members SET bio=bio WHERE id=1")
+   const stamp=Date.now(),prev=reader.stats.inline
+   const exited=require('node:events').once(isolatedChild,'exit')
+   const realSend=isolatedChild.send.bind(isolatedChild)
+   isolatedChild.send=msg=>setTimeout(()=>realSend(msg),700)
+   const pendingSync=call(candidate,{})
+   db.exec('INSERT INTO peer_blocks VALUES(4,1)')
+   const onTimeout=await pendingSync
+   const fallbackMS=Date.now()-stamp
+   assert(reader.stats.inline>prev)
+   assert.equal(onTimeout.peers.length,498)
+   assert(!onTimeout.peers.some(p=>p.id===4))
+   isolatedChild.send=realSend
+   await sleep(550)
+   assert.equal(reader.stats.starts,1)
+   assert.deepEqual((await call(candidate,{})).peers,onTimeout.peers)
+   console.log('PASS 700ms IPC delay, main fallback respects new block, late reply harmless, elapsed ms',fallbackMS)
+   db.exec('DELETE FROM peer_blocks')
+   isolatedChild.disconnect()
+   await exited
+   db.exec("INSERT INTO peer_blocks VALUES(4,1)")
+   const fallback=await call(candidate,{})
+   assert(!fallback.peers.some(p=>p.id===4));assert.equal(fallback.peers.length,498)
+   assert(reader.stats.inline>prev)
+   const firstElapsed=Date.now()-stamp
+   for(let n=0;n<240&&reader.stats.starts<2;n++)await sleep(25)
+   assert.equal(reader.stats.starts,2)
+   const used=reader.stats.used
+   const back=await call(candidate,{})
+   assert.deepEqual(fallback.peers,back.peers)
+   assert(reader.stats.used>used)
+   console.log('PASS reader IPC disconnect, fallback w/ block, restart parity; ms through fallback & restart:',firstElapsed,Date.now()-stamp)
+   db.exec("DELETE FROM peer_blocks")
    const first=await call(candidate,{delta:1})
    db.exec("INSERT INTO peer_blocks VALUES(3,1);UPDATE members SET nickname='更新' WHERE id=7")
    const next=await call(candidate,{delta:1,cursor:first.cursor})

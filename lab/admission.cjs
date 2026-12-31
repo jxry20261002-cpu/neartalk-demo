@@ -16,7 +16,7 @@ module.exports=function admission(clock=Date.now){
   const now=roll()
   for(const [uid,item] of queue){
    const valid=!item.res.destroyed&&now-item.at<=1250
-   if(valid&&count>=100)break
+   if(valid&&count>=100)continue
    queue.delete(uid)
    if(item.large)large--
    if(valid)count++
@@ -26,11 +26,13 @@ module.exports=function admission(clock=Date.now){
   if(!queue.size){clearTimeout(timer);timer=null}
   else if(!timer)timer=setTimeout(()=>{timer=null;flush()},1001-now%1000)
  }
+ // Reserve the final four slots for sealed sends. Same-account ordering
+ // and the shared 100/s budget still apply to all admitted requests.
  function permit(uid,res,bytes,op){
   flush()
   if(count<100){count++;return true}
   const dm=op==='send',read=op==='sync'||op==='pulse',big=bytes>32768
-  if(queue.size>=96)return deny('full')
+  if(queue.size>=(read?92:96))return deny('full')
   if(big&&(!dm||bytes>196608||large>=4))return deny('oversize')
   const key=dm?'dm'+uid:uid,other=queue.get(dm?uid:'dm'+uid)
   if(queue.has(key)||(other&&!(dm?other.read:read)))return deny('busy')

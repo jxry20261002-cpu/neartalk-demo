@@ -6,7 +6,9 @@ async function test(){
  assert.equal(g.permit(500,{},33000),false)
  const res={},q=[g.permit(1,res,500)]
  assert.equal(g.permit(1,{},100),false)
- for(let uid=2;uid<=96;uid++)q.push(g.permit(uid,{},100))
+ for(let uid=2;uid<=92;uid++)q.push(g.permit(uid,{},100,'sync'))
+ assert.equal(g.permit(93,{},100,'pulse'),false)
+ for(let uid=93;uid<=96;uid++)q.push(g.permit(uid,{},100,'send'))
  assert.equal(g.permit(97,{},100),false)
  res.destroyed=true
  now+=1000

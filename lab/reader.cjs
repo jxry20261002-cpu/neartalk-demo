@@ -1,5 +1,6 @@
 'use strict'
 const fs=require('node:fs'),{fork}=require('node:child_process')
+const {maxPeer}=require('./limits.cjs')
 const {overlay,directory}=require('./roster.cjs')
 function inode(file){const st=fs.statSync(file);return st.dev+':'+st.ino}
 exports.child=function(){
@@ -15,7 +16,7 @@ exports.child=function(){
   return rows
  }
  process.on('message',({seq,id})=>{
-  if(!Number.isSafeInteger(seq)||!Number.isInteger(id)||id<1||id>500)return
+  if(!Number.isSafeInteger(seq)||!Number.isInteger(id)||id<1||id>maxPeer)return
   try{process.send({seq,rows:overlay(all,id)})}catch{process.send({seq,rows:null})}
  })
  process.on('disconnect',()=>{db.close();process.exit(0)})
@@ -33,20 +34,36 @@ exports.pool=function(db,file){
  const rev=db.prepare('SELECT n FROM cn_rev'),ver=db.prepare('PRAGMA data_version')
  const revision=()=>rev.get().n+':'+ver.get().data_version
  const join=directory(db)
- const queue=new Map(),stats={used:0,stale:0,inline:0,starts:0}
+ const queue=new Map(),stats={hits:0,joined:0,used:0,stale:0,inline:0,starts:0}
+ // At most 64 viewers, 4096 short overlays total, 1.5 seconds. No plaintext history.
+ const recent=new Map(),inflight=new Map()
+ let epoch,retained=0
+ function evict(id){
+  const e=recent.get(id)
+  if(e){retained-=e.rows.length;recent.delete(id)}
+ }
+ function clearRecent(){recent.clear();retained=0}
+ function remember(job,rows){
+  if(job.rev!==epoch||rows.length>4096||rows.some(r=>r.body&&r.body!=='[加密消息]'&&r.body!=='[消息已撤回]'))return
+  evict(job.id)
+  while(recent.size>=64||retained+rows.length>4096)evict(recent.keys().next().value)
+  retained+=rows.length
+  recent.set(job.id,{rows,until:performance.now()+1500})
+ }
  let boot,child,ready=false,stopped=false,restart,seq=0,backoff=500
  function settle(key,rows){
   const job=queue.get(key)
   if(!job)return
-  queue.delete(key);clearTimeout(job.timer);clearTimeout(job.hard)
+  queue.delete(key);if(inflight.get(job.id)===job)inflight.delete(job.id);clearTimeout(job.timer);clearTimeout(job.hard)
   if(job.expired)return
-  if(!Array.isArray(rows)||rows.length>499){stats.inline++;job.resolve(null);return}
+  if(!Array.isArray(rows)||rows.length>=maxPeer){stats.inline++;job.resolve(null);return}
   // Revalidate in the actual consumption microtask.
+  remember(job,rows)
   job.resolve({id:job.id,rows,rev:job.rev})
  }
  function fail(c){
   if(c!==child)return
-  clearTimeout(boot);child=null;ready=false
+  clearRecent();inflight.clear();clearTimeout(boot);child=null;ready=false
   for(const key of queue.keys())settle(key,null)
   if(c?.connected)c.disconnect()
   if(c&&c.exitCode===null&&c.signalCode===null)c.kill('SIGKILL')
@@ -71,12 +88,28 @@ exports.pool=function(db,file){
  }
  start()
  return {stats,read(id){
-  if(!ready||queue.size>=8){stats.inline++;return Promise.resolve(null)}
-  return new Promise(resolve=>{
+  if(!ready||stopped){stats.inline++;return Promise.resolve(null)}
+  const current=revision()
+  if(current!==epoch){clearRecent();epoch=current}
+  const cached=recent.get(id)
+  if(cached&&performance.now()<cached.until){
+   stats.hits++
+   return Promise.resolve({id,rows:cached.rows,rev:current})
+  }
+  const same=inflight.get(id)
+  if(same&&same.rev===current&&!same.expired&&same.waiters<4){
+   same.waiters++;stats.joined++
+   return same.result
+  }
+  if(queue.size>=8){stats.inline++;return Promise.resolve(null)}
+  let resolve
+  const result=new Promise(r=>{resolve=r})
+  {
    const key=++seq,c=child
    // A late reply must still occupy its slot until discarded. A busy CPU
    // should not cause reader restarts or unbounded IPC backlog.
-   const job={id,resolve,rev:revision(),expired:false}
+   const job={id,resolve,rev:current,result,waiters:1,expired:false}
+   inflight.set(id,job)
    queue.set(key,job)
    job.timer=setTimeout(()=>{
     if(!queue.has(key))return
@@ -84,11 +117,12 @@ exports.pool=function(db,file){
    },500)
    job.hard=setTimeout(()=>{if(queue.has(key))fail(c)},4000)
    try{c.send({id,seq:key},err=>{if(err)fail(c)})}catch{fail(c)}
-  })
- },consume(result){
+   return result
+  }
+ },consume(result,sparse=false){
   if(!result)return null
   if(result.rev!==revision()){stats.stale++;return null}
-  const rows=join(result.id,result.rows)
+  const rows=sparse?result.rows:join(result.id,result.rows)
   if(!rows||result.rev!==revision()){stats.stale++;return null}
   stats.used++;return rows
  },stop(){

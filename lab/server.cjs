@@ -1,5 +1,8 @@
 // Private adult device lab; never shares a database or login with production.
-const {memberLimit,maxPeer}=require('./limits.cjs')
+if(process.env.NT_MARKET&&process.env.NT_MARKET!=='CN')throw Error('CN profile required')
+const edge=process.env.NT105_LOCAL==='synthetic'&&process.env.NT_MARKET==='CN'&&process.env.NT_CN_SCALE==='1'&&!!process.env.NT_CN_EDGE_SOCKET
+const turn=require('./scale/schedule.cjs').turns()
+const {memberLimit,maxPeer,sockets:capacity}=require('./limits.cjs')
 const {gzip}=require('node:zlib')
 const {WebSocketServer,WebSocket}=require('ws')
 const https=require('node:https'), fs=require('node:fs'), crypto=require('node:crypto')
@@ -24,6 +27,7 @@ function service(db,dbfile){
  const last=new Map(),attempts=new Map()
  // Mobile networks can change addresses or share an egress. Authenticate sessions
  // independently of IP, and keep unauthenticated traffic off the member budget.
+ db.exec('CREATE INDEX IF NOT EXISTS cn_session_lookup ON users(session)')
  const activeSession=db.prepare('SELECT id,expires FROM users WHERE session=? AND expires>?')
  const visitors=new Map()
  let visitorWindow=0,totalVisitors=0
@@ -59,14 +63,15 @@ function service(db,dbfile){
     }
    }
   }
-  if(!await gate.permit(uid,res,size,d.op)){res.setHeader('Retry-After','1');fail(429,'请稍后重试')}
+  if(!await gate.permit(uid,res,size,d.op)||!await turn(size,uid,['send','recall','block','hide'].includes(d.op))){res.setHeader('Retry-After','1');fail(429,'请稍后重试')}
 
  }
  const sockets=new Map()
  let reader
- const proxy={read:id=>reader.read(id),consume:r=>reader.consume(r)}
+ const proxy={read:id=>reader.read(id),consume:(r,sparse)=>reader.consume(r,sparse)}
  const core=require('./core.cjs')(db,{notify,issue,pair,sockets,fail,reader:proxy})
  reader=require("./reader.cjs").pool(db,dbfile)
+ const staff=require('./staff.cjs').create(db)
  const ops=require('./operations.cjs')(db,core,sockets,issue)
  const hub=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false})
  function notify(event,target=0,skip=0){
@@ -90,7 +95,7 @@ function service(db,dbfile){
   }
  }
  function attach(server){
-  server.maxConnections=768
+  server.maxConnections=edge?768:capacity+512
   server.keepAliveTimeout=15000
   // Keep the advertised 15s deadline. Allow a late client to retire its
   // pooled TLS socket before the server closes it on a congested link.
@@ -103,10 +108,17 @@ function service(db,dbfile){
    if(req.url!=='/events'||!user||core.suspended(user.id)||req.headers.origin){
     socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');return
    }
-   hub.handleUpgrade(req,socket,head,s=>{
+   hub.handleUpgrade(req,socket,head,s=>accept(user,req.headers,s))
+  })
+  let cohort=0
+  const groups=Array.from({length:200},()=>new Set())
+  function accept(user,headers,s){
+    if(!sockets.has(user.id)&&sockets.size>=capacity)return s.terminate()
     const id=user.id
     sockets.get(id)?.terminate()
-    s.maxPeer=req.headers['x-neartalk-maxpeer']===String(maxPeer)?maxPeer:200
+    s.maxPeer=headers['x-neartalk-maxpeer']===String(maxPeer)?maxPeer:headers['x-neartalk-maxpeer']==='500'?500:200
+    const group=groups[cohort++%groups.length]
+    group.add(s);s.on('close',()=>group.delete(s))
     sockets.set(id,s);s.expires=user.expires;s.alive=true
     s.on('error',()=>s.terminate())
     s.on('pong',()=>{s.alive=true})
@@ -115,22 +127,28 @@ function service(db,dbfile){
     // Opt in explicitly so legacy clients retain exactly their existing event contract.
     // The synchronous DB read and sends are ordered before subsequent live events.
     try{
-     const recovery=req.headers['x-neartalk-unread']==='1'&&core.upgraded(id)
+     const recovery=headers['x-neartalk-unread']==='1'&&core.upgraded(id)
      s.recovery=recovery
      const rows=recovery?core.unreadSnapshot(id,false,Date.now(),s.maxPeer,false):null
      s.send(JSON.stringify(recovery?{type:'ready',unread:true}:{type:'ready'}))
      if(recovery)s.send(JSON.stringify({type:'unread',rows}))
     }catch{s.terminate()}
-   })
-  })
-  const tick=setInterval(()=>{
-   for(const s of sockets.values()){
+  }
+  if(edge)server.bridge=require('./scale/edge.cjs').writer(digest=>{
+   if(!/^[a-f0-9]{64}$/.test(digest))return
+   const user=activeSession.get(digest,Date.now())
+   if(user&&!core.suspended(user.id))return user
+  },accept,capacity)
+  const beat=require('./scale/schedule.cjs').beats(groups.length)
+  const tick=setInterval(()=>beat(performance.now(),i=>{
+   for(const s of groups[i]){
     if(!s.alive||s.expires<=Date.now())s.terminate()
     else{s.alive=false;s.ping()}
    }
-  },20000).unref()
+  }),100).unref()
   server.operations=ops
-  server.shutdown=()=>{gate.stop();if(process.env.NT105_LOCAL==='synthetic')console.log('ADMISSION',JSON.stringify(gate.stats));reader.stop();ops.stop();core.vault.stop();clearInterval(tick);for(const s of sockets.values())s.terminate()}
+  let stopped=false
+  server.shutdown=()=>{if(stopped)return;stopped=true;server.bridge?.then(io=>io.stop());gate.stop();if(process.env.NT105_LOCAL==='synthetic')console.log('ADMISSION',JSON.stringify(gate.stats));reader.stop();ops.stop();core.vault.stop();clearInterval(tick);for(const s of sockets.values())s.terminate()}
   server.once('close',server.shutdown)
   return server
  }
@@ -209,8 +227,23 @@ function service(db,dbfile){
    }else await pace(d,token,res,member.id,size)
    if(res.destroyed)return
    if(req.url==='/full'){
-    if(d.op==='operations'&&(member?.id!==1||sessionFor(req)?.id!==1||core.suspended(1)||d.version!==12))fail(403,'仅管理员')
-    const value=d.op==='operations'?ops.action(d):await core.request(d,token,req.socket.remoteAddress,()=>!res.destroyed&&!res.writableEnded)
+    let value
+    if(d.op==='operations'){
+     if(!member||sessionFor(req)?.id!==member.id||core.suspended(member.id)||d.version!==12)fail(403,'仅管理员')
+     if(member.id===1)value=ops.action(d)
+     else{
+      value=staff.limited(member.id,d)
+      if(value?.ok)notify({type:'refresh'})
+     }
+    }else{
+     value=await core.request(d,token,req.socket.remoteAddress,()=>!res.destroyed&&!res.writableEnded)
+     if(d.op==='login'||d.op==='register'){
+      const ok=typeof value!=='number'&&!!value?.session
+      const uid=ok?db.prepare('SELECT id FROM users WHERE session=?').get(hash(value.session))?.id:0
+      if(ok||value!==429)staff.audit(uid||0,d.op+(ok?'OK':'Denied'))
+     }else if(d.op==='manage'&&typeof value==='number'&&value===403)staff.audit(member.id,'manageDenied')
+     if(value?.me&&value.me.id!==1)value.me.opsRole=staff.role(value.me.id)
+    }
     if(res.destroyed)return
     if(typeof value==='number')return fail(value,'操作未完成')
     const raw=JSON.stringify(value,(k,v)=>k==='_metadata'?undefined:v)
@@ -242,6 +275,7 @@ async function start(){
   process.env.NT105_DB_KEY_FILE='/var/lib/ntlab03/nt105/database.key'
   process.env.NT104_CASE_FILE='/var/lib/ntlab03/nt105/cases.key'
  }
+ if(edge&&process.env.NT_CN_EDGE_NAME)return require('./scale/edge.cjs').gateway({name:process.env.NT_CN_EDGE_NAME,port:process.env.NT_CN_LAB_PORT,tls,limit:capacity})
  const dbfile=local?'db/devices.sqlite':'db/devices105.sqlite'
  const open=require('./storage.cjs')
  if(!local&&!fs.existsSync(dbfile)){
@@ -263,8 +297,9 @@ async function start(){
  }
  await large.prepare()
  const live=service(db,dbfile)
- live.listen(18443,local?'127.0.0.1':'0.0.0.0')
- live.operations.start()
+ if(live.bridge)await live.bridge
+ live.listen(edge?31170:18443,local?'127.0.0.1':'0.0.0.0')
+ live.operations.start(edge?31173:undefined)
  process.once('SIGTERM',()=>{live.shutdown();live.close(()=>{db.close();process.exit(0)})})
 }
 start().catch(e=>{console.error('NearTalk startup refused',e.code||e.name);process.exit(1)})

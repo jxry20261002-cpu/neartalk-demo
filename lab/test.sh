@@ -17,3 +17,6 @@ node admission-test.cjs
 node roster-test.cjs
 node lab/qa/lab/clock-test.cjs
 node owner-test.cjs
+node lab/qa/checks/staff.cjs
+node lab/qa/checks/recovery.cjs
+node registration-test.cjs
