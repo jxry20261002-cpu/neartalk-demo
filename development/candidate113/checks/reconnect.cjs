@@ -1,0 +1,31 @@
+'use strict'
+const WebSocket=require('ws'),https=require('node:https'),assert=require('node:assert/strict'),c=require('node:crypto')
+module.exports=async function({ca,tokens}){
+ const fix={latCell:3665,lngCell:11700,ageMs:1000,mock:false,accuracy:500}
+ function rpc(who,op,args={}){
+  return new Promise((resolve,reject)=>{
+   const req=https.request({hostname:'127.0.0.1',port:18445,path:'/full',method:'POST',ca,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokens[who]}},res=>{
+    let buf='';res.on('data',chunk=>buf+=chunk)
+    res.on('end',()=>resolve(res.statusCode===200?JSON.parse(buf):res.statusCode))
+   })
+   req.on('error',reject);req.end(JSON.stringify({op,version:12,build:105,campus:true,regional:true,features:'delta1-room1',...args}))
+  })
+ }
+ function resume(){
+  return new Promise((resolve,reject)=>{
+   const s=new WebSocket('wss://127.0.0.1:18445/events',{ca,headers:{Authorization:'Bearer '+tokens[0],'X-NearTalk-Unread':'1','X-NearTalk-Region':'1'}})
+   const timer=setTimeout(()=>{s.terminate();reject(Error('No recovery snapshot'))},4000)
+   s.on('error',reject)
+   s.on('message',raw=>{
+    const m=JSON.parse(raw)
+    if(m.type!=='unread')return
+    clearTimeout(timer);s.close()
+    resolve(m.rows.filter(r=>r.regional||r.peer<=0))
+   })
+  })
+ }
+ for(const op of ['cityJoin','cityRoom','room','room2','cityLeave'])assert.equal(await rpc(0,op,fix),410)
+ assert.deepEqual(await resume(),[])
+ assert.deepEqual(await resume(),[])
+ console.log('PASS retired routes and two WSS reconnects without group unread')
+}

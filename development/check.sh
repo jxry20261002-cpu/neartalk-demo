@@ -42,35 +42,35 @@ node design/check.cjs
 bash design/render.sh "$assets"
 echo '::endgroup::'
 if [[ "$live" != "$service" ]]; then
-  echo '::group::111 packaged Android UI and real update manifest'
-  python3 - "$live/lab/published.json" <<'PY111'
+  echo '::group::113 packaged Android UI and real update manifest'
+  python3 - "$live/lab/published.json" <<'PY113'
 from pathlib import Path
 import json, sys
 import xml.etree.ElementTree as ET
 
-candidate = Path("candidate111")
+candidate = Path("candidate113")
 release = json.loads((candidate / "update.json").read_bytes())
 manifest = ET.parse(candidate / "stage/AndroidManifest.xml").getroot()
 ns = "{http://schemas.android.com/apk/res/android}"
 if (json.loads(Path(sys.argv[1]).read_bytes()) != release or
         manifest.get("package") != "app.neartalk.lab04" or
-        manifest.get(ns + "versionName") != "0.9.78" or
-        manifest.get(ns + "versionCode") != "111" or release["code"] != 111):
+        manifest.get(ns + "versionName") != "0.9.79" or
+        manifest.get(ns + "versionCode") != "113" or release["code"] != 113):
     raise SystemExit("Android release metadata mismatch")
-PY111
+PY113
   export Z="$work/mobile" NV_JAR="$work/android/nv.jar"
   export NODE_PATH="$live/lab/qa/tools/node_modules:$live/lab/qa/lab/node_modules:$live/lab/node_modules:$PWD/node_modules"
   export NT105_BOUNDARIES="$live/lab/qa/tools/node_modules/@lzxue/l7-tianditu-data"
   export NT_VISUAL_DIR="$Z/visual"
   mkdir -p "$Z"/{tmp,lab,visual}
-  cp -r candidate111/{stage,checks,policy} "$Z/"
-  cp candidate111/lab/{test,compile}.sh "$Z/lab/"
+  cp -r candidate113/{stage,checks,policy} "$Z/"
+  cp candidate113/lab/{test,compile}.sh "$Z/lab/"
   cp "$live/lab/qa/lab/node_modules/openpgp/dist/openpgp.min.js" "$Z/stage/assets/"
   cmp "$Z/stage/assets/box.js" "$live/lab/qa/lab/box.js"
   ln -s "$live" "$Z/api"
   ln -s "$service" "$Z/legacy"
   ln -s "$live/lab/qa/lab/fixtures" "$Z/lab/fixtures"
-  cp "$live/lab/release.cjs" "$Z/server111.cjs"
+  cp "$live/lab/release.cjs" "$Z/server113.cjs"
   (cd "$Z" && python3 -B policy/render.py --check)
   bash "$Z/lab/compile.sh"
   cp -r candidate105/stage/assets "$Z/previous"

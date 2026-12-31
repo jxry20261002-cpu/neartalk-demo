@@ -2,7 +2,7 @@
 
 改界面之前阅读 [设计规范](../DESIGN.md) 和 [项目 Skill](../.agents/skills/neartalk-design/SKILL.md)。依赖就绪后运行 `npm run design:check`，或用 `npm run design:fix` 先做等值替换。完整测试会再次从 APK 解包渲染，截图和报告保存在本机 `development/build/visual/`。
 
-当前国内版见 [0.9.78（111）](candidate111/README.md)。下述旧版群聊检查仅在历史兼容环境中运行。
+当前国内版见 [0.9.79（113）](candidate113/README.md)。下述旧版群聊检查仅在历史兼容环境中运行。
 
 ## 历史验证入口
 
