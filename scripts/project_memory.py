@@ -6,9 +6,9 @@ import xml.etree.ElementTree as ET
 
 REPO = 'jxry20261002-cpu/neartalk-demo'
 URL = 'https://github.com/' + REPO
-MANIFEST = 'development/candidate113/stage/AndroidManifest.xml'
 ANDROID = '{http://schemas.android.com/apk/res/android}'
 MODULES = [
+    ('development/candidate115/', '国内版 0.9.80'),
     ('development/candidate113/', '国内版 0.9.79'),
     ('development/candidate111/', '国内版 0.9.78'),
     ('development/preview/radar/', '雷达'),
@@ -77,11 +77,21 @@ def rows(head):
         yield f'| {day} | [`{sha[:8]}`]({URL}/commit/{sha}) | {"、".join(sorted(tags)) or "查看提交"} |'
 
 
+def released_manifest(paths):
+    # Only a committed client release record counts. Drafts have no update.json.
+    codes = [int(m[1]) for path in paths.splitlines()
+             if (m := re.fullmatch(r'development/candidate([1-9][0-9]*)/update[.]json', path))]
+    if not codes:
+        raise ValueError('No Android release record')
+    return f'development/candidate{max(codes)}/stage/AndroidManifest.xml'
+
+
 def render():
     main, lab = git('rev-parse', 'HEAD'), git('rev-parse', 'refs/remotes/origin/ntlab03')
     published = git('show', lab + ':lab/published.json')
     cached = git('show', lab + ':lab/large.json')
-    info = version(git('show', main + ':' + MANIFEST), published)
+    manifest = released_manifest(git('ls-tree', '-r', '--name-only', main, 'development'))
+    info = version(git('show', main + ':' + manifest), published)
     if json.loads(cached) != json.loads(published):
         info += ' **仓库密文配套清单与发布记录不同，巡检不能通过，禁止部署。**'
     else:

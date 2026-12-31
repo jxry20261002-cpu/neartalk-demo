@@ -7,6 +7,17 @@ class MemoryTests(unittest.TestCase):
     xml = ('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
            'package="app.sample" android:versionCode="88" android:versionName="0.9.56"/>')
 
+    def test_current_release_excludes_drafts(self):
+        paths = ('development/candidate113/update.json\n'
+                 'development/candidate115/update.json\n'
+                 'development/candidate99/update.json\n'
+                 'development/candidate117/stage/AndroidManifest.xml\n'
+                 'development/candidate119/api/update.json')
+        self.assertEqual(memory.released_manifest(paths),
+                         'development/candidate115/stage/AndroidManifest.xml')
+        with self.assertRaises(ValueError):
+            memory.released_manifest('development/candidate117/stage/AndroidManifest.xml')
+
     def test_version(self):
         self.assertIn('不一致', memory.version(self.xml, '{"code":87}'))
         self.assertIn('版本码一致', memory.version(self.xml, '{"code":88}'))
@@ -19,7 +30,7 @@ class MemoryTests(unittest.TestCase):
     @patch('project_memory.git')
     def test_release_and_cached_package_are_distinct(self, git, evidence, rows):
         for cached, warning in [('{"code":87}', True), ('{"code":88}', False)]:
-            git.side_effect = ['a'*40, 'b'*40, '{"code":88}', cached, self.xml]
+            git.side_effect = ['a'*40, 'b'*40, '{"code":88}', cached, 'development/candidate88/update.json', self.xml]
             report = memory.render()
             self.assertIn('版本码一致', report)
             self.assertEqual('禁止部署' in report, warning)
