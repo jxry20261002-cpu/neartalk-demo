@@ -42,22 +42,22 @@ node design/check.cjs
 bash design/render.sh "$assets"
 echo '::endgroup::'
 if [[ "$live" != "$service" ]]; then
-  echo '::group::113 packaged Android UI and real update manifest'
-  python3 - "$live/lab/published.json" <<'PY113'
+  echo '::group::115 published Android update manifest and 113 compatibility checks'
+  python3 - "$live/lab/published.json" <<'PY115'
 from pathlib import Path
 import json, sys
 import xml.etree.ElementTree as ET
 
-candidate = Path("candidate113")
+candidate = Path("candidate115")
 release = json.loads((candidate / "update.json").read_bytes())
 manifest = ET.parse(candidate / "stage/AndroidManifest.xml").getroot()
 ns = "{http://schemas.android.com/apk/res/android}"
 if (json.loads(Path(sys.argv[1]).read_bytes()) != release or
         manifest.get("package") != "app.neartalk.lab04" or
-        manifest.get(ns + "versionName") != "0.9.79" or
-        manifest.get(ns + "versionCode") != "113" or release["code"] != 113):
+        manifest.get(ns + "versionName") != "0.9.80" or
+        manifest.get(ns + "versionCode") != "115" or release["code"] != 115):
     raise SystemExit("Android release metadata mismatch")
-PY113
+PY115
   export Z="$work/mobile" NV_JAR="$work/android/nv.jar"
   export NODE_PATH="$live/lab/qa/tools/node_modules:$live/lab/qa/lab/node_modules:$live/lab/node_modules:$PWD/node_modules"
   export NT105_BOUNDARIES="$live/lab/qa/tools/node_modules/@lzxue/l7-tianditu-data"
@@ -80,5 +80,11 @@ PY113
   if [[ -n ${NT_102_ASSETS:-} ]]; then NT105_HISTORY=1 bash "$Z/lab/test.sh" "$Z/apk/assets"; fi
   NT_POLICY_ONLY=1 bash "$Z/lab/test.sh" "$Z/apk/assets"
   bash "$Z/lab/test.sh" "$Z/apk/assets"
+  echo '::endgroup::'
+fi
+if [[ "$live" != "$service" && -d candidate115 ]]; then
+  echo '::group::115 isolated build, upgrade from 113 and five feature checks'
+  test -f "$live/lab/introductions.cjs" || { echo "115 needs the paired service source"; exit 1; }
+  NT_SERVICE="$live" Z="$work/isolated115" bash candidate115/lab/verify.sh
   echo '::endgroup::'
 fi
