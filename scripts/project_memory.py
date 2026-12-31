@@ -8,6 +8,7 @@ REPO = 'jxry20261002-cpu/neartalk-demo'
 URL = 'https://github.com/' + REPO
 ANDROID = '{http://schemas.android.com/apk/res/android}'
 MODULES = [
+    ('development/candidate117/', '国内版 0.9.81'),
     ('development/candidate115/', '国内版 0.9.80'),
     ('development/candidate113/', '国内版 0.9.79'),
     ('development/candidate111/', '国内版 0.9.78'),

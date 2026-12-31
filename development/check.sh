@@ -42,22 +42,22 @@ node design/check.cjs
 bash design/render.sh "$assets"
 echo '::endgroup::'
 if [[ "$live" != "$service" ]]; then
-  echo '::group::115 published Android update manifest and 113 compatibility checks'
-  python3 - "$live/lab/published.json" <<'PY115'
+  echo '::group::117 published Android update manifest and 113 compatibility checks'
+  python3 - "$live/lab/published.json" <<'PY117'
 from pathlib import Path
 import json, sys
 import xml.etree.ElementTree as ET
 
-candidate = Path("candidate115")
+candidate = Path("candidate117")
 release = json.loads((candidate / "update.json").read_bytes())
 manifest = ET.parse(candidate / "stage/AndroidManifest.xml").getroot()
 ns = "{http://schemas.android.com/apk/res/android}"
 if (json.loads(Path(sys.argv[1]).read_bytes()) != release or
         manifest.get("package") != "app.neartalk.lab04" or
-        manifest.get(ns + "versionName") != "0.9.80" or
-        manifest.get(ns + "versionCode") != "115" or release["code"] != 115):
+        manifest.get(ns + "versionName") != "0.9.81" or
+        manifest.get(ns + "versionCode") != "117" or release["code"] != 117):
     raise SystemExit("Android release metadata mismatch")
-PY115
+PY117
   export Z="$work/mobile" NV_JAR="$work/android/nv.jar"
   export NODE_PATH="$live/lab/qa/tools/node_modules:$live/lab/qa/lab/node_modules:$live/lab/node_modules:$PWD/node_modules"
   export NT105_BOUNDARIES="$live/lab/qa/tools/node_modules/@lzxue/l7-tianditu-data"
@@ -82,9 +82,9 @@ PY115
   bash "$Z/lab/test.sh" "$Z/apk/assets"
   echo '::endgroup::'
 fi
-if [[ "$live" != "$service" && -d candidate115 ]]; then
-  echo '::group::115 isolated build, upgrade from 113 and five feature checks'
-  test -f "$live/lab/introductions.cjs" || { echo "115 needs the paired service source"; exit 1; }
-  NT_SERVICE="$live" Z="$work/isolated115" bash candidate115/lab/verify.sh
+if [[ "$live" != "$service" && -d candidate117 ]]; then
+  echo '::group::117 isolated build, upgrade from 115 and private notification checks'
+  test -f "$live/lab/introductions.cjs" || { echo "117 needs the paired service source"; exit 1; }
+  NT_SERVICE="$live" Z="$work/isolated117" bash candidate117/lab/verify.sh
   echo '::endgroup::'
 fi
